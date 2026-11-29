@@ -32,6 +32,9 @@ export const known = {
   readerKeyAnswer:
     "Each machine › 5. The memory skill, where the owner said yes #2",
   skill: "Each machine › 5. The memory skill, where the owner said yes #3",
+  reportFolder: "Each machine › 6. Antigravity's model calls, where it runs #1",
+  folderReported:
+    "Each machine › 6. Antigravity's model calls, where it runs #2",
   route: "The routes #1",
 } as const;
 
