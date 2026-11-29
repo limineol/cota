@@ -39,7 +39,7 @@ The hub never makes a change by itself: every change is the owner's or a hub key
 
 ## History
 
-A task's **history** is its changes and its subtasks', newest first; the hub's is every change. Both can be narrowed to one author, machine or session, and to a stretch of time. The owner reads them on the board and agents through `cota tasks`. Nothing is undone by the hub: to put something back, the owner or an agent changes it again, which is one more change.
+A task's **history** is its changes and its subtasks', with every move whose `before` names it or one of its subtasks, so a session that left shows where it went, newest first; the hub's is every change. Both can be narrowed to one author, machine or session, and to a stretch of time. The owner reads them on the board and agents through `cota tasks`. Nothing is undone by the hub: to put something back, the owner or an agent changes it again, which is one more change.
 
 ## Links
 
