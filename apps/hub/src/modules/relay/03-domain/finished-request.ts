@@ -9,6 +9,7 @@ import type {
 import type * as Pool from "#shared/03-domain/pool.entity.ts";
 import type { ProtocolName } from "#shared/03-domain/protocol-name.ts";
 import type * as Request from "#shared/03-domain/request.entity.ts";
+import { cut } from "#shared/03-domain/text.ts";
 import type * as ClientRequest from "./client-request.ts";
 import type * as Description from "./description.ts";
 import * as Reading from "./reading.ts";
@@ -50,8 +51,7 @@ export interface Ending {
 
 const longestTag = 200;
 
-const tagOf = (headers: ClientRequest.Headers, name: string): string =>
-  (headers[name] ?? "").trim().slice(0, longestTag);
+const tagOf = (text: string): string => cut(text.trim(), longestTag);
 
 const noAnswerHeaders: Reading.AnswerHeaders = {
   providerRequestId: "",
@@ -88,7 +88,7 @@ export const of = (start: Start, ending: Ending): Request.ForwardedRequest => {
   const servedModel =
     ending.reading.servedModel || ending.answerHeaders.servedModel;
   const userAgent = headers["user-agent"] ?? "";
-  const client = Client.of(tagOf(headers, "x-cota-client"), userAgent);
+  const client = Client.of(tagOf(headers["x-cota-client"] ?? ""), userAgent);
   return {
     id: start.id,
     startedAt: start.startedAt,
@@ -97,8 +97,13 @@ export const of = (start: Start, ending: Ending): Request.ForwardedRequest => {
       onNone: () => `request:${start.id}`,
       onSome: ({ id }) => id,
     }),
-    machine: tagOf(headers, "x-cota-machine"),
-    project: tagOf(headers, "x-cota-project"),
+    machine: tagOf(headers["x-cota-machine"] ?? ""),
+    project: tagOf(
+      Option.getOrElse(
+        description.project,
+        () => headers["x-cota-project"] ?? "",
+      ),
+    ),
     client: client.client,
     clientVersion: client.version,
     pool: start.pool.id,

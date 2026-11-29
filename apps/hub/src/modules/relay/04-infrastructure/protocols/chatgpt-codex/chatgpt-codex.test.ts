@@ -208,6 +208,53 @@ describe("describe", () => {
     ).toEqual(["review", "compaction", "", "", "", ""]);
   });
 
+  it("takes the project from the origin of the one workspace x-codex-turn-metadata names, and none from any other metadata", () => {
+    const workspace = (origin: unknown) => ({
+      associated_remote_urls: { origin },
+      latest_git_commit_hash: "ee0d0a76",
+      has_changes: false,
+    });
+    const metadata = (workspaces: unknown) =>
+      JSON.stringify({ request_kind: "turn", workspaces });
+    expect(
+      [
+        metadata({
+          "/Users/jane/.t3/worktrees/cota/t3-461876a4": workspace(
+            "https://github.com/Acme/Cota.git",
+          ),
+        }),
+        metadata({ "/Users/jane/api": workspace("git@github.com:acme/api") }),
+        metadata({}),
+        metadata({
+          "/Users/jane/api": workspace("git@github.com:acme/api"),
+          "/Users/jane/web": workspace("git@github.com:acme/web"),
+        }),
+        metadata({ "/Users/jane/api": { associated_remote_urls: {} } }),
+        metadata({ "/Users/jane/api": workspace("/srv/git/api") }),
+        metadata({ "/Users/jane/api": workspace(7) }),
+        '{"request_kind":"guardian"}',
+        "workspaces=/Users/jane/api",
+      ].map(
+        (turnMetadata) =>
+          protocol.describe(
+            request("POST", "/responses", {
+              "x-codex-turn-metadata": turnMetadata,
+            }),
+          ).project,
+      ),
+    ).toEqual([
+      Option.some("acme/cota"),
+      Option.some("acme/api"),
+      Option.none(),
+      Option.none(),
+      Option.none(),
+      Option.none(),
+      Option.none(),
+      Option.none(),
+      Option.none(),
+    ]);
+  });
+
   it("keeps the headers on its list and no other", () => {
     const described = protocol.describe(
       request("POST", "/responses", {

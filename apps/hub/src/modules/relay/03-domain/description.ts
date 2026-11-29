@@ -16,6 +16,7 @@ export const Description = Schema.Struct({
   stream: Schema.Boolean,
   purpose: Schema.String,
   serviceTier: Schema.String,
+  project: Schema.Option(Schema.String),
   headers: Schema.Record(Schema.String, Schema.String),
 });
 export type Description = typeof Description.Type;

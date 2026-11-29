@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-23
+last_verified: 2026-11-29
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -26,7 +26,7 @@ A pool speaks one protocol. The relay forwards every protocol the same way (`doc
 | Question | Asked of | Answer |
 | --- | --- | --- |
 | Where do requests go? | the configuration | The default base URL, and the **client prefix**: the path a client's base URL must end in, which the hub requires and strips before forwarding. |
-| What is this request? | method, path, headers, the decoded body | Its **operation**, model, session (and where that came from), whether it streams, its **purpose** if the client states one, the service tier it asks for where that sets the price, and the headers worth keeping. |
+| What is this request? | method, path, headers, the decoded body | Its **operation**, model, session (and where that came from), whether it streams, its **purpose** if the client states one, the service tier it asks for where that sets the price, its **project** if the client names the repository the request works in, and the headers worth keeping. |
 | Whose login is this? | the credential headers, the decoded body | The login's **fingerprint**. |
 | What is the conversation? | the operation, the decoded body | Whether the operation carries one; the parts to split and which of the request log's parts each is (`docs/specs/request-log/spec.md`); what to take out of each item; and each item's readable text. An item's `type` and `role` are its own, for every protocol. |
 | Is this answer a refusal? | status and headers, or the start of the body | Whether it is, and its reset if it gives one. |
@@ -89,6 +89,7 @@ Codex with its ChatGPT login, and a model provider named `OpenAI` whose base URL
 - **Model, stream and service tier** are the body's `model`, `stream` and `service_tier`.
 - **Session**: the `session-id` header; else the `session_id` header, which older versions of Codex sent; else `client_metadata.session_id` in the body, whose source is `body`.
 - **Purpose**: the `x-openai-subagent` header when present; else `request_kind` in the `x-codex-turn-metadata` header, which is JSON. A metadata header that is not JSON, or has no `request_kind` string, gives none.
+- **Project**: the project of the `origin` remote of the one repository that `workspaces` in the `x-codex-turn-metadata` header names (`{ "<directory>": { "associated_remote_urls": { "origin": "<remote>" } } }`), read as `cota` reads a remote (`docs/specs/cli/spec.md`, The project). Codex names there the repository each turn works in (recorded, Codex 0.172.0), so one Codex app-server that serves threads in several repositories (T3 Code's, started once in its own directory) still names each request's own. Metadata that is not JSON, names no repository or more than one, or whose repository has no `origin` or one that gives no project, gives none, and the request keeps its `x-cota-project` tag: so do the `models` requests and the `guardian` reviews, which name no repository (recorded).
 - **Headers kept**: `originator`, `thread-id`, `x-codex-window-id`, `x-codex-turn-metadata`, `x-openai-subagent`, `x-codex-parent-thread-id`, `x-codex-beta-features`.
 - **Fingerprint**: SHA-256 of the `chatgpt-account-id` header and the `chatgpt_account_user_id` claim (under `https://api.openai.com/auth`) of the access token, joined by a line feed. The claim is read from the token's payload without verifying the token. When the claim is missing, or the login is not a JWT, it is the SHA-256 of the account id alone; when there is no account id, of the login. The access token itself changes at every refresh, so it would not name the login for long.
 - **Conversation**: the parts are `instructions` (system, a single value when present), `tools` and `input`. Codex 0.167.2 sends neither `instructions` nor `tools` at the top level (recorded): its tools arrive as an `additional_tools` input item and its base instructions as developer messages, all among `input`. An output item is not the same JSON value as the item Codex sends back in its next request (recorded): the backend's `metadata` is dropped and `internal_chat_message_metadata_passthrough` is rewritten by the client, so each answer is stored once as output and once more as input. Nothing is taken out of items. An item's text is, for a message (an item of type `message`, or without a type), the `text` of its content parts (a string content is its own text); for `reasoning`, the `text` of its summary parts; for `function_call` and `tool_search_call`, its `arguments`; for `custom_tool_call`, its `input`; for `local_shell_call` and `web_search_call`, its `action` in canonical form; for `function_call_output` and `custom_tool_call_output`, its `output` (a string, or the `text` of its parts). Encrypted content and image data are not text, and other items have none. The texts are joined by a blank line.

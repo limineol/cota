@@ -1115,6 +1115,49 @@ layer(Harness.layer())(
       }),
     );
 
+    it.effect(
+      "records a Codex request with the project of the workspace its turn names, over the launch's project tag, cut to 200 code points",
+      () =>
+        Effect.gen(function* () {
+          const fake = yield* FakeProvider.FakeProvider;
+          const tags = {
+            ...clients,
+            "x-cota-project": "jane",
+            "x-cota-machine": "studio",
+          };
+          const turnMetadata = JSON.stringify({
+            request_kind: "turn",
+            workspaces: {
+              "/Users/jane/.t3/worktrees/cota/t3-461876a4": {
+                associated_remote_urls: {
+                  origin: "https://github.com/acme/cota.git",
+                },
+              },
+            },
+          });
+          const longMetadata = `{"workspaces":{"/Users/jane/long":{"associated_remote_urls":{"origin":"https://github.com/${"p".repeat(199)}\\ud83d\\ude00x.git"}}}}`;
+          const projects: Array<string> = [];
+          for (const headers of [
+            { ...tags, "x-codex-turn-metadata": turnMetadata },
+            { ...tags, "x-codex-turn-metadata": '{"request_kind":"guardian"}' },
+            { ...tags, "x-codex-turn-metadata": longMetadata },
+          ]) {
+            fake.answer({ chunks: ["{}"] });
+            const response = yield* Harness.send(
+              "/pools/codex/backend-api/codex/responses",
+              { method: "POST", headers, body: "{}" },
+            );
+            yield* Harness.textOf(response);
+            projects.push((yield* nextRequest).project);
+          }
+          expect(projects).toEqual([
+            "acme/cota",
+            "jane",
+            `${"p".repeat(199)}\u{1F600}`,
+          ]);
+        }),
+    );
+
     it.effect("answers 404 for a path outside the prefix", () =>
       Effect.gen(function* () {
         const fake = yield* FakeProvider.FakeProvider;

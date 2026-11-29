@@ -273,6 +273,7 @@ export interface Mutant {
 }
 
 const fallback = "apps/hub/src/modules/relay/03-domain/fallback.ts";
+const remoteProject = "apps/hub/src/shared/03-domain/project.ts";
 const cli = "apps/cli/src";
 const cliDoctor = `${cli}/02-application/queries/doctor.query.ts`;
 const cliCheck = `${cli}/03-domain/check.ts`;
@@ -280,7 +281,6 @@ const cliPaths = `${cli}/03-domain/paths.ts`;
 const cliHubAddress = `${cli}/03-domain/hub-address.ts`;
 const cliJoin = `${cli}/03-domain/join.ts`;
 const cliJoinMachine = `${cli}/02-application/commands/join-machine.command.ts`;
-const cliProject = `${cli}/03-domain/project.ts`;
 const cliLaunch = `${cli}/03-domain/launch.ts`;
 const cliShims = `${cli}/03-domain/shims.ts`;
 const cliCodex = `${cli}/03-domain/codex.ts`;
@@ -6734,7 +6734,7 @@ export const layer = (policy: Admission.Policy) =>
   {
     name: "a project keeps its case",
     law: "J1",
-    file: cliProject,
+    file: remoteProject,
     find: '    .replace(/\\.git$/i, "")\n    .toLowerCase();',
     replace: '    .replace(/\\.git$/i, "");',
     killedBy: j1,
@@ -6742,7 +6742,7 @@ export const layer = (policy: Admission.Policy) =>
   {
     name: "a project keeps an upper-case .GIT",
     law: "J1",
-    file: cliProject,
+    file: remoteProject,
     find: '    .replace(/\\.git$/i, "")',
     replace: '    .replace(/\\.git$/, "")',
     killedBy: j1,
@@ -6750,7 +6750,7 @@ export const layer = (policy: Admission.Policy) =>
   {
     name: ".git is cut before the trailing slash",
     law: "J1",
-    file: cliProject,
+    file: remoteProject,
     find: '    .replace(/\\/+$/, "")\n    .replace(/\\.git$/i, "")',
     replace: '    .replace(/\\.git$/i, "")\n    .replace(/\\/+$/, "")',
     killedBy: j1,
@@ -6758,7 +6758,7 @@ export const layer = (policy: Admission.Policy) =>
   {
     name: "an upper-case scheme is not read",
     law: "J1",
-    file: cliProject,
+    file: remoteProject,
     find: "const schemeForm = /^(https?|ssh|git):\\/\\/([^/]*)(\\/.*)?$/i;",
     replace: "const schemeForm = /^(https?|ssh|git):\\/\\/([^/]*)(\\/.*)?$/;",
     killedBy: j1,
@@ -6766,7 +6766,7 @@ export const layer = (policy: Admission.Policy) =>
   {
     name: "the short form reads its user as the host",
     law: "J2",
-    file: cliProject,
+    file: remoteProject,
     find: "const shortForm = /^(?:[^@/]+@)?(\\[[^\\]/]+\\]|[^@/:[\\]]{2,}):(.*)$/;",
     replace: "const shortForm = /^(\\[[^\\]/]+\\]|[^/:[\\]]{2,}):(.*)$/;",
     killedBy: j2,
@@ -6774,7 +6774,7 @@ export const layer = (policy: Admission.Policy) =>
   {
     name: "the scheme form reads its authority into the project",
     law: "J2",
-    file: cliProject,
+    file: remoteProject,
     find: '  if (url !== null) return projectOfPath(url[3] ?? "");',
     replace:
       '  if (url !== null) return projectOfPath(`${url[2] ?? ""}${url[3] ?? ""}`);',

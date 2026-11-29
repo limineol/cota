@@ -2,11 +2,12 @@
 status: active
 scope: apps/cli
 owner: limineol
-last_verified: 2026-11-24
+last_verified: 2026-11-29
 review_by: 2027-02-23
 supersedes: []
 code:
   - apps/cli
+  - apps/hub/src/shared/03-domain/project.ts
   - apps/hub/src/shared/05-tests/harness.ts
   - tooling/boundaries.ts
   - tooling/mutants.table.ts
@@ -84,7 +85,9 @@ Joining again with the same address, keys and name writes nothing new, and says 
 2. Else the `origin` remote of the git repository holding the working directory (`git remote get-url origin`, the `git` found on `PATH` as a client is; without `git`, the repository's own configuration file is read: `.git/config` in the working directory or the nearest directory above it, or for a worktree, whose `.git` is a file naming its `gitdir`, the configuration of the repository it belongs to). A remote's project is its path after the host, with any leading `/` and `~` removed, without a trailing `/` and then a trailing `.git`, lowercased. The forms read are `<scheme>://[<user information>@]<host>[:<port>]/<path>` for `https`, `http`, `ssh` and `git`, and the short form `[<user>@]<host>:<path>`. A remote that is a local path, a `file://` address, or one that gives an empty path gives none.
 3. Else the working directory's name, as it is.
 
-The project is cut to 200 code points. `cota` sets `COTA_PROJECT` to it for the client.
+The project is cut to 200 code points. `cota` sets `COTA_PROJECT` to it for the client. A remote's project is read by `ofRemote` (`apps/hub/src/shared/03-domain/project.ts`), which the hub also reads Codex's repositories with.
+
+A launch has one project, and a client that serves several repositories from one process keeps its launch's: T3 Code starts one `codex app-server`, by name through the shim, in its own directory (the home directory, whose name is the project), and opens every thread in it with that thread's directory. Each of its requests sends the launch's `x-cota-project`; the hub records instead the repository Codex names for the turn (`docs/specs/relay/spec.md`, The request a client sends). Its route was asked once, for the launch's project, so every thread bills that pool.
 
 ## Launching
 

@@ -7,6 +7,7 @@ import type * as Refusal from "#modules/relay/03-domain/refusal.ts";
 import type * as Conversation from "#shared/03-domain/conversation.ts";
 import { LoginFingerprint, ModelId } from "#shared/03-domain/ids.ts";
 import * as ItemText from "#shared/03-domain/item-text.ts";
+import * as Project from "#shared/03-domain/project.ts";
 import { charactersOf } from "#shared/03-domain/text.ts";
 import type * as Usage from "#shared/03-domain/usage.ts";
 
@@ -48,6 +49,14 @@ const RequestBody = Schema.Struct({
 });
 
 const TurnMetadata = Schema.Struct({ request_kind: Schema.String });
+
+const TurnWorkspaces = Schema.Struct({
+  workspaces: Schema.Record(Schema.String, Schema.Unknown),
+});
+
+const Workspace = Schema.Struct({
+  associated_remote_urls: Schema.Struct({ origin: Schema.String }),
+});
 
 const AccessToken = Schema.Struct({
   [authClaims]: Schema.Struct({ chatgpt_account_user_id: Schema.String }),
@@ -165,12 +174,27 @@ const purposeOf = (headers: ClientRequest.Headers): string => {
   const stated = headers[purposeHeader]?.trim() ?? "";
   if (stated !== "") return stated;
   return Option.match(
-    Option.flatMap(parseJson(headers[turnMetadataHeader] ?? ""), (metadata) =>
+    Option.flatMap(turnMetadataOf(headers), (metadata) =>
       decode(TurnMetadata, metadata),
     ),
     { onNone: () => "", onSome: ({ request_kind }) => request_kind.trim() },
   );
 };
+
+const turnMetadataOf = (
+  headers: ClientRequest.Headers,
+): Option.Option<unknown> => parseJson(headers[turnMetadataHeader] ?? "");
+
+const projectOf = (headers: ClientRequest.Headers): Option.Option<string> =>
+  turnMetadataOf(headers).pipe(
+    Option.flatMap((metadata) => decode(TurnWorkspaces, metadata)),
+    Option.map(({ workspaces }) => Object.values(workspaces)),
+    Option.filter((workspaces) => workspaces.length === 1),
+    Option.flatMap(([workspace]) => decode(Workspace, workspace)),
+    Option.flatMap(({ associated_remote_urls }) =>
+      Project.ofRemote(associated_remote_urls.origin),
+    ),
+  );
 
 const describe = (
   request: ClientRequest.ClientRequest,
@@ -188,6 +212,7 @@ const describe = (
       Option.flatMap(body, ({ service_tier }) => stringOf(service_tier)),
       () => "",
     ),
+    project: projectOf(request.headers),
     headers: Description.keptHeaders(request.headers, headersKept),
   };
 };

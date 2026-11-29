@@ -131,7 +131,7 @@
       "session": "00000000-0000-7000-8000-00000000c0de",
       "sessionSource": "session-id",
       "machine": "",
-      "project": "",
+      "project": "fake/demo",
       "client": "codex",
       "clientVersion": "0.167.1",
       "userAgent": "codex_cli_rs/0.167.1 (Mac OS 26.1.0; arm64) iTerm.app/3.6.6",
