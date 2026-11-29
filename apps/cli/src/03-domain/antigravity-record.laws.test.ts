@@ -20,6 +20,7 @@ import {
 import {
   type Field,
   type From,
+  failedError,
   fromStart,
   type ModelCall,
   type Reason,
@@ -339,6 +340,72 @@ describe("the Antigravity reader's laws", () => {
             expect(item.step_type).toBe(step?.stepType);
           }
         }
+        // Cancelled (6) and failed (7) model calls report their outcomes and error messages.
+        const statuses = plans.map((_, idx) =>
+          idx === 1 ? 6 : idx === 3 ? 7 : 3,
+        );
+        const ended = conversationOf(conversation, plans, statuses);
+        const endedReading = readWhole(ended);
+        expect(endedReading.stopped).toEqual(Option.none());
+        const cancelledCall = endedReading.calls.find(({ step }) => step === 1);
+        const failedCall = endedReading.calls.find(({ step }) => step === 3);
+        expect(cancelledCall?.outcome).toBe("cancelled");
+        expect(cancelledCall?.errorType).toBe("");
+        expect(cancelledCall?.errorMessage).toBe("");
+        expect(failedCall?.outcome).toBe("error");
+        expect(failedCall?.errorType).toBe(failedError);
+        expect(failedCall?.errorMessage).toBe(
+          `failed at 3: ${(plans[3] ?? plan("model")).text}`,
+        );
+        // A cancelled or failed call lets an unsettled reading go past an earlier unfinished step,
+        // and a step read past while bare that finishes cancelled or failed is reported as a late call.
+        const lateStatuses = plans.map((_, idx) =>
+          idx === 1 || idx === 3 ? 8 : idx === 5 ? 6 : 3,
+        );
+        const firstPass = readingOf(
+          recordOf(
+            conversation,
+            conversationOf(
+              conversation,
+              plans.slice(0, 6),
+              lateStatuses.slice(0, 6),
+              1,
+              [false, true, false, true, false, false],
+            ),
+            -1,
+          ),
+          fromStart,
+          false,
+        );
+        expect(firstPass.waiting).toBe(false);
+        expect(
+          firstPass.calls.map(({ step, outcome }) => [step, outcome]),
+        ).toEqual([[5, "cancelled"]]);
+        const secondPass = readingOf(
+          recordOf(
+            conversation,
+            conversationOf(
+              conversation,
+              plans.slice(0, 6),
+              [3, 6, 3, 7, 3, 6],
+              2,
+            ),
+            readAfter(firstPass.next),
+          ),
+          firstPass.next,
+          false,
+        );
+        expect(secondPass.stopped).toEqual(Option.none());
+        expect(
+          secondPass.calls.map(({ step, outcome, errorType }) => [
+            step,
+            outcome,
+            errorType,
+          ]),
+        ).toEqual([
+          [1, "cancelled", ""],
+          [3, "error", failedError],
+        ]);
       }),
   );
 
@@ -449,7 +516,7 @@ describe("the Antigravity reader's laws", () => {
         const unknown = readWhole({
           ...valid,
           steps: valid.steps.map((step) =>
-            step.idx === unknownAt ? { ...step, status: 7 } : step,
+            step.idx === unknownAt ? { ...step, status: 9 } : step,
           ),
         });
         expect(unknown.stopped).toEqual(
