@@ -22,13 +22,13 @@ What the hub keeps of the owner's work: tasks and their subtasks, their todos an
 - **Todo**: `{ id, of, text, ticked, rank }`, where `of` is the number of a task or subtask, `text` 1 to 500 characters after trimming, and `rank` its place among the todos of `of`. Its `id` is the hub's, opaque.
 - **Task link**: `{ id, of, url, label, kind }`, where `url` is an absolute `http` or `https` URL of at most 2,000 characters, `label` 0 to 200 characters, and `kind` read from the URL (Links).
 - **Filing**: `{ session, under }`: the session id as the request log has it and the number of a task or subtask. A session has at most one filing.
-- **Change**: `{ id, at, by, machine, of, what, before, after }`. `at` is the hub's clock when it was stored; `by` is `owner` or the name of the hub key that sent it; `machine` the `x-cota-machine` tag of the request that made it, or none; `of` the number of the task or subtask it changed; `what` names the field, the todo, the link or the filing it changed, or `review`; `before` and `after` its value either side, none where it did not exist.
+- **Change**: `{ id, at, by, machine, of, what, before, after }`. `at` is the hub's clock when it was stored; `by` is either the owner or a hub key by its name, two cases of one tagged value (as the API's caller is), never one text compared with another, so a hub key named `owner` is still a hub key; `machine` the `x-cota-machine` tag of the request that made it, or none; `of` the number of the task or subtask it changed; `what` names the field, the todo, the link or the filing it changed, or `review`; `before` and `after` its value either side, none where it did not exist.
 - **Review state** of a task or subtask: `reviewed` or `to review` (Review).
 - **Activity** of a session: `asked you`, `your turn`, `working`, `stalled` or `idle`, written in the API `asked`, `your-turn`, `working`, `stalled`, `idle` (Activity).
 
 ## Changes
 
-Every change to a task or subtask is stored as a change, in the same transaction as the state it makes, and no change is ever altered or deleted. What belongs to a task or subtask, and so is a change of it: its title, notes, status and rank; making it and removing it; adding, editing, ticking, unticking, reordering and removing its todos; attaching, editing and removing its links; and filing a session under it, moving one to it or from it, and unfiling one. A move is one change of each: from the one it leaves and to the one it joins. A task's subtasks are tasks of their own: a change to a subtask is not a change of its task.
+Every change to a task or subtask is stored as a change, in the same transaction as the state it makes, and no change is ever altered or deleted. What belongs to a task or subtask, and so is a change of it: its title, notes, status and rank; making it and removing it; adding, editing, ticking, unticking, reordering and removing its todos; attaching, editing and removing its links; filing a session under it or moving one to it, whose `before` is where the session was filed, or nowhere; and unfiling one from it. A move is a change of the task or subtask it moves the session to, never of the one it leaves: the review queue shows where the session came from. A task's subtasks are tasks of their own: a change to a subtask is not a change of its task.
 
 The state of every task, subtask, todo, link and filing is the result of applying its changes in order of `id`, and the hub never keeps a state no change leads to.
 
@@ -48,11 +48,15 @@ The hub never makes a change by itself: every change is the owner's or a hub key
 
 ## Review
 
-A task or subtask is **to review** when it has a change by a hub key whose `id` is greater than that of its latest change by the owner, a review included; otherwise it is **reviewed**. A task or subtask with no change by the owner, made by a hub key, is to review. Review is read from the changes, never stored apart from them.
+A task or subtask's **reviews** are the owner's changes of it: accepting it, rejecting it and every change the owner makes of it, but the changes a reject of another one makes of it (below). It is **to review** when it has a change by a hub key whose `id` is greater than that of its latest review; otherwise it is **reviewed**. One a hub key made and the owner never reviewed is to review. Review is read from the changes, never stored apart from them.
 
 - **Accepting** a task or subtask stores a change of the owner's, `review`, that changes nothing else. It is then reviewed until a hub key changes it again.
-- **Rejecting** one stores, as the owner's changes, the reverse of each change a hub key made of it since the owner's latest change of it: each field, todo, link and filing put back as it was then, in one transaction. A task or subtask a hub key made and the owner never changed is removed instead, its subtasks with it.
-- **Editing** one is a change of the owner's, so it reviews everything before it too: the owner who edits what an agent wrote has read it.
+- **Rejecting** one stores, as the owner's changes and in one transaction, the reverse of each change a hub key made of it since its latest review: its title, notes, status, rank, todos and links put back as they were then. A task or subtask a hub key made and the owner never reviewed is removed instead, its subtasks with it. Its sessions are put back by these rules, which read only the changes of it and of where each session came from, so rejecting several gives the same whatever their order:
+  - a session a hub key filed under it since its latest review goes back to where its `before` says, when that filing was the owner's or is reviewed (its change is older than the latest review of the one it filed the session under); otherwise it is filed nowhere;
+  - a session a hub key unfiled from it since its latest review is filed under it again when it is filed nowhere; a session since filed elsewhere stays there, which is that one's to review or not.
+
+  The changes a reject makes of another task or subtask, putting a session back under it, are not reviews of that one: what agents changed there stays to review.
+- **Editing** one is a review too: the owner who edits what an agent wrote has read it.
 
 The review queue lists every task and subtask to review, oldest first, each with the changes by hub keys since the owner's latest, and, for each session a hub key filed, the session's title, first prompt, project, machine and dates (`docs/specs/sessions/spec.md`). It offers accepting or rejecting one, a task with all its subtasks, or every one shown.
 
@@ -72,7 +76,7 @@ A label, when given, is shown in place of the kind's text. No link is fetched: t
 
 ## Activity
 
-A session's activity is a reading of the request log, over both readers (`docs/specs/request-log/spec.md`), from the session's requests and the time. With `m` the session's latest request whose request role is `main` (`docs/specs/sessions/spec.md`), and `r` its latest request of any role, ordered by when each ended, it is the first of these that holds:
+A session's activity is a reading of the request log, over both readers (`docs/specs/request-log/spec.md`), from the session's requests and the time. With `m` the session's latest request whose request role is `main` (`docs/specs/sessions/spec.md`), and `r` its latest request of any role, ordered by when each ended (`started_at` plus `duration_ms`), then by `started_at`, then by `id` (as text), it is the first of these that holds:
 
 1. **Idle**: `r` ended 24 hours ago or more, or the session has no request.
 2. **Asked you**: `m` is `ok`, and the last tool call of its output is a call to an asking tool of its protocol (below).
@@ -124,9 +128,9 @@ Every task a backfill proposes is to review, because a hub key made it. A backfi
 | TK1 | **One place per session.** After any sequence of changes, a session is filed under at most one task or subtask, and never under one that is removed. | property |
 | TK2 | **Two levels.** After any sequence of changes, a subtask's task is a task, never a subtask, and a subtask has no subtasks. | property |
 | TK3 | **The state is its changes.** Applying every stored change in order of `id` to nothing gives exactly the state the hub answers, over the in-memory and the SQLite repository alike. No change is altered or removed. | property |
-| TK4 | **Review is read from the changes.** A task or subtask is to review exactly when a hub key's change of it is newer than the owner's latest. | property |
-| TK5 | **Rejecting restores.** Rejecting a task or subtask gives it exactly the title, notes, status, rank, todos, links and filings it had at the owner's latest change of it, or removes it when the owner never changed it. | property |
-| TK6 | **The owner's word wins.** A task or subtask whose latest change is the owner's is reviewed, and no change by a hub key accepts, rejects or removes one. | property and contract |
+| TK4 | **Review is read from the changes.** A task or subtask is to review exactly when a hub key's change of it is newer than its latest review. | property |
+| TK5 | **Rejecting restores.** Rejecting a task or subtask gives it exactly the title, notes, status, rank, todos and links it had at its latest review, or removes it when it was never reviewed; its sessions go where Review's rules say, every session still filed in at most one place, and rejecting several in any order gives the same state. | property |
+| TK6 | **The owner's word wins.** A task or subtask whose latest change is a review is reviewed, and no change by a hub key accepts, rejects or removes one. | property and contract |
 | TK7 | **No silent move.** A hub key's filing of a session filed elsewhere, without `move`, is refused and changes nothing. | property and contract |
 | TK8 | **A link's kind is its URL's.** Two links with the same URL have the same kind, whatever their labels and wherever they are attached. | property |
 | TK9 | **Only someone changes a task.** Every stored change names the owner or a hub key, and is the result of one call of a tasks' endpoint. | contract |
