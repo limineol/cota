@@ -2,7 +2,7 @@
 status: active
 scope: repository
 owner: limineol
-last_verified: 2026-11-23
+last_verified: 2026-11-29
 review_by: 2027-02-13
 supersedes: []
 code: []
@@ -23,6 +23,7 @@ Cota is a rewrite of a private prototype. The prototype is the reference for beh
 | 4 | **Client and install** | `apps/cli`: join a machine, launch clients through the hub, report session titles, `doctor`; the install prompt for coding agents | Agent install evals in a clean container |
 | 5 | **Release** | The hub's image and its deployment by Compose, with an upgrade and a rollback; an import of the prototype's log; the memory skill and its evals; the docs whole, with recipes; published images, the repository made public | A fresh install from the README by an agent |
 | 6 | **Reported requests** | The request log also keeps the model calls of a client that cannot be pointed at the hub, Antigravity first, as a machine's `cota` reads them from the client's own record: observed pools, the hub's intake, the request reporter and its reader, and the dashboard's reported mark | Generated records reported through a whole hub, delivered again and in any cut, stored once; the reader confirmed on Antigravity's own record |
+| 7 | **Tasks** | The owner's work as tasks and subtasks the hub keeps, with todos, links and filed sessions; agents changing them as the owner does, every change kept with who made it; each session's activity; `cota tasks` and its skill; the board and the history; a backfill of past work | Laws TK1 to TK8 over both repositories and both readers; the board as stories; a backfill of the owner's sessions, read by the owner in the history |
 
 ### Milestone 2 as a stack
 
@@ -121,6 +122,20 @@ The cut differs from the first one drawn in one place: the record form's reading
 
 **6a to 6e are merged.** Built: ADR-0029 and the specs `reported-requests` and `request-reporter`, both active; a request's `origin` and observed pools (6b); `POST /api/reported-requests`, the record form `antigravity-steps` and reported through in the hub store (6c); `cota requests` (`add`, `remove`, `show`, `report`, `schedule`), the Antigravity reader, the run's lock and doctor's `requests` check (6d), with what 6d found of ADR-0029's facts written into it; and the reported mark, what a reported request cannot show, and reported through with late on the overview (6e); held by laws L7 to L19 and J19 to J27. Not yet: no release holds it, so the install prompt's step and the upgrade's wait for the release that ships it (ADR-0028: the guides on `main` describe the latest release); no real conversation has been reported, which is the owner's to start; and the facts ADR-0029 still lists as open (the desktop app, sub-agents, automatic compaction, long conversations, other versions) are as they were.
 
+### Milestone 7 as a stack
+
+The owner decided on 2026-11-29 that the hub keeps the owner's work as tasks, so that one board shows every piece of work, which are done, and which are waiting on the owner, in the owner's order rather than by time. Agents create and change tasks as the owner does, and the history keeps who changed what; an agent makes the tasks of past work. Its design (ADR-0030, and the `tasks` spec in draft) leads 7a's pull request. Each pull request is reviewed before the next is opened on top of it.
+
+| | Branch | Ships | Shown by | Decided in |
+| --- | --- | --- | --- | --- |
+| 7a | `docs/tasks` | The design: the vocabulary, ADR-0030 and the `tasks` spec in draft | The docs gates | ADR-0030 |
+| 7b | `m7b-tasks` | The module `tasks`: tasks, subtasks, todos, links, filings and their changes in the hub store; the history; the tasks' endpoints, open to the reader key | Laws TK1 to TK6 over the in-memory and SQLite repositories; the API's contract tests | ADR-0030; the spec `tasks`, and its changes to `hub-store`, `api` and `sign-in` |
+| 7c | `m7c-activity` | A session's activity: the asking tools recorded, the reading query over both readers, and activity in the sessions' endpoints | TK7 and TK8, and H9's readers' agreement | ADR-0030; the specs `tasks` and `sessions` |
+| 7d | `m7d-cli` | `cota tasks` and the tasks skill, with the backfill's steps | Contract tests against a whole hub | ADR-0030; the specs `tasks` and `cli` |
+| 7e | `m7e-board` | The board, its waiting on you, and a task's history | Stories in both themes | ADR-0030; the specs `tasks` and `dashboard` |
+
+The backfill of the owner's past sessions follows 7e, on the owner's go, since it spends the subscription of the client that runs it; the owner reads what it made in the history.
+
 ## Parity with the prototype
 
 Every row is something the prototype does today.
@@ -158,6 +173,7 @@ Every row is something the prototype does today.
 - Routes kept on the hub, so every machine agrees on which project bills which pool (4). Subscriptions by purpose, once a decided feature without a milestone, are routes: an employer's subscription is a pool only the routes of that employer's projects name (ADR-0023).
 - `doctor`, evals, and the verification tiers (0, 4, 5).
 - Requests a client wrote down, reported from each machine, for a client the hub cannot relay: Antigravity first, billing observed pools (6).
+- Tasks: one board of the owner's work and of what each session is waiting for, which agents keep as the owner does, every change kept (7).
 
 ## Decided, not yet placed
 
