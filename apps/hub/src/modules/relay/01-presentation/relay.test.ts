@@ -1116,7 +1116,7 @@ layer(Harness.layer())(
     );
 
     it.effect(
-      "records a Codex request with the project of the workspace its turn names, over the launch's project tag",
+      "records a Codex request with the project of the workspace its turn names, over the launch's project tag, cut to 200 code points",
       () =>
         Effect.gen(function* () {
           const fake = yield* FakeProvider.FakeProvider;
@@ -1135,10 +1135,12 @@ layer(Harness.layer())(
               },
             },
           });
+          const longMetadata = `{"workspaces":{"/Users/jane/long":{"associated_remote_urls":{"origin":"https://github.com/${"p".repeat(199)}\\ud83d\\ude00x.git"}}}}`;
           const projects: Array<string> = [];
           for (const headers of [
             { ...tags, "x-codex-turn-metadata": turnMetadata },
             { ...tags, "x-codex-turn-metadata": '{"request_kind":"guardian"}' },
+            { ...tags, "x-codex-turn-metadata": longMetadata },
           ]) {
             fake.answer({ chunks: ["{}"] });
             const response = yield* Harness.send(
@@ -1148,7 +1150,11 @@ layer(Harness.layer())(
             yield* Harness.textOf(response);
             projects.push((yield* nextRequest).project);
           }
-          expect(projects).toEqual(["acme/cota", "jane"]);
+          expect(projects).toEqual([
+            "acme/cota",
+            "jane",
+            `${"p".repeat(199)}\u{1F600}`,
+          ]);
         }),
     );
 

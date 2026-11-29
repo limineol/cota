@@ -9,6 +9,7 @@ import type {
 import type * as Pool from "#shared/03-domain/pool.entity.ts";
 import type { ProtocolName } from "#shared/03-domain/protocol-name.ts";
 import type * as Request from "#shared/03-domain/request.entity.ts";
+import { cut } from "#shared/03-domain/text.ts";
 import type * as ClientRequest from "./client-request.ts";
 import type * as Description from "./description.ts";
 import * as Reading from "./reading.ts";
@@ -50,7 +51,7 @@ export interface Ending {
 
 const longestTag = 200;
 
-const tagOf = (text: string): string => text.trim().slice(0, longestTag);
+const tagOf = (text: string): string => cut(text.trim(), longestTag);
 
 const noAnswerHeaders: Reading.AnswerHeaders = {
   providerRequestId: "",
