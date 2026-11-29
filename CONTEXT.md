@@ -2,7 +2,7 @@
 status: active
 scope: repository
 owner: limineol
-last_verified: 2026-11-23
+last_verified: 2026-11-29
 review_by: 2027-02-15
 supersedes: []
 code:
@@ -710,6 +710,60 @@ _Avoid_: burn rate, velocity, trend
 How far usage is under pace, in percentage points.
 _Avoid_: headroom, slack, buffer
 
+## Tasks
+
+**Task**:
+A piece of the owner's work the hub keeps: something the owner would accept as one thing, roughly one issue or one pull request, with a number, a title, notes, a **task status** and a place in the owner's order. It may have **subtasks**, **todos**, **task links** and sessions **filed** under it. The hub keeps it; Linear, Notion and GitHub are where it may link to.
+_Avoid_: issue (that is Linear's or GitHub's, which a task links to), ticket, epic, job, work item, todo
+
+**Subtask**:
+A part of one task, done on its own, with what a task has but subtasks: a subtask has none. Tasks and subtasks are numbered in one sequence.
+_Avoid_: sub-issue, child task, step
+
+**Todo**:
+A line of text with a tick on a task or subtask, in an order: how a subtask is broken down, since it cannot have subtasks. It has no status, no sessions and no links.
+_Avoid_: checklist item, subtask, step, plan
+
+**Task status**:
+What a task or subtask's maker or the owner says of it: `to do`, `in progress`, `done` or `dropped`. Only the owner or an agent sets it, never the hub. Waiting on the owner is not a status but a session's **activity**.
+_Avoid_: state, stage, column, blocked
+
+**Task link**:
+A URL attached to a task or subtask, with an optional label, whose kind (a Linear issue, a GitHub pull request or issue, a Notion page, or a plain link) is read from the URL alone. Nothing is fetched through it.
+_Avoid_: attachment, reference, link alone where a link between sessions could be meant
+
+**Filed**:
+Said of a session the owner or an agent put under one task or subtask: a session is filed under at most one, and can be moved or unfiled. A task's sessions are those filed under it and under its subtasks. The hub never files a session by itself.
+_Avoid_: assigned (nothing is handed to an agent), attached, linked, tagged
+
+**Task change**:
+One change to a task or subtask, its todos, links or filed sessions: what changed, before and after, when, by whom (the owner, or a hub key by name) and from which machine. Changes are only ever added, and a task is what its changes add up to.
+_Avoid_: event, edit, revision, audit log
+
+**To review**:
+Said of a task or subtask an agent changed after the owner last changed or reviewed it. The owner **accepts** it (it is reviewed again) or **rejects** it (the agents' changes since are put back, or what an agent made is removed). It is read from the task changes, never stored apart.
+_Avoid_: pending, draft, unapproved, proposed
+
+**Activity**:
+What a session is doing, read from the request log: **asked you** (its latest main reply calls an **asking tool**), **your turn** (its latest main reply ended the turn), **working** (a request ended in the last 10 minutes), **stalled** (none did, after a tool call or a failure) or **idle** (nothing for 24 hours). Asked you and stalled are a session waiting on the owner.
+_Avoid_: status (that is a task's), state, blocked, busy
+
+**Asking tool**:
+A tool a client's model calls to wait for the owner's answer, named per protocol in the sessions spec: Claude Code's `AskUserQuestion`, Codex's `request_user_input`. A session is asked you only by an asking tool's name, never by what its reply says.
+_Avoid_: question (that is a memory eval's), prompt, approval
+
+**Board**:
+The dashboard's screen of the tasks, in the owner's order, with their subtasks, todos, links and sessions, whose first view, **waiting on you**, lists the tasks with a session asked you or stalled. It is not Vercel's Board, which Cota does not use.
+_Avoid_: kanban, tracker, dashboard (the board is one of its screens)
+
+**Review queue**:
+The dashboard's list of every task and subtask to review, with what the agents changed and the evidence of each session they filed, where the owner accepts or rejects them.
+_Avoid_: inbox, approvals, audit
+
+**Backfill**:
+An agent's run that reads the owner's past sessions through `cota memory` and proposes the tasks they served, done, with their sessions filed and their pull requests and issues linked, every one to review. It skips sessions already filed.
+_Avoid_: import (that is the prototype's log), migration, sync
+
 ## The dashboard
 
 **Dashboard**:
@@ -765,6 +819,9 @@ _Avoid_: quick open, spotlight, omnibox, search alone (search is the request log
 - A **release** is one **version**: its tag, its **hub image**, its `cota` binaries and its **release notes** all say it. An **upgrade** moves a **deployment** to a release's hub image.
 - An **import** reads an **import source** day by day and adds the rows the request log does not **hold**: **imported requests**, whose items stay in their **source form**, each billing the pool its **pool map** names, with titles and display names. A **dry run** says what an import would add and what it would leave **not carried**, and adds nothing.
 - A **request** is a **forwarded request**, a **reported request** or an **imported request**, rows of one request log read by the same queries. A **request reporter** reads the **client records** of its machine's **data folders** on from each **report cursor**, and sends each **model call** in a **report** naming the **observed pool** its data folder bills; the hub stores it as a reported request whose items stay in their **record form**, leaves out what the log already **holds**, answers once it is stored, and keeps when the machine last read the folder to its end (**reported through**).
+- A **task** has zero or more **subtasks**, and each of them has one task; a subtask has no subtasks. Each task and subtask has zero or more **todos** and **task links**, and zero or more sessions **filed** under it; a session is filed under at most one.
+- Every **task change** is the owner's or a hub key's. A task or subtask is **to review** while a hub key's change of it is newer than the owner's latest; the owner accepts or rejects it in the **review queue**.
+- A session has one **activity**, read from its requests and the time; the **board** puts each task's sessions' activities beside it, and lists first the tasks with a session waiting on the owner, in the owner's order.
 - An agent with the **memory skill** reads the request log only through `cota memory`, which sends the machine's **reader key** for it, and reads a **transcript** a **transcript page** at a time. A **memory eval** asks an **answerer** each **question** against the request log of a **memory world**, and gives each answer a **verdict** by its **facts**.
 
 ## Flagged ambiguities
@@ -799,3 +856,6 @@ _Avoid_: quick open, spotlight, omnibox, search alone (search is the request log
 - **Step** is a step of a client's record (a **step** of an Antigravity conversation), a hub store migration's step (`sign-in/0001-sign-ins`), and loosely a series' bucket. In the hub store's code and spec step alone is a migration's; in the request reporter's and the record form's, a record's; a series' is a **bucket**.
 - **Cursor** is a search's (the page of hits after a given one, `stale-cursor`) and the request reporter's (a **report cursor**). In the request log's API cursor alone is a search's; on a machine it is always a report cursor.
 - **Report** is said of titles (a machine reports a session's title) and of requests (a **report** of model calls). A report alone is the request reporter's; titles are reported titles.
+- **Task** is the owner's piece of work the hub keeps, and also Vercel Board's task (a lease one agent holds), Claude Code's tool for starting a subagent, a task T3 Code delegates to a child thread, and an **install task**. In Cota's code and copy, task alone is the hub's; the others are named by their tool.
+- **Issue** is Linear's and GitHub's, which a **task link** points to. The hub's own piece of work is never an issue.
+- **Status** is a **task status**, and loosely what a session is doing, which is its **activity**. A session has no status, and a task has no activity of its own: the board shows its sessions'.
