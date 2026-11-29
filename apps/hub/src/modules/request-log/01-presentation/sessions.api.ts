@@ -5,6 +5,7 @@ import {
   HttpApiMiddleware,
   HttpApiSchema,
 } from "effect/http-api";
+import { Activity } from "#modules/request-log/03-domain/activity.ts";
 import { RequestRole } from "#modules/request-log/03-domain/request-role.ts";
 import * as Search from "#modules/request-log/03-domain/search.ts";
 import * as Session from "#modules/request-log/03-domain/session.ts";
@@ -54,6 +55,7 @@ export const SessionRow = Schema.Struct({
   unpricedRequests: Count,
   title: Schema.NullOr(Title),
   firstPrompt: Schema.NullOr(Schema.String),
+  activity: Activity,
 }).annotate({ identifier: "SessionRow" });
 
 export const ListedSessionRow = Schema.Struct({

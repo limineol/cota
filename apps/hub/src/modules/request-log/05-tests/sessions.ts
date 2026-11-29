@@ -7,8 +7,10 @@ import * as Search from "#modules/request-log/03-domain/search.ts";
 import type {
   SessionRequest,
   Shape,
+  StoredContent,
 } from "#modules/request-log/03-domain/session.ts";
 import * as StoredItems from "#modules/request-log/03-domain/stored-items.ts";
+import type { StoredProtocol } from "#modules/request-log/03-domain/stored-protocol.ts";
 import type * as Title from "#modules/request-log/03-domain/title.ts";
 import * as Conversation from "#shared/03-domain/conversation.ts";
 import { LoginFingerprint, PoolId } from "#shared/03-domain/ids.ts";
@@ -147,6 +149,8 @@ export const sessionRequests = (maxLength: number, from = 0) =>
           protocol: each.protocol,
           purpose: each.purpose,
           outcome: each.outcome,
+          durationMs: 0,
+          stopReason: "",
           promptSize: each.promptSize,
           clientHeaders: {
             "x-claude-code-agent-id": each.agentId,
@@ -204,6 +208,8 @@ export const mainConversation = Arbitrary.array(
         startedAt: DateTime.makeUnsafe(start + index * 60_000),
         ...stored[kind],
         outcome,
+        durationMs: 0,
+        stopReason: "",
         promptSize,
         clientHeaders: {},
         conversation: Option.none(),
@@ -283,6 +289,7 @@ const said = Arbitrary.all({
   words: Arbitrary.array(int(0, 10), { maxLength: 3 }),
   answer: pick(["title", "title", "long", "blank", "text"]),
   diverted: pick([false, false, false, true]),
+  reply: int(0, 999),
 });
 
 type Said = typeof said extends Arbitrary.Arbitrary<infer A> ? A : never;
@@ -309,6 +316,146 @@ const promptOf = (index: number, { prompt, words }: Said) => {
     : `prompt ${said} ${index}`;
 };
 
+const toolUse = (name: string, index: number) => ({
+  type: "tool_use",
+  id: `toolu_${index}`,
+  name,
+  input: {},
+});
+
+/**
+ * An `anthropic-messages` reply's blocks after its answer, and its stop
+ * reason: an asking tool last, before another call and after one, near
+ * misses of their names, and none.
+ */
+const anthropicReplies: ReadonlyArray<
+  (
+    text: Schema.Json,
+    index: number,
+  ) => readonly [ReadonlyArray<Schema.Json>, string]
+> = [
+  (text) => [[text], "end_turn"],
+  (text) => [[text], "end_turn"],
+  (text) => [[text], "max_tokens"],
+  (text, index) => [[text, toolUse("Read", index)], "tool_use"],
+  (text, index) => [[text, toolUse("AskUserQuestion", index)], "tool_use"],
+  (_, index) => [[toolUse("ExitPlanMode", index)], "tool_use"],
+  (text, index) => [
+    [text, toolUse("mcp__t3-code__request_secret", index)],
+    "tool_use",
+  ],
+  (text, index) => [[text, toolUse("AskUserQuestion", index)], "end_turn"],
+  (_, index) => [
+    [toolUse("AskUserQuestion", index), toolUse("Bash", index + 1)],
+    "tool_use",
+  ],
+  (text, index) => [
+    [toolUse("Read", index), toolUse("AskUserQuestion", index + 1), text],
+    "tool_use",
+  ],
+  (text, index) => [[text, toolUse("askuserquestion", index)], "tool_use"],
+  (text, index) => [[text, toolUse("AskUserQuestions", index)], "tool_use"],
+  (text, index) => [[text, toolUse("request_user_input", index)], "tool_use"],
+  (text, index) => [
+    [text, { ...toolUse("AskUserQuestion", index), type: "mcp_tool_use" }],
+    "tool_use",
+  ],
+  () => [[{ type: "text", text: "AskUserQuestion" }], "end_turn"],
+];
+
+const message = (phase: string | undefined) => ({
+  type: "message",
+  role: "assistant",
+  content: [{ type: "output_text", text: "Done." }],
+  ...(phase === undefined ? {} : { phase }),
+});
+
+const functionCall = (name: string, index: number) => ({
+  type: "function_call",
+  name,
+  arguments: "{}",
+  call_id: `call_${index}`,
+});
+
+const reasoning = {
+  type: "reasoning",
+  summary: [{ type: "summary_text", text: "Thinking it over." }],
+};
+
+/**
+ * A `chatgpt-codex` reply's output items and its stop reason: the asking
+ * tool last and before an answer, an answer before a call, near misses of
+ * its name and of the final answer's phase, and nothing.
+ */
+const codexReplies: ReadonlyArray<
+  (index: number) => readonly [ReadonlyArray<Schema.Json>, string]
+> = [
+  () => [[reasoning, message("final_answer")], "completed"],
+  () => [[message("final_answer")], "completed"],
+  (index) => [
+    [reasoning, functionCall("request_user_input", index)],
+    "completed",
+  ],
+  (index) => [
+    [functionCall("request_user_input", index), message("final_answer")],
+    "completed",
+  ],
+  (index) => [
+    [message("commentary"), functionCall("exec_command", index)],
+    "completed",
+  ],
+  (index) => [
+    [message("final_answer"), functionCall("exec_command", index)],
+    "completed",
+  ],
+  (index) => [
+    [
+      {
+        type: "custom_tool_call",
+        name: "request_user_input",
+        input: "",
+        call_id: `call_${index}`,
+      },
+    ],
+    "completed",
+  ],
+  (index) => [[functionCall("AskUserQuestion", index)], "completed"],
+  (index) => [[functionCall("request_user_inputs", index)], "completed"],
+  () => [[message("commentary")], "completed"],
+  () => [[message(undefined)], "completed"],
+  () => [[], "incomplete"],
+];
+
+/** An `openai-chat` reply: nothing, an answer, or a call named as another protocol's asking tool. */
+const chatReplies: ReadonlyArray<
+  (index: number) => readonly [ReadonlyArray<Schema.Json>, string]
+> = [
+  () => [[], "stop"],
+  () => [[{ role: "assistant", content: "Done." }], "stop"],
+  (index) => [
+    [
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          {
+            id: `call_${index}`,
+            type: "function",
+            function: { name: "AskUserQuestion", arguments: "{}" },
+          },
+        ],
+      },
+    ],
+    "tool_calls",
+  ],
+];
+
+const replyOf = <A>(replies: ReadonlyArray<A>, at: number): A => {
+  const reply = replies[at % replies.length] ?? replies[0];
+  if (reply === undefined) throw new Error("no replies");
+  return reply;
+};
+
 const answerOf = (index: number, { answer }: Said) =>
   ({
     title: JSON.stringify({ title: `title ${index}` }),
@@ -317,15 +464,23 @@ const answerOf = (index: number, { answer }: Said) =>
     text: `Answered ${index}`,
   })[answer];
 
-/** A body and the output read from its answer, in a protocol's shapes. */
+/** A body, the output read from its answer and its stop reason, in a protocol's shapes. */
 const exchangeOf = (
   index: number,
   each: Said,
-): { body: Schema.JsonObject; output: ReadonlyArray<Schema.Json> } => {
+): {
+  body: Schema.JsonObject;
+  output: ReadonlyArray<Schema.Json>;
+  stopReason: string;
+} => {
   const prompt = promptOf(index, each);
   const earlier = Array.from({ length: each.earlier }, (_, turn) => turn);
   switch (each.protocol) {
-    case "anthropic-messages":
+    case "anthropic-messages": {
+      const [blocks, stopReason] = replyOf(anthropicReplies, each.reply)(
+        { type: "text", text: answerOf(index, each) },
+        index,
+      );
       return {
         body: {
           model: "claude-opus-5-5",
@@ -359,14 +514,12 @@ const exchangeOf = (
           ],
           ...asks[each.ask],
         },
-        output: [
-          {
-            role: "assistant",
-            content: [{ type: "text", text: answerOf(index, each) }],
-          },
-        ],
+        output: [{ role: "assistant", content: [...blocks] }],
+        stopReason,
       };
-    case "chatgpt-codex":
+    }
+    case "chatgpt-codex": {
+      const [output, stopReason] = replyOf(codexReplies, each.reply)(index);
       return {
         body: {
           model: "gpt-5.5",
@@ -395,9 +548,12 @@ const exchangeOf = (
                 ]),
           ],
         },
-        output: [],
+        output,
+        stopReason,
       };
-    case "openai-chat":
+    }
+    case "openai-chat": {
+      const [output, stopReason] = replyOf(chatReplies, each.reply)(index);
       return {
         body: {
           model: "gpt-5.5",
@@ -413,8 +569,10 @@ const exchangeOf = (
               : [{ role: "user", content: prompt }]),
           ],
         },
-        output: [],
+        output,
+        stopReason,
       };
+    }
   }
 };
 
@@ -459,7 +617,7 @@ export const sessionLog = (maxLength: number) =>
           if (each === undefined) return { request, cost };
           const previous = latest.get(each.session);
           latest.set(each.session, request.id);
-          const { body, output } = exchangeOf(index, each);
+          const { body, output, stopReason } = exchangeOf(index, each);
           const header =
             each.protocol === "chatgpt-codex"
               ? "x-openai-subagent"
@@ -468,7 +626,7 @@ export const sessionLog = (maxLength: number) =>
             request: {
               ...request,
               session: each.session,
-              ...(each.diverted ? { stopReason: "end_turn" } : {}),
+              stopReason,
               conversation: each.conversation
                 ? Conversation.read(rulesOf(each.protocol), body, output)
                 : Option.none(),
@@ -486,6 +644,262 @@ export const sessionLog = (maxLength: number) =>
       );
     }),
   );
+
+const minute = 60_000;
+const hours = 60 * minute;
+
+/** When a request starts and how long it lasts: a minute apart over 40 minutes, lasting long enough to end after later ones. */
+const durations = pick([
+  0,
+  0,
+  1_000,
+  minute - 1,
+  minute,
+  90_000,
+  5 * minute,
+  20 * minute,
+]);
+
+const timing = Arbitrary.all({ minute: int(0, 40), durationMs: durations });
+
+/** How long after a request ended the clock reads: before it, just under, at and just over 10 minutes and 24 hours, and days after. */
+const sinceEnd = pick([
+  -minute,
+  0,
+  1,
+  10 * minute - 1,
+  10 * minute,
+  10 * minute + 1,
+  24 * hours - 1,
+  24 * hours,
+  24 * hours + 1,
+  72 * hours,
+]);
+
+/**
+ * A request log of `sessionLog`'s shapes whose requests start within 40
+ * minutes and often end out of their order, and an instant of the clock
+ * around when one of them ended.
+ */
+export const activityLog = (maxLength: number) =>
+  Arbitrary.all({
+    log: sessionLog(maxLength),
+    timings: Arbitrary.array(timing, {
+      minLength: maxLength,
+      maxLength,
+    }),
+    anchor: int(0, maxLength - 1),
+    since: sinceEnd,
+  }).pipe(
+    Arbitrary.map(({ log, timings, anchor, since }) => {
+      const timed = log.map(
+        ({ request, cost }, index): PricedRequest<Request.ForwardedRequest> => {
+          const each = timings[index] ?? { minute: 0, durationMs: 0 };
+          return {
+            request: {
+              ...request,
+              startedAt: DateTime.makeUnsafe(
+                span.to - hours + each.minute * minute,
+              ),
+              durationMs: each.durationMs,
+            },
+            cost,
+          };
+        },
+      );
+      const ended = timed[anchor % Math.max(timed.length, 1)]?.request;
+      return {
+        log: timed,
+        now:
+          ended === undefined
+            ? span.to
+            : DateTime.toEpochMillis(ended.startedAt) +
+              ended.durationMs +
+              since,
+      };
+    }),
+  );
+
+/** Tools' names: every protocol's asking tools, near misses of them, and others. */
+const toolNames = pick([
+  "AskUserQuestion",
+  "AskUserQuestion",
+  "AskUserQuestion",
+  "ExitPlanMode",
+  "ExitPlanMode",
+  "mcp__t3-code__request_secret",
+  "mcp__t3-code__request_secret",
+  "request_user_input",
+  "request_user_input",
+  "request_user_input",
+  "askuserquestion",
+  "AskUserQuestions",
+  "request_user_inputs",
+  "mcp__t3-code__request_secrets",
+  "Read",
+  "exec_command",
+  "",
+]);
+
+const block = Arbitrary.all({
+  kind: pick(["text", "tool_use", "tool_use", "tool_use", "mcp_tool_use"]),
+  name: toolNames,
+}).pipe(
+  Arbitrary.map(
+    ({ kind, name }): Schema.Json =>
+      kind === "text"
+        ? { type: "text", text: name }
+        : { type: kind, id: "toolu_1", name, input: {} },
+  ),
+);
+
+const storedOf = (type: string, content: string): StoredContent => ({
+  digest: digestOf("f"),
+  type,
+  role: type === "" ? "assistant" : "",
+  content,
+});
+
+/**
+ * A last output item: in its own protocol's shapes most often, else in
+ * another's (an Anthropic message for Codex, a Codex item for the rest), a
+ * message whose content is a string, content that is not JSON, or none.
+ */
+const lastOutput = Arbitrary.all({
+  shape: pick([
+    "own",
+    "own",
+    "own",
+    "own",
+    "other",
+    "string",
+    "garbled",
+    "none",
+  ]),
+  blocks: Arbitrary.array(block, { maxLength: 3 }),
+  type: pick([
+    "function_call",
+    "function_call",
+    "custom_tool_call",
+    "message",
+    "message",
+    "reasoning",
+  ]),
+  name: toolNames,
+  phase: pick(["final_answer", "final_answer", "commentary", ""]),
+}).pipe(
+  Arbitrary.map(
+    ({ shape, blocks, type, name, phase }) =>
+      (protocol: StoredProtocol): Option.Option<StoredContent> => {
+        const message = storedOf(
+          "",
+          JSON.stringify({ role: "assistant", content: blocks }),
+        );
+        const item = storedOf(
+          type,
+          JSON.stringify({ type, name, ...(phase === "" ? {} : { phase }) }),
+        );
+        const codex = protocol === "chatgpt-codex";
+        switch (shape) {
+          case "own":
+            return Option.some(codex ? item : message);
+          case "other":
+            return Option.some(codex ? message : item);
+          case "string":
+            return Option.some(
+              storedOf(
+                "",
+                JSON.stringify({ role: "assistant", content: name }),
+              ),
+            );
+          case "garbled":
+            return Option.some(storedOf("function_call", `{"name":"${name}"`));
+          default:
+            return Option.none();
+        }
+      },
+  ),
+);
+
+/**
+ * A session as activity reads it: requests of every role, protocol and
+ * outcome that start a minute apart and end out of their order, each with a
+ * last output item; and an instant of the clock around when one ended.
+ */
+export const activeSession = Arbitrary.all({
+  requests: Arbitrary.array(
+    Arbitrary.all({
+      timing: Arbitrary.all({ minute: int(0, 5), durationMs: durations }),
+      requestRole: pick<readonly [RequestRole, ...Array<RequestRole>]>([
+        "main",
+        "main",
+        "main",
+        "main",
+        "subagent",
+        "title",
+        "utility",
+      ]),
+      protocol: pick([
+        "anthropic-messages",
+        "anthropic-messages",
+        "chatgpt-codex",
+        "chatgpt-codex",
+        "openai-chat",
+        "bifrost-responses",
+        "antigravity-steps",
+      ]),
+      outcome: pick(["ok", "ok", "ok", "ok", "error", "cancelled", "refused"]),
+      stopReason: pick([
+        "end_turn",
+        "end_turn",
+        "tool_use",
+        "tool_use",
+        "completed",
+        "max_tokens",
+        "",
+      ]),
+      lastOutput,
+    }),
+    { maxLength: 10 },
+  ),
+  anchor: int(0, 9),
+  since: sinceEnd,
+}).pipe(
+  Arbitrary.map(({ requests, anchor, since }) => {
+    const read = requests.map(
+      (
+        { timing, requestRole, protocol, outcome, stopReason, lastOutput },
+        index,
+      ) => ({
+        requestRole,
+        request: {
+          id: idOf(index, timing.minute),
+          startedAt: DateTime.makeUnsafe(start + timing.minute * minute),
+          protocol,
+          purpose: "",
+          outcome,
+          durationMs: timing.durationMs,
+          stopReason,
+          promptSize: Option.none(),
+          clientHeaders: {},
+          conversation: Option.none(),
+        } satisfies SessionRequest,
+        lastOutput: lastOutput(protocol),
+      }),
+    );
+    const ended = read[anchor % Math.max(read.length, 1)]?.request;
+    return {
+      roled: read.map(({ requestRole, request }) => ({ requestRole, request })),
+      lastOutputs: new Map(
+        read.map(({ request, lastOutput }) => [request.id, lastOutput]),
+      ),
+      now:
+        ended === undefined
+          ? start
+          : DateTime.toEpochMillis(ended.startedAt) + ended.durationMs + since,
+    };
+  }),
+);
 
 /** Search queries over the generated sessions' words, in every case, some found nowhere. */
 export const searchQueries = [

@@ -13,6 +13,7 @@ import {
   type ItemKey,
   type LatestQuotaHeaders,
   type QuotaHeaderAsked,
+  type RequestKey,
   RequestLogReader,
   type Wanted,
 } from "#modules/request-log/02-application/interfaces/request-log-reader.ts";
@@ -680,13 +681,14 @@ const foundOf = (row: typeof RecordRow.Type): FoundRequest => ({
  * alone.
  */
 const sessionRequestsSql = `WITH kept AS (
-     SELECT session, id, started_at, protocol, purpose, outcome, usage_reported, prompt_tokens, client_headers
+     SELECT session, id, started_at, protocol, purpose, outcome, duration_ms, stop_reason, usage_reported, prompt_tokens, client_headers
      FROM requests WHERE session IN {sessions:Array(String)} AND ${traffic}
      ORDER BY started_at DESC, toString(id) DESC
      LIMIT {limit:UInt32} BY session
    )
    SELECT r.session AS session, toString(r.id) AS id, r.started_at AS started_at,
      toString(r.protocol) AS protocol, toString(r.purpose) AS purpose, toString(r.outcome) AS outcome,
+     r.duration_ms AS duration_ms, toString(r.stop_reason) AS stop_reason,
      if(r.usage_reported, toNullable(r.prompt_tokens), NULL) AS prompt_size,
      mapFilter((name, value) -> has({headers:Array(String)}, name), r.client_headers) AS headers,
      c.found AS found, c.system AS system, c.first_input AS first_input, c.tools AS tools,
@@ -719,6 +721,8 @@ const SessionRequestRow = Schema.Struct({
   protocol: StoredProtocol,
   purpose: Schema.String,
   outcome: Request.Outcome,
+  duration_ms: Count,
+  stop_reason: Schema.String,
   prompt_size: Schema.NullOr(Count),
   headers: Schema.Record(Schema.String, Schema.String),
   found: Schema.Int,
@@ -737,6 +741,8 @@ const sessionRequestOf = (
   protocol: row.protocol,
   purpose: row.purpose,
   outcome: row.outcome,
+  durationMs: row.duration_ms,
+  stopReason: row.stop_reason,
   promptSize: Option.fromNullOr(row.prompt_size),
   clientHeaders: row.headers,
   conversation:
@@ -780,6 +786,32 @@ const itemsSql = `WITH wanted AS (
 const ItemRow = Schema.Struct({
   request: Request.RequestId,
   part: Conversation.Part,
+  digest: UInt128,
+  type: Schema.String,
+  role: Schema.String,
+  content: Schema.String,
+});
+
+/** The last digest of each asked request's output, and that item of its session. */
+const lastOutputsSql = `WITH wanted AS (
+     SELECT session, request_id, arrayElement(output, -1) AS digest
+     FROM request_items
+     WHERE session IN {sessions:Array(String)} AND request_id IN {ids:Array(UUID)}
+       AND has(arrayZip({sessions:Array(String)}, {ids:Array(String)}), (session, toString(request_id)))
+       AND notEmpty(output)
+   )
+   SELECT toString(w.request_id) AS request, w.digest AS digest,
+     i.type AS type, i.role AS role, i.content AS content
+   FROM wanted AS w
+   INNER JOIN (
+     SELECT session, digest, any(toString(type)) AS type, any(toString(role)) AS role, any(content) AS content
+     FROM items
+     WHERE session IN {sessions:Array(String)} AND (session, digest) IN (SELECT session, digest FROM wanted)
+     GROUP BY session, digest
+   ) AS i ON i.session = w.session AND i.digest = w.digest`;
+
+const LastOutputRow = Schema.Struct({
+  request: Request.RequestId,
   digest: UInt128,
   type: Schema.String,
   role: Schema.String,
@@ -1224,6 +1256,27 @@ export const layerWith = (
         Effect.catchTag("ClickHouseError", unavailable),
       );
 
+      const lastOutputs = Effect.fn("ClickHouseRequestLogReader.lastOutputs")(
+        function* (asked: ReadonlyArray<RequestKey>) {
+          const found = new Map<Request.RequestId, Session.StoredContent>();
+          if (asked.length === 0) return found;
+          const rows = yield* clickHouse.select(lastOutputsSql, LastOutputRow, {
+            sessions: Param.strings(asked.map(({ session }) => session)),
+            ids: Param.strings(asked.map(({ id }) => id)),
+          });
+          for (const row of rows) {
+            found.set(row.request, {
+              digest: digestOf(row.digest),
+              type: row.type,
+              role: row.role,
+              content: row.content,
+            });
+          }
+          return found;
+        },
+        Effect.catchTag("ClickHouseError", unavailable),
+      );
+
       const latestQuotaHeaders = Effect.fn(
         "ClickHouseRequestLogReader.latestQuotaHeaders",
       )(
@@ -1269,6 +1322,7 @@ export const layerWith = (
         request,
         sessionRequests,
         items,
+        lastOutputs,
       });
     }),
   );

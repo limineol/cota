@@ -248,6 +248,17 @@ const sessionsOf = (
       latestRequests: sorted(
         yield* reader.sessionRequests(sessions, Session.read, 3),
       ),
+      lastOutputs: sorted(
+        yield* reader.lastOutputs([
+          ...log.map(({ request }) => ({
+            session: request.session,
+            id: request.id,
+          })),
+          ...log
+            .slice(0, 3)
+            .map(({ request }) => ({ session: "nobody", id: request.id })),
+        ]),
+      ),
       items: sorted(
         yield* reader.items([
           ...wanted,
@@ -361,6 +372,12 @@ describe("the request log's reader in ClickHouse", () => {
           );
           expect(JSON.stringify(expected.summaries)).toMatch(/"cut":[1-9]/);
           expect(expected.latestRequests).not.toEqual(expected.requests);
+          expect(JSON.stringify(expected.lastOutputs)).toContain(
+            "request_user_input",
+          );
+          expect(JSON.stringify(expected.requests)).toContain(
+            '"stopReason":"end_turn"',
+          );
           expect(JSON.stringify(expected.newest)).toContain('"role":"user"');
           expect(JSON.stringify(expected.found)).toContain("s\\\\8\\tnine");
           yield* clickHouse

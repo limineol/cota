@@ -115,6 +115,7 @@ export const sessionOf = ({ index, endedAgo, snippet = null }: Shape) => {
     unpricedRequests: pool === "zai" ? requests : 0,
     title,
     firstPrompt,
+    activity: "idle",
     snippet,
   } as const;
 };

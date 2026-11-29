@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-23
+last_verified: 2026-11-29
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -14,6 +14,7 @@ code:
   - apps/hub/src/modules/request-log/03-domain/transcript.ts
   - apps/hub/src/modules/request-log/03-domain/stored-protocol.ts
   - apps/hub/src/modules/request-log/03-domain/antigravity-steps.ts
+  - apps/hub/src/modules/request-log/03-domain/activity.ts
   - apps/hub/src/shared/03-domain/item-text.ts
   - apps/hub/src/modules/request-log/02-application/interfaces/transcripts.ts
   - apps/hub/src/modules/request-log/04-infrastructure/transcripts
@@ -25,9 +26,9 @@ code:
 
 # Sessions
 
-How the hub reads a session out of the request log: what each request is to its session (its request role), where the main conversation was compacted (segments), what the session is called (its title), what was first asked (its first prompt), and how a request's stored items are set out to be read (its transcript). ADR-0014 gives the reasons.
+How the hub reads a session out of the request log: what each request is to its session (its request role), where the main conversation was compacted (segments), what the session is called (its title), what was first asked (its first prompt), what its latest reply waits for (asking tools), and how a request's stored items are set out to be read (its transcript). ADR-0014 gives the reasons; ADR-0030 gives those of asking tools, whose rules of activity are `docs/specs/tasks/spec.md`'s.
 
-**What is built.** The rules, with no IO, in the request-log module's `03-domain`: `session.ts` (what the rules read of a request, prompt size, the thread key, having tools, a session's row), `request-role.ts`, `segment.ts`, `title.ts` (the latest report, the shown title, reading a generated title) and `first-prompt.ts`; the stored titles (`session_titles`, `docs/specs/request-log/spec.md`, and the command `ReportSessionTitles`); and the sessions list (the query `ListSessions`, `GET /api/sessions` and `PUT /api/session-titles` of `docs/specs/api/spec.md`), with the laws T1 to T9 and T12; and transcripts (`transcript.ts`, the port `Transcripts` and the renderers in `04-infrastructure/transcripts/<protocol>.ts`), with T10 and T11; and one session's detail and the inspector (the queries `ReadSession` and `InspectRequest`, `GET /api/sessions/{session}` and the requests group of `docs/specs/api/spec.md`).
+**What is built.** The rules, with no IO, in the request-log module's `03-domain`: `session.ts` (what the rules read of a request, prompt size, the thread key, having tools, a session's row), `request-role.ts`, `segment.ts`, `title.ts` (the latest report, the shown title, reading a generated title) and `first-prompt.ts`; the stored titles (`session_titles`, `docs/specs/request-log/spec.md`, and the command `ReportSessionTitles`); and the sessions list (the query `ListSessions`, `GET /api/sessions` and `PUT /api/session-titles` of `docs/specs/api/spec.md`), with the laws T1 to T9 and T12; and transcripts (`transcript.ts`, the port `Transcripts` and the renderers in `04-infrastructure/transcripts/<protocol>.ts`), with T10 and T11; and one session's detail and the inspector (the queries `ReadSession` and `InspectRequest`, `GET /api/sessions/{session}` and the requests group of `docs/specs/api/spec.md`); and the asking tools, with a session's activity (`03-domain/activity.ts`, in the sessions list and the detail), held by the tasks spec's TK7 and TK8.
 
 Every rule here reads what `RecordRequest` stored (`docs/specs/request-log/spec.md`): a request's columns, its `request_items` row (the digests of its parts, its layout and its params) and its items (`type`, `role`, `content`). None reads the wording of a prompt.
 
@@ -104,6 +105,17 @@ A session without a main request with a conversation, or whose first main reques
 This is the last thing the person said before the model first answered: Codex sends its `AGENTS.md` and its environment as user messages before the prompt (recorded, 0.167.2), and Claude Code puts reminders in blocks of the first user message.
 
 On the recordings the rule finds a prompt in each client's first request. Codex 0.167.2's input is its `additional_tools` item, four `developer` messages, a user message of two `input_text` parts (its `AGENTS.md` and environment), a user message of one `input_text` part, and a `configuration_update` item: the rule takes the one-part message. Claude Code 2.1.322's is a user message of three `text` blocks and a `system` message of a `text` and `tool_addition` blocks: the rule takes the third block; that the person's words are in the last block, not before it, is (constructed), since the recording's text is scrubbed. OpenCode 1.19.5's is a `system` message and a user message whose content is a string, which the rule takes.
+
+## Asking tools
+
+What a session's activity (`docs/specs/tasks/spec.md`, Activity) reads of its latest main request: whether the last tool call of its output names an **asking tool** of its protocol, a tool that waits for the owner's answer, and whether its output ended the turn. Both read the request's last output item and its `stop_reason`, never the wording of a prompt or a reply.
+
+| Protocol | An asking tool | Ended the turn |
+| --- | --- | --- |
+| `anthropic-messages` | the last `tool_use` block of its output item is named `AskUserQuestion` or `mcp__t3-code__request_secret` (seen in the owner's request log on 2026-11-29, not yet recorded), or `ExitPlanMode` (constructed) | `stop_reason` is `end_turn` (recorded, 2.1.322, `recorded-turn-after-tool-result.json`) |
+| `chatgpt-codex` | its last output item is a `function_call` named `request_user_input` (seen in the owner's request log on 2026-11-29, in plan mode, not yet recorded) | its last output item is a `message` whose `phase` is `final_answer` (recorded, 0.167.2, `recorded-turn-after-tool-output.json`) |
+
+Names are compared exactly, case included. Of Anthropic's blocks only `tool_use` is read: an asking tool's name in a `text` block, or in an `mcp_tool_use` block, which a server the API reaches called and no client waits on, asks nothing; text after the last `tool_use` block does not change it. Of Codex's items only a `function_call` is read: a `custom_tool_call` of the same name asks nothing, and a `message` after a call ends the turn. Any other protocol, and every source and record form, has neither. A name seen but not yet recorded is to be recorded as an exchange of `apps/hub/src/shared/05-tests/replay/exchanges` before the tasks spec is active, and changed here if the recording shows another.
 
 ## Transcripts
 

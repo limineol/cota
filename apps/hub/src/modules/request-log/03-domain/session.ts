@@ -43,6 +43,8 @@ export interface SessionRequest {
   readonly protocol: StoredProtocol;
   readonly purpose: string;
   readonly outcome: Request.Outcome;
+  readonly durationMs: number;
+  readonly stopReason: string;
   readonly promptSize: Option.Option<number>;
   /** The kept headers that `read.headers` names. */
   readonly clientHeaders: Readonly<Record<string, string>>;

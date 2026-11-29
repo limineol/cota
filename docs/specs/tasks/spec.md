@@ -9,13 +9,14 @@ code:
   - apps/hub/src/modules/tasks
   - apps/hub/src/hub.ts
   - apps/hub/src/api.ts
+  - apps/hub/src/modules/request-log/03-domain/activity.ts
 ---
 
 # Tasks
 
 What the hub keeps of the owner's work: tasks and their subtasks, their todos and links, the sessions filed under them, and every change made to them and by whom. And how a session shows what it is waiting for, which the board puts beside its task. ADR-0030 gives the reasons. How agents should use tasks is the tasks skill's, not this spec's.
 
-**What is built.** The module `tasks` (`apps/hub/src/modules/tasks`) over the hub store (`docs/specs/hub-store/spec.md`, its tables `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`): the values, the changes and the history, with no IO, in its `03-domain` (`task.ts`, `rank.ts`, `link.ts`, `change.ts`, which applies changes to a state, `request.ts`, which decides the changes one call makes, `history.ts` and `listing.ts`); the command `ChangeTasks` and the queries `ListTasks`, `ReadTask` and `ReadHistory` over the port `TasksRepository`, its SQLite adapter and its in-memory fake; and the `tasks` group of the API (`docs/specs/api/spec.md`, Tasks), open to the reader key but for removing a task or subtask; with the laws TK1 to TK6. Not built yet: activity and TK7 and TK8 (milestone 7c), `cota tasks` and the tasks skill (7d), and the board (7e). The spec stays a draft until the board is built.
+**What is built.** The module `tasks` (`apps/hub/src/modules/tasks`) over the hub store (`docs/specs/hub-store/spec.md`, its tables `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`): the values, the changes and the history, with no IO, in its `03-domain` (`task.ts`, `rank.ts`, `link.ts`, `change.ts`, which applies changes to a state, `request.ts`, which decides the changes one call makes, `history.ts` and `listing.ts`); the command `ChangeTasks` and the queries `ListTasks`, `ReadTask` and `ReadHistory` over the port `TasksRepository`, its SQLite adapter and its in-memory fake; and the `tasks` group of the API (`docs/specs/api/spec.md`, Tasks), open to the reader key but for removing a task or subtask; with the laws TK1 to TK6. Activity: its rules in the request log's domain (`apps/hub/src/modules/request-log/03-domain/activity.ts`), read by the sessions' queries over both readers, and `activity` in the sessions' endpoints (`docs/specs/api/spec.md`), with TK7 and TK8. Not built yet: `cota tasks` and the tasks skill (milestone 7d), and the board (7e). The spec stays a draft until the board is built.
 
 ## Values
 
@@ -73,22 +74,19 @@ A label, when given, is shown in place of the kind's text. No link is fetched: t
 
 ## Activity
 
-A session's activity is a reading of the request log, over both readers (`docs/specs/request-log/spec.md`), from the session's requests and the time. With `m` the session's latest request whose request role is `main` (`docs/specs/sessions/spec.md`), and `r` its latest request of any role, ordered by when each ended (`started_at` plus `duration_ms`), then by `started_at`, then by `id` (as text), it is the first of these that holds:
+A session's activity is a reading of the request log, over both readers (`docs/specs/request-log/spec.md`), from the session's requests and the hub's clock. With `m` the session's latest request whose request role is `main` (`docs/specs/sessions/spec.md`), and `r` its latest request of any role, among its latest 10,000 requests as every session rule reads them (`docs/specs/sessions/spec.md`, Values), ordered by when each ended (`started_at` plus `duration_ms`), then by `started_at`, then by `id` (as text), it is the first of these that holds:
 
 1. **Idle**: `r` ended 24 hours ago or more, or the session has no request.
-2. **Asked you**: `m` is `ok`, and the last tool call of its output is a call to an asking tool of its protocol (below).
-3. **Your turn**: `m` is `ok`, and its output ended the turn (below).
+2. **Asked you**: `m` is `ok`, and the last tool call of its output is a call to an asking tool of its protocol (`docs/specs/sessions/spec.md`, Asking tools).
+3. **Your turn**: `m` is `ok`, and its output ended the turn (the same table).
 4. **Working**: `r` ended less than 10 minutes ago.
 5. **Stalled**: anything else.
 
-| Protocol | An asking tool | Ended the turn |
-| --- | --- | --- |
-| `anthropic-messages` | the last `tool_use` block of its output item is named `AskUserQuestion`, `ExitPlanMode` or `mcp__t3-code__request_secret` | `stop_reason` is `end_turn` |
-| `chatgpt-codex` | its last output item is a `function_call` named `request_user_input` | its last output item is a `message` whose `phase` is `final_answer` |
+A request that ends after the hub's clock, as a reported one may, ended less than 10 minutes ago.
 
-Any other protocol, and every source and record form, has neither, and its sessions are working, stalled or idle by time alone. The names come from the owner's request log on 2026-11-29 (ADR-0030, Context): `AskUserQuestion`, `mcp__t3-code__request_secret` and `request_user_input` seen there, `ExitPlanMode` (constructed); each is to be recorded, as an exchange of `shared/05-tests/replay/exchanges`, before this spec is active. A rule reads a tool's name and the fields above, never the wording of a prompt or a reply.
+The asking tools, and what ends a turn, are the sessions spec's, per protocol (Asking tools), each marked as recorded, seen in the owner's request log or constructed; each name not yet recorded is to be recorded, as an exchange of `shared/05-tests/replay/exchanges`, before this spec is active. Any other protocol, and every source and record form, has neither, and its sessions are working, stalled or idle by time alone. A rule reads a tool's name and the fields the table names, never the wording of a prompt or a reply.
 
-Reading activity reads one output item of each session listed, `m`'s, beside the columns the sessions' rules read.
+Reading activity reads one output item of each session listed, `m`'s last (the reader's `lastOutputs`), and two columns more of each request the sessions' rules read: `duration_ms` and `stop_reason`.
 
 ## The board
 
@@ -122,7 +120,9 @@ A backfill is an agent's run, under the tasks skill, that makes the tasks of the
 | TK7 | **Activity is a function.** A session's activity is a function of its requests and the time, the first rule of Activity that holds, and both readers give the same. | property |
 | TK8 | **Asking is by name.** A session is asked you only when its latest main request's last tool call names an asking tool of its protocol. | property |
 
-TK1 to TK6 are property tests in `apps/hub/src/modules/tasks/tasks.laws.test.ts`: generated sequences of calls of the command `ChangeTasks`, by the owner, a hub key and a hub key named `owner`, from two machines and none, each starting with two tasks, a subtask, a filed session, a todo and a link, run over the in-memory repository and over SQLite in a scratch store, and the state and the changes read before and after each call. TK3 replays every stored change onto nothing after each call and compares it with the state each repository answers, checks each call's changes extend the ones before it, compares the two repositories' changes and states, and checks the store refuses to update or delete a change. TK5 attaches every URL of a table of each kind's matches and near misses, with and without a label, and reads each link's kind and what it is shown as. The contract half of TK4 and TK6, beside the group's literal answers, is `apps/hub/src/modules/tasks/01-presentation/tasks.contract.test.ts`; the walker (`apps/hub/src/api.contract.test.ts`) holds who may call each endpoint. TK7 and TK8 are built with activity.
+TK1 to TK6 are property tests in `apps/hub/src/modules/tasks/tasks.laws.test.ts`: generated sequences of calls of the command `ChangeTasks`, by the owner, a hub key and a hub key named `owner`, from two machines and none, each starting with two tasks, a subtask, a filed session, a todo and a link, run over the in-memory repository and over SQLite in a scratch store, and the state and the changes read before and after each call. TK3 replays every stored change onto nothing after each call and compares it with the state each repository answers, checks each call's changes extend the ones before it, compares the two repositories' changes and states, and checks the store refuses to update or delete a change. TK5 attaches every URL of a table of each kind's matches and near misses, with and without a label, and reads each link's kind and what it is shown as. The contract half of TK4 and TK6, beside the group's literal answers, is `apps/hub/src/modules/tasks/01-presentation/tasks.contract.test.ts`; the walker (`apps/hub/src/api.contract.test.ts`) holds who may call each endpoint.
+
+TK7 runs `ListSessions` and `ReadSession` over the in-memory reader on generated logs whose requests start within 40 minutes and often end out of their order (`activityLog`, `apps/hub/src/modules/request-log/05-tests/sessions.ts`), in each protocol's shapes: an asking tool last, before another call and after one, near misses of the names (case, a letter more, another protocol's name, an `mcp_tool_use` block, a name in a text), final answers and commentary, and every stop reason; with the clock before a request's end, and just under, at and just over 10 minutes and 24 hours after it. Each session's activity is compared with the one this section's rules give, restated in the test, the roles taken from `rolesOf` (the sessions spec's T1 to T3). It also gives the same activity for a session's requests in any order, over generated sessions of every role, protocol and outcome (`activeSession`). TK8 compares, over those sessions, whether each is asked you with this section's rule read from the sessions spec's table, each output's last item in its own protocol's shapes or another's, a message of a string, and JSON that does not parse. That both readers give the same is H9 (`docs/specs/api/spec.md`): it compares every session's requests, their durations and stop reasons among the rest, and the last output item of every request.
 
 ## Not built, on purpose
 

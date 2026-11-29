@@ -5,6 +5,7 @@ import {
 } from "#modules/request-log/02-application/interfaces/request-log-reader.ts";
 import { SessionTitles } from "#modules/request-log/02-application/interfaces/session-titles.ts";
 import { Transcripts } from "#modules/request-log/02-application/interfaces/transcripts.ts";
+import * as Activity from "#modules/request-log/03-domain/activity.ts";
 import * as FirstPrompt from "#modules/request-log/03-domain/first-prompt.ts";
 import {
   type RequestRole,
@@ -47,7 +48,7 @@ export interface SessionDetail {
 export class ReadSession extends Context.Service<
   ReadSession,
   {
-    /** A session with its requests, their roles, its segments and its last segment's transcript; none when no traffic request has it. */
+    /** A session with its activity, its requests, their roles, its segments and its last segment's transcript; none when no traffic request has it. */
     readonly execute: (
       session: string,
     ) => Effect.Effect<Option.Option<SessionDetail>, RequestLogUnavailable>;
@@ -117,6 +118,15 @@ export const layer: Layer.Layer<
             ...titleRequests.map((request) => [request.id, "output"] as const),
           ]),
         );
+        const lastOutputs = yield* reader.lastOutputs(
+          Option.toArray(Activity.latestMainOf(roled)).map(({ id }) => ({
+            session,
+            id,
+          })),
+        );
+        const activity = yield* Activity.activityOf(roled, (request) =>
+          Option.fromUndefinedOr(lastOutputs.get(request.id)),
+        );
         const roles = new Map(
           roled.map(({ request, requestRole }) => [
             request.id,
@@ -144,6 +154,7 @@ export const layer: Layer.Layer<
                 items.get(request.id)?.input ?? [],
               ),
             ),
+            activity,
           },
           requests: summaries.map((summary): ListedRequest => {
             const read = roles.get(summary.id);

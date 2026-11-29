@@ -47,6 +47,7 @@ const sessionRowOf = (session: ListedSession) => ({
     })),
   ),
   firstPrompt: Option.getOrNull(session.firstPrompt),
+  activity: session.activity,
 });
 
 const detailOf = ({

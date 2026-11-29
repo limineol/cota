@@ -203,6 +203,7 @@ const rowOf = ({
             machine: null,
           },
     firstPrompt,
+    activity: "idle" as const,
   };
 };
 

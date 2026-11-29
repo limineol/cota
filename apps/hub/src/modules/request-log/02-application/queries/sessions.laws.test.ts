@@ -1,9 +1,11 @@
 import { expect, layer } from "@effect/vitest";
 import { Arbitrary, DateTime, Effect, Layer, Option, Schema } from "effect";
+import { TestClock } from "effect/testing";
 import { RequestLogReader } from "#modules/request-log/02-application/interfaces/request-log-reader.ts";
 import type { PricedRequest } from "#modules/request-log/02-application/interfaces/requests.repository.ts";
 import { SessionTitles } from "#modules/request-log/02-application/interfaces/session-titles.ts";
 import * as ListSessions from "#modules/request-log/02-application/queries/list-sessions.query.ts";
+import * as ReadSession from "#modules/request-log/02-application/queries/read-session.query.ts";
 import * as ReadSnippets from "#modules/request-log/02-application/queries/read-snippets.query.ts";
 import * as FirstPrompt from "#modules/request-log/03-domain/first-prompt.ts";
 import { rolesOf } from "#modules/request-log/03-domain/request-role.ts";
@@ -16,7 +18,9 @@ import * as InMemoryRequestLogReader from "#modules/request-log/05-tests/fakes/i
 import * as InMemorySessionTitles from "#modules/request-log/05-tests/fakes/in-memory-session-titles.ts";
 import * as Sessions from "#modules/request-log/05-tests/sessions.ts";
 import * as Generated from "#modules/request-log/05-tests/traffic.ts";
+import * as Conversation from "#shared/03-domain/conversation.ts";
 import * as Request from "#shared/03-domain/request.entity.ts";
+import { compareText } from "#shared/03-domain/text.ts";
 
 let held: InMemoryRequestLogReader.Held = {
   requests: [],
@@ -29,8 +33,10 @@ const titles = InMemorySessionTitles.InMemorySessionTitles.of({
 });
 const reader = InMemoryRequestLogReader.make(() => held);
 
-const overHeld = ListSessions.layer.pipe(
-  Layer.provide(ReadSnippets.layer),
+const overHeld = Layer.merge(
+  ListSessions.layer.pipe(Layer.provide(ReadSnippets.layer)),
+  ReadSession.layer,
+).pipe(
   Layer.provide([
     Layer.succeed(RequestLogReader, reader),
     Layer.succeed(SessionTitles, InMemorySessionTitles.make(titles)),
@@ -106,7 +112,129 @@ const roledOf = (session: string, log: ReadonlyArray<PricedRequest>) =>
     );
   });
 
+const minute = 60_000;
+
+/** The asking tools of the tasks spec's Activity, by protocol. */
+const askingTools: Readonly<Record<string, ReadonlyArray<string>>> = {
+  "anthropic-messages": [
+    "AskUserQuestion",
+    "ExitPlanMode",
+    "mcp__t3-code__request_secret",
+  ],
+  "chatgpt-codex": ["request_user_input"],
+};
+
+const Json = Schema.fromJsonString(Schema.Json);
+
+const lastItemOf = (request: Request.Request): Schema.Json =>
+  Option.match(
+    Option.flatMap(request.conversation, ({ output }) =>
+      Option.fromUndefinedOr(output.at(-1)),
+    ),
+    {
+      onNone: () => null,
+      onSome: ({ content }) =>
+        Option.getOrNull(Schema.decodeOption(Json)(content)),
+    },
+  );
+
+/** The activity the tasks spec's Activity gives a session's requests, with their roles, at `now`. */
+const activityByTheSpec = (
+  roled: ReadonlyArray<{
+    readonly requestRole: string;
+    readonly logged: Request.Request | undefined;
+  }>,
+  now: number,
+) => {
+  const ended = (request: Request.Request) =>
+    DateTime.toEpochMillis(request.startedAt) + request.durationMs;
+  const latestOf = (requests: ReadonlyArray<Request.Request>) =>
+    [...requests]
+      .sort(
+        (one, other) =>
+          ended(one) - ended(other) ||
+          DateTime.toEpochMillis(one.startedAt) -
+            DateTime.toEpochMillis(other.startedAt) ||
+          compareText(one.id, other.id),
+      )
+      .at(-1);
+  const logged = roled.flatMap(({ logged }) =>
+    logged === undefined ? [] : [logged],
+  );
+  const r = latestOf(logged);
+  if (r === undefined || now - ended(r) >= 24 * 60 * minute) return "idle";
+  const m = latestOf(
+    roled.flatMap(({ requestRole, logged }) =>
+      requestRole === "main" && logged !== undefined ? [logged] : [],
+    ),
+  );
+  if (m !== undefined && m.outcome === "ok") {
+    const protocol = StoredItems.protocolOf(m);
+    const item = lastItemOf(m);
+    const asking = askingTools[protocol] ?? [];
+    if (protocol === "anthropic-messages") {
+      const blocks = Conversation.fieldOf(item, "content");
+      const call = (Array.isArray(blocks) ? blocks : [])
+        .filter((block) => Conversation.stringOf(block, "type") === "tool_use")
+        .at(-1);
+      if (
+        call !== undefined &&
+        asking.includes(Conversation.stringOf(call, "name"))
+      ) {
+        return "asked";
+      }
+      if (m.stopReason === "end_turn") return "your-turn";
+    }
+    if (protocol === "chatgpt-codex") {
+      const type = Conversation.stringOf(item, "type");
+      if (
+        type === "function_call" &&
+        asking.includes(Conversation.stringOf(item, "name"))
+      ) {
+        return "asked";
+      }
+      if (
+        type === "message" &&
+        Conversation.stringOf(item, "phase") === "final_answer"
+      ) {
+        return "your-turn";
+      }
+    }
+  }
+  return now - ended(r) < 10 * minute ? "working" : "stalled";
+};
+
 layer(overHeld)("the sessions list over the in-memory reader", (it) => {
+  it.effect.prop(
+    "TK7: a listed session's activity, and its detail's, is the first rule of Activity that holds for its requests and the clock",
+    { generated: Sessions.activityLog(60) },
+    ({ generated: { log, now } }) =>
+      Effect.gen(function* () {
+        yield* holding(log);
+        yield* TestClock.setTime(now);
+        const { sessions } = yield* listed(everything, "recent", {
+          limit: 200,
+          offset: 0,
+        });
+        const readSession = yield* ReadSession.ReadSession;
+        for (const session of sessions) {
+          const expected = activityByTheSpec(
+            yield* roledOf(session.id, log),
+            now,
+          );
+          const detail = yield* readSession
+            .execute(session.id)
+            .pipe(Effect.orDie);
+
+          expect(session.activity, session.id).toBe(expected);
+          expect(Option.map(detail, ({ session }) => session.activity)).toEqual(
+            Option.some(expected),
+          );
+        }
+      }),
+    { timeout: 30_000 },
+  );
+
   it.effect.prop(
     "T8: a listed session shows its latest report when not empty, else the title of its latest ok title request whose answer reads as one, else none",
     { log: Sessions.sessionLog(60), reports: Sessions.reports },

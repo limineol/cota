@@ -4,6 +4,7 @@ import {
   type Wanted,
 } from "#modules/request-log/02-application/interfaces/request-log-reader.ts";
 import { SessionTitles } from "#modules/request-log/02-application/interfaces/session-titles.ts";
+import * as Activity from "#modules/request-log/03-domain/activity.ts";
 import * as FirstPrompt from "#modules/request-log/03-domain/first-prompt.ts";
 import { rolesOf } from "#modules/request-log/03-domain/request-role.ts";
 import type * as Search from "#modules/request-log/03-domain/search.ts";
@@ -16,6 +17,7 @@ import { ReadSnippets } from "./read-snippets.query.ts";
 export interface ListedSession extends Session.SessionRow {
   readonly title: Option.Option<Title.Shown>;
   readonly firstPrompt: Option.Option<string>;
+  readonly activity: Activity.Activity;
 }
 
 /** A listed session, with the snippet of its newest hit when the list was searched. */
@@ -32,8 +34,8 @@ export class ListSessions extends Context.Service<
   ListSessions,
   {
     /**
-     * One page of the sessions the selection holds, each with its title and
-     * first prompt; given a search, only those with a hit, each with the
+     * One page of the sessions the selection holds, each with its title,
+     * first prompt and activity; given a search, only those with a hit, each with the
      * snippet of its newest.
      */
     readonly execute: (
@@ -88,9 +90,11 @@ export const layer: Layer.Layer<
           );
           return {
             row,
+            roled,
             reported,
             firstMain: FirstPrompt.firstMainRequestOf(roled),
             titleRequests: hasReported ? [] : Title.titleRequestsOf(roled),
+            latestMain: Activity.latestMainOf(roled),
           };
         });
         const items = yield* reader.items(
@@ -111,23 +115,36 @@ export const layer: Layer.Layer<
             ),
           ]),
         );
-        const listed = read.map(
-          ({ row, reported, firstMain, titleRequests }): ListedSession => {
-            const generated = Title.generatedAmong(
-              titleRequests,
-              (request) => items.get(request.id)?.output ?? [],
-            );
-            return {
-              ...row,
-              title: Title.shownOf(reported, generated),
-              firstPrompt: Option.flatMap(firstMain, (request) =>
-                FirstPrompt.firstPromptOf(
-                  request.protocol,
-                  items.get(request.id)?.input ?? [],
+        const lastOutputs = yield* reader.lastOutputs(
+          read.flatMap(({ row, latestMain }) =>
+            Option.toArray(latestMain).map((request) => ({
+              session: row.id,
+              id: request.id,
+            })),
+          ),
+        );
+        const listed = yield* Effect.forEach(
+          read,
+          ({ row, roled, reported, firstMain, titleRequests }) =>
+            Effect.gen(function* (): Effect.fn.Return<ListedSession> {
+              const generated = Title.generatedAmong(
+                titleRequests,
+                (request) => items.get(request.id)?.output ?? [],
+              );
+              return {
+                ...row,
+                title: Title.shownOf(reported, generated),
+                firstPrompt: Option.flatMap(firstMain, (request) =>
+                  FirstPrompt.firstPromptOf(
+                    request.protocol,
+                    items.get(request.id)?.input ?? [],
+                  ),
                 ),
-              ),
-            };
-          },
+                activity: yield* Activity.activityOf(roled, (request) =>
+                  Option.fromUndefinedOr(lastOutputs.get(request.id)),
+                ),
+              };
+            }),
         );
         if (Option.isNone(search)) {
           return {
