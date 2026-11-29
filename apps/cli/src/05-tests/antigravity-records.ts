@@ -202,6 +202,16 @@ const payloadOf = (plan: Plan, idx: number, status: number): Array<Built> => {
     case "model":
       return [
         ...head,
+        ...(status === 7
+          ? [
+              {
+                number: 31,
+                message: [
+                  { number: 2, text: `failed at ${idx}: ${plan.text}` },
+                ],
+              },
+            ]
+          : []),
         {
           number: 20,
           message: [
@@ -331,7 +341,7 @@ export const conversationOf = (
         status,
         trajectory,
         conversation,
-        status === 3 || bare[idx] !== true,
+        status === 3 || status === 6 || status === 7 || bare[idx] !== true,
       );
     }),
     generations: generationsOf(plans, trajectory, conversation),

@@ -7952,8 +7952,8 @@ export const layer = (policy: Admission.Policy) =>
     name: "a model's step not finished lets the reading go past a step not finished before it",
     law: "J19",
     file: cliRecord,
-    find: "      row.status === record.done && carriesUsage(row) ? row.idx : found,",
-    replace: "      carriesUsage(row) ? row.idx : found,",
+    find: "    (found, row) => (isFinished(row) && carriesUsage(row) ? row.idx : found),",
+    replace: "    (found, row) => (carriesUsage(row) ? row.idx : found),",
     killedBy: j19,
   },
   {
@@ -8057,6 +8057,23 @@ export const layer = (policy: Admission.Policy) =>
     killedBy: j22,
   },
   {
+    name: "a cancelled model call is reported as ok",
+    law: "J22",
+    file: cliRecord,
+    find: '      : row.status === record.cancelled\n        ? { outcome: "cancelled" as const, errorType: "", errorMessage: "" }',
+    replace:
+      '      : row.status === record.cancelled\n        ? { outcome: "ok" as const, errorType: "", errorMessage: "" }',
+    killedBy: j22,
+  },
+  {
+    name: "a failed model call drops its error message",
+    law: "J22",
+    file: cliRecord,
+    find: "              errorMessage: errorMessageOf(payload),",
+    replace: '              errorMessage: "",',
+    killedBy: j22,
+  },
+  {
     name: "the reader opens the client's database",
     law: "J23",
     file: cliSqliteRecords,
@@ -8110,7 +8127,7 @@ export const layer = (policy: Admission.Policy) =>
     name: "a status the reader does not know is read as done",
     law: "J24",
     file: cliRecord,
-    find: '    if (!unfinished && row.status !== record.done) {\n      return stop("unknown-status", at);\n    }\n',
+    find: '    if (!unfinished && !isFinished(row)) {\n      return stop("unknown-status", at);\n    }\n',
     replace: "",
     killedBy: j24,
   },

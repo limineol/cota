@@ -167,8 +167,13 @@ export const record = {
   generationModel: 3,
   generationName: 19,
   generationMap: 20,
-  /** A step's `status`: done, and not finished (pending, running, generating). */
+  /** In a failed step's `step_payload`: field 31, a message whose field 2 is the error message. */
+  error: 31,
+  errorMessage: 2,
+  /** A step's `status`: done, cancelled, failed, and not finished (pending, running, generating). */
   done: 3,
+  cancelled: 6,
+  failed: 7,
   unfinished: [1, 2, 8],
 } as const;
 
@@ -241,7 +246,7 @@ export interface ModelCall {
   readonly model: string;
   readonly startedAt: number;
   readonly finishedAt: number;
-  readonly outcome: "ok" | "error";
+  readonly outcome: "ok" | "error" | "cancelled";
   readonly errorType: string;
   readonly errorMessage: string;
   readonly providerRequestId: string;
@@ -281,11 +286,13 @@ export const readAfter = (from: From): number =>
   Math.min(from.step, ...from.passed.map(({ step }) => step));
 
 export const unfinishedError = "cota_reported_unfinished";
+export const failedError = "cota_reported_error";
 const unfinishedMessage =
   "the step was not finished when cota reported it, and is reported as it was";
 
 const mostCount = 2 ** 32 - 1;
 const mostReported = 64 * 1024;
+const longestErrorMessage = 64 * 1024;
 const mostDuration = 2 ** 32 - 1;
 const earliest = Date.UTC(2020, 0, 1);
 const longestModel = 200;
@@ -403,9 +410,25 @@ const parsedOf = (row: RecordStep): Option.Option<Parsed> => {
   );
 };
 
+const isFinished = (row: RecordStep) =>
+  row.status === record.done ||
+  row.status === record.cancelled ||
+  row.status === record.failed;
+
 const isUnfinished = (row: RecordStep) =>
   typeof row.status === "number" &&
   record.unfinished.some((status) => status === row.status);
+
+const errorMessageOf = (payload: ReadonlyArray<Raw>): string =>
+  cut(
+    Option.getOrElse(
+      Option.flatMap(messageAt(payload, record.error), (error) =>
+        textAt(error, record.errorMessage),
+      ),
+      () => "",
+    ),
+    longestErrorMessage,
+  );
 
 const carriesUsage = (row: RecordStep) =>
   Option.exists(
@@ -478,7 +501,7 @@ export const readingOf = (
   /** The model call of a step that carries usage, or none when the step cannot be read as one. */
   const callOf = (
     row: RecordStep,
-    { step, metadata }: Parsed,
+    { step, metadata, payload }: Parsed,
     usageField: Raw,
     before: Omit<Passed, "idx">,
     input: ReadonlyArray<Step>,
@@ -555,6 +578,21 @@ export const readingOf = (
     );
     const call = `${read.trajectory}:${row.idx}`;
     if ([...call].length > longestKey) return Option.none();
+    const failure = unfinished
+      ? {
+          outcome: "error" as const,
+          errorType: unfinishedError,
+          errorMessage: unfinishedMessage,
+        }
+      : row.status === record.cancelled
+        ? { outcome: "cancelled" as const, errorType: "", errorMessage: "" }
+        : row.status === record.failed
+          ? {
+              outcome: "error" as const,
+              errorType: failedError,
+              errorMessage: errorMessageOf(payload),
+            }
+          : { outcome: "ok" as const, errorType: "", errorMessage: "" };
     return Option.some({
       call,
       after: before.last,
@@ -567,9 +605,9 @@ export const readingOf = (
       ),
       startedAt: startedAt.value,
       finishedAt,
-      outcome: unfinished ? "error" : "ok",
-      errorType: unfinished ? unfinishedError : "",
-      errorMessage: unfinished ? unfinishedMessage : "",
+      outcome: failure.outcome,
+      errorType: failure.errorType,
+      errorMessage: failure.errorMessage,
       providerRequestId: Option.getOrElse(responseId, () => ""),
       usage: {
         input: Number(counts.input),
@@ -605,7 +643,7 @@ export const readingOf = (
       );
       next = { ...next, passed };
     };
-    if (row === undefined || row.status !== record.done) {
+    if (row === undefined || !isFinished(row)) {
       drop(Option.none());
       continue;
     }
@@ -642,8 +680,7 @@ export const readingOf = (
   }
 
   const lastFinishedCall = read.steps.reduce(
-    (found, row) =>
-      row.status === record.done && carriesUsage(row) ? row.idx : found,
+    (found, row) => (isFinished(row) && carriesUsage(row) ? row.idx : found),
     -1,
   );
   let last = from.last;
@@ -670,7 +707,7 @@ export const readingOf = (
       if (unfinished) goneBy.push({ idx: row.idx, step: lastUsageStep, last });
       continue;
     }
-    if (!unfinished && row.status !== record.done) {
+    if (!unfinished && !isFinished(row)) {
       return stop("unknown-status", at);
     }
     const call = callOf(
