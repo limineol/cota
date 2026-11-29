@@ -8,7 +8,7 @@ supersedes: []
 code: []
 ---
 
-# ADR-0030: The owner's work is tasks and subtasks the hub keeps, every change an agent makes waits for the owner's review, and each session shows what it is waiting for
+# ADR-0030: The owner's work is tasks and subtasks the hub keeps, which agents change as freely as the owner with every change kept, and each session shows what it is waiting for
 
 ## Context
 
@@ -53,15 +53,15 @@ A **task link** is a URL attached to a task or subtask, with an optional label. 
 
 A session is **filed** under at most one task or subtask, by the owner or an agent, and can be moved or unfiled. A task's sessions are its own and its subtasks'. A session is never filed under a todo. The hub never files a session by itself: two agents started side by side in one repository look the same whether they serve one task or two, so only whoever started them can say.
 
-### Every change is kept, and the owner reviews the agents'
+### Agents change tasks freely, and every change is kept
 
-Agents create and change tasks as the owner does. Every change to a task or subtask, its todos, links and filed sessions included, is a row that is only ever added: what changed, its value before and after, when, by whom (the owner, or a hub key by name) and on which machine. The state of every task is what its changes add up to.
+Agents create and change tasks as the owner does, without asking: an agent starting its work sets its task in progress, ticks its todos and files its session. Every change to a task or subtask, its todos, links and filed sessions included, is a row that is only ever added: what changed, its value before and after, when, by whom (the owner, or a hub key by name), on which machine, and in which session when the caller says. The state of every task is what its changes add up to. The owner audits agents by reading that history, and asks the session behind a change why it was made; anything wrong is changed back, which is one more change. An agent cannot remove a task or subtask, only drop it.
 
-A task or subtask is **to review** when a change by a hub key is newer than its latest review: the owner accepting it, rejecting it or changing it, but not putting a session back under it while rejecting another. Reviewing it is the owner's: **accepting** records a review; **rejecting** puts back, as changes of the owner's, what the hub keys changed since then, and removes a task or subtask a hub key made that the owner never changed or reviewed, unless the owner has made, changed or accepted a subtask of it, when the reject is refused. A session an agent filed under it goes back to where the owner's latest word on it left it, the owner's own filing or unfiling or one the owner accepted, and otherwise nowhere (the spec's Review). Review is how the owner audits agents: an agent may do anything the owner may do but remove a task or subtask and review, and nothing it does is taken as the owner's word until the owner accepts it.
+How agents should use tasks (when to make one, what to file, when to leave a task alone) is the tasks skill's and the repositories' agent instructions, not the hub's: the hub keeps what it is told and who told it.
 
 ### Agents write with the reader key
 
-The tasks' endpoints admit the **reader key** and the owner. The reader key, which an agent sends through `cota` to read the request log, also changes tasks, whose every change goes to the owner's review. A separate scope was the alternative; it would give the owner one more key to hand each machine, for a power whose every use is attributed and can be undone. `cota tasks` sends it, as `cota memory` does, and a skill teaches agents to use it.
+The tasks' endpoints admit the **reader key** and the owner. The reader key, which an agent sends through `cota` to read the request log, also changes tasks, every change named by its key. A separate scope was the alternative; it would give the owner one more key to hand each machine, for a power whose every use is attributed and can be undone. `cota tasks` sends it, as `cota memory` does, and a skill teaches agents to use it.
 
 ### Each session shows what it is waiting for
 
@@ -75,17 +75,15 @@ A session's **activity** is read from the request log, by rules in the request l
 
 A rule reads a tool's name, never the wording of a prompt or a reply. A session in a client the hub cannot see asking (a permission prompt, an asking tool not yet named) shows as stalled, never as asked you.
 
-### The board, the review queue and the backfill
+### The board and the backfill
 
 The **board** is a dashboard screen: the tasks in the owner's order, each with its subtasks, todos' progress, links and sessions, and how many of its sessions are asked you, your turn, working or stalled. Its first view lists every task with a session waiting on the owner (asked you or stalled), in the owner's order, so the owner unblocks the work that matters first; sessions filed nowhere are listed together after the tasks, so nothing waiting is hidden.
 
-The **review queue** lists every task and subtask to review, with what changed and, for a session an agent filed, its title and first prompt, so the owner judges the grouping by its evidence. The owner accepts, edits or rejects each, or many at once.
-
-A **backfill** is an agent's run, under the tasks skill, that reads the owner's past sessions through `cota memory` and proposes the tasks they served: tasks and subtasks marked done, with the sessions filed under them and the links found in their transcripts (pull requests, Linear issues). It changes nothing but through the tasks' endpoints, so every task it proposes arrives to review. An agent's filing of a session already filed elsewhere is refused unless it says to move it, so a backfill run again proposes only what is new. A task's dates on the board are its sessions' (its first request to its last), not when an agent created it, so past work stands where it happened. A backfill spends the subscription of the client that runs it, and runs on the owner's go.
+A **backfill** is an agent's run, under the tasks skill, that reads the owner's past sessions through `cota memory` and makes the tasks they served: tasks and subtasks marked done, with the sessions filed under them and the links found in their transcripts (pull requests, Linear issues). It changes nothing but through the tasks' endpoints, so the owner audits it in the history, under its key and session. Filing a session already filed elsewhere is refused unless the change says to move it, so a backfill run again files only what is new. A task's dates on the board are its sessions' (its first request to its last), not when an agent created it, so past work stands where it happened. A backfill spends the subscription of the client that runs it, and runs on the owner's go.
 
 ### Where it is kept
 
-Tasks, subtasks, todos, links, filings and their changes are in the hub store, in a module of their own, `tasks`. ADR-0013's test puts them there: they are the owner's state, changed one at a time, whose review must be exact, not facts about what a client sent. A session's activity is the request log's, a reading query over both readers, which the tasks module asks through the request log's queries.
+Tasks, subtasks, todos, links, filings and their changes are in the hub store, in a module of their own, `tasks`. ADR-0013's test puts them there: they are the owner's state, changed one at a time, whose history must be exact, not facts about what a client sent. A session's activity is the request log's, a reading query over both readers, which the tasks module asks through the request log's queries.
 
 ## Considered
 
@@ -95,6 +93,7 @@ Tasks, subtasks, todos, links, filings and their changes are in the hub store, i
 - **Inferring tasks from traffic.** The same project, overlapping times or similar prompts are as common in unrelated work as in one task. The hub would guess, and a wrong guess would put a session's cost on the wrong task with no one having said so.
 - **A task tag on every request** (`COTA_TASK`, sent as `x-cota-task`, as the project is). It files a session from the moment it starts, and its subagents with it. It is left for later: it needs whoever starts an agent to know the task first, and a client T3 Code started did not always get its own tags right (`fix(hub): record a Codex request with the project of the repository its turn works in`, #26). Filing through the API serves every session now, a reported one included.
 - **A scope for writing tasks**, beside the reader's. Above.
+- **The owner's review of every agent's change.** Each change by a hub key would wait as to review until the owner accepted or rejected it, and rejecting would put the agents' changes back. It was drawn in full and dropped: tasks are not critical, agents change them only as their instructions and the owner say, and an agent that thought its change waited on the owner would stop to ask before setting a task in progress. Putting back a rejected change while each session stays filed in one place took more rules than the rest of the design together. The history gives the audit, and changing a task back gives the undo.
 
 ## Consequences
 
@@ -109,3 +108,4 @@ Tasks, subtasks, todos, links, filings and their changes are in the hub store, i
 - What Claude Code's `ExitPlanMode` call and its answer look like on the wire.
 - What a Claude Code permission prompt leaves in the request log: from fact 3, nothing but the pause before the next request.
 - Whether 10 minutes and 24 hours draw stalled and idle where the owner would.
+- Whether each client tells the commands it runs its own session id, so `cota tasks` can name the session of a change without the agent typing it.

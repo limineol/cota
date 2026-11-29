@@ -737,12 +737,8 @@ Said of a session the owner or an agent put under one task or subtask: a session
 _Avoid_: assigned (nothing is handed to an agent), attached, linked, tagged
 
 **Task change**:
-One change to a task or subtask, its todos, links or filed sessions: what changed, before and after, when, by whom (the owner, or a hub key by name) and from which machine. Changes are only ever added, and a task is what its changes add up to.
-_Avoid_: event, edit, revision, audit log
-
-**To review**:
-Said of a task or subtask an agent changed after its latest review: the owner accepting it, rejecting it or changing it, but not putting a session back under it while rejecting another. The owner **accepts** it (it is reviewed again) or **rejects** it (the agents' changes since are put back, or what an agent made is removed). It is read from the task changes, never stored apart.
-_Avoid_: pending, draft, unapproved, proposed
+One change to a task or subtask, its todos, links or filed sessions: what changed, before and after, when, by whom (the owner, or a hub key by name), from which machine, and in which session when its maker says. Changes are only ever added, and a task is what its changes add up to. A task's changes and its subtasks' are its **history**, which is how the owner audits what agents did.
+_Avoid_: event, edit, revision, audit log, review
 
 **Activity**:
 What a session is doing, read from the request log: **asked you** (its latest main reply calls an **asking tool**), **your turn** (its latest main reply ended the turn), **working** (a request ended in the last 10 minutes), **stalled** (none did, after a tool call or a failure) or **idle** (nothing for 24 hours). Asked you and stalled are a session waiting on the owner.
@@ -756,12 +752,8 @@ _Avoid_: question (that is a memory eval's), prompt, approval
 The dashboard's screen of the tasks, in the owner's order, with their subtasks, todos, links and sessions, whose first view, **waiting on you**, lists the tasks with a session asked you or stalled. It is not Vercel's Board, which Cota does not use.
 _Avoid_: kanban, tracker, dashboard (the board is one of its screens)
 
-**Review queue**:
-The dashboard's list of every task and subtask to review, with what the agents changed and the evidence of each session they filed, where the owner accepts or rejects them.
-_Avoid_: inbox, approvals, audit
-
 **Backfill**:
-An agent's run that reads the owner's past sessions through `cota memory` and proposes the tasks they served, done, with their sessions filed and their pull requests and issues linked, every one to review. It skips sessions already filed.
+An agent's run that reads the owner's past sessions through `cota memory` and makes the tasks they served, done, with their sessions filed and their pull requests and issues linked. It skips sessions already filed, and the owner audits it in the task changes.
 _Avoid_: import (that is the prototype's log), migration, sync
 
 ## The dashboard
@@ -820,7 +812,7 @@ _Avoid_: quick open, spotlight, omnibox, search alone (search is the request log
 - An **import** reads an **import source** day by day and adds the rows the request log does not **hold**: **imported requests**, whose items stay in their **source form**, each billing the pool its **pool map** names, with titles and display names. A **dry run** says what an import would add and what it would leave **not carried**, and adds nothing.
 - A **request** is a **forwarded request**, a **reported request** or an **imported request**, rows of one request log read by the same queries. A **request reporter** reads the **client records** of its machine's **data folders** on from each **report cursor**, and sends each **model call** in a **report** naming the **observed pool** its data folder bills; the hub stores it as a reported request whose items stay in their **record form**, leaves out what the log already **holds**, answers once it is stored, and keeps when the machine last read the folder to its end (**reported through**).
 - A **task** has zero or more **subtasks**, and each of them has one task; a subtask has no subtasks. Each task and subtask has zero or more **todos** and **task links**, and zero or more sessions **filed** under it; a session is filed under at most one.
-- Every **task change** is the owner's or a hub key's. A task or subtask is **to review** while a hub key's change of it is newer than its latest review; the owner accepts or rejects it in the **review queue**.
+- Every **task change** is the owner's or a hub key's, and may name the session it was made in. A task is what its changes add up to; nothing waits for the owner's approval.
 - A session has one **activity**, read from its requests and the time; the **board** puts each task's sessions' activities beside it, and lists first the tasks with a session waiting on the owner, in the owner's order.
 - An agent with the **memory skill** reads the request log only through `cota memory`, which sends the machine's **reader key** for it, and reads a **transcript** a **transcript page** at a time. A **memory eval** asks an **answerer** each **question** against the request log of a **memory world**, and gives each answer a **verdict** by its **facts**.
 
