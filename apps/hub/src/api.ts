@@ -10,6 +10,7 @@ import * as SqlApi from "#modules/request-log/01-presentation/sql.api.ts";
 import * as TrafficApi from "#modules/request-log/01-presentation/traffic.api.ts";
 import * as RoutesApi from "#modules/routes/01-presentation/routes.api.ts";
 import * as SignInApi from "#modules/sign-in/01-presentation/sign-in.api.ts";
+import * as TasksApi from "#modules/tasks/01-presentation/tasks.api.ts";
 import { withSecuritySchemes } from "#shared/01-presentation/caller.middleware.ts";
 
 /**
@@ -28,9 +29,10 @@ export const Api = HttpApi.make("cota")
   .add(MachineApi.group)
   .add(RoutesApi.group)
   .add(ReportsApi.group)
+  .add(TasksApi.group)
   .annotate(OpenApi.Title, "Cota hub")
   .annotate(
     OpenApi.Description,
-    "What the dashboard and the owner's agents read the request log and the pools' quotas through. The owner signs in; an agent sends a reader key.",
+    "What the dashboard and the owner's agents read the request log and the pools' quotas through, and keep the owner's tasks in. The owner signs in; an agent sends a reader key.",
   )
   .annotate(OpenApi.Transform, withSecuritySchemes);
