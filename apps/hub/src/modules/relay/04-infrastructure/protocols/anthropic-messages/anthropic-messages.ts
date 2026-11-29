@@ -189,6 +189,7 @@ const describe = (
     stream: Option.exists(body, ({ stream }) => stream === true),
     purpose: purposeOf(request.headers, body),
     serviceTier: "",
+    project: Option.none(),
     headers: Description.keptHeaders(request.headers, headersKept),
   };
 };

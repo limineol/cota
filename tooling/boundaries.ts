@@ -2,7 +2,12 @@ import { join, posix } from "node:path";
 import { Glob } from "bun";
 
 const mayImport: Record<string, ReadonlyArray<string>> = {
-  "@cota/cli": ["@cota/hub/api", "@cota/hub/harness", "@cota/hub/shim"],
+  "@cota/cli": [
+    "@cota/hub/api",
+    "@cota/hub/harness",
+    "@cota/hub/project",
+    "@cota/hub/shim",
+  ],
   "@cota/hub": [],
   "@cota/proofs": ["@cota/hub"],
   "@cota/ui": [],

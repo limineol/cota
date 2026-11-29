@@ -1,3 +1,4 @@
+import { ofRemote } from "@cota/hub/project";
 import { describe, expect, it } from "@effect/vitest";
 import { Arbitrary, Effect, Option, Schema } from "effect";
 import * as Project from "./project.ts";
@@ -65,10 +66,7 @@ describe("project laws", () => {
       Effect.sync(() => {
         const project = parts.path.join("/").toLowerCase();
         for (const form of formsOf(parts)) {
-          expect([form, Project.ofRemote(form)]).toEqual([
-            form,
-            Option.some(project),
-          ]);
+          expect([form, ofRemote(form)]).toEqual([form, Option.some(project)]);
         }
       }),
     { arbitrary: { runs: 1000 } },
@@ -104,10 +102,7 @@ describe("project laws", () => {
       "https://github.com",
       "",
     ]) {
-      expect([remote, Project.ofRemote(remote)]).toEqual([
-        remote,
-        Option.none(),
-      ]);
+      expect([remote, ofRemote(remote)]).toEqual([remote, Option.none()]);
     }
   });
 
