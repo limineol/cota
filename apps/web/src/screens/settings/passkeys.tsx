@@ -2,6 +2,7 @@ import { Button } from "@cota/ui/components/button";
 import { Confirm } from "@cota/ui/components/confirm";
 import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
 import { FieldNote } from "@cota/ui/components/field-note";
+import { KeyRound } from "@cota/ui/components/icons";
 import {
   ListPanel,
   ListPanelBody,
@@ -23,8 +24,16 @@ import {
 } from "@cota/ui/components/table";
 import { TableItem, TableMore } from "@cota/ui/components/table-more";
 import { Effect } from "effect";
-import { KeyRound } from "lucide-react";
-import { useId, useState } from "react";
+import {
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Match,
+  Repeat,
+  Show,
+  Switch,
+} from "solid-js";
 import { type Client, useApiMutation } from "#shared/api.ts";
 import { ago } from "#shared/domain/quantities.ts";
 import { userAgentInWords } from "#shared/domain/user-agent.ts";
@@ -92,20 +101,20 @@ const hostOf = (origin: string) => URL.parse(origin)?.host ?? origin;
 const skeletonRows = 2;
 
 /** The owner's passkeys: each where it was made, added and removed in place, never the last way in. */
-export function Passkeys({ owner }: { readonly owner: boolean }) {
+export function Passkeys(props: { readonly owner: boolean }) {
   return (
     <NowProvider>
-      <PasskeysList owner={owner} />
+      <PasskeysList owner={props.owner} />
     </NowProvider>
   );
 }
 
-function PasskeysList({ owner }: { readonly owner: boolean }) {
-  const title = useId();
+function PasskeysList(props: { readonly owner: boolean }) {
+  const title = createUniqueId();
   const now = useNow();
   const browser = usePasskeys();
-  const list = useKeptPasskeys(owner);
-  const kept = useOwnerPassword(owner);
+  const list = useKeptPasskeys(() => props.owner);
+  const kept = useOwnerPassword(() => props.owner);
   const adding = useApiMutation(
     (_: undefined) => add(browser),
     async (added, queries) => {
@@ -115,184 +124,181 @@ function PasskeysList({ owner }: { readonly owner: boolean }) {
     },
   );
 
-  const heading = (
+  const heading = () => (
     <Subheading level={2} id={title}>
       Passkeys
     </Subheading>
   );
 
-  if (!owner) {
-    return (
-      <ListPanel aria-labelledby={title}>
-        <ListPanelHead>{heading}</ListPanelHead>
-        <ListPanelBody>
-          <Empty>
-            <EmptyTitle>
-              A reader key cannot see the owner's passkeys.
-            </EmptyTitle>
-            <EmptyDescription>
-              Passkeys are the owner's alone: sign in as the owner to list, add
-              and remove them.
-            </EmptyDescription>
-          </Empty>
-        </ListPanelBody>
-      </ListPanel>
-    );
-  }
-
-  const passkeys = list.data?.passkeys;
-  const removable =
-    passkeys === undefined || kept.data === undefined
+  const passkeys = () => list.data?.passkeys;
+  const removable = createMemo(() => {
+    const all = passkeys();
+    return all === undefined || kept.data === undefined
       ? false
-      : removalsOf(kept.data.source, passkeys.length).removePasskey;
-  const notHere = !browser.offered || adding.data?._tag === "NotHere";
+      : removalsOf(kept.data.source, all.length).removePasskey;
+  });
+  const notHere = () => !browser.offered || adding.data?._tag === "NotHere";
 
   const summary = () => {
-    if (passkeys === undefined) return null;
-    if (passkeys.length === 0) {
+    const all = passkeys();
+    if (all === undefined) return null;
+    if (all.length === 0) {
       return "None yet. A passkey signs in with this browser, a phone or a password manager: there is nothing to guess, and nothing to pause after wrong guesses.";
     }
-    if (!removable && kept.data !== undefined) {
-      return `${plural(passkeys.length, "passkey")}. It is the hub's only way in, so it cannot be removed until a password is set or another passkey is added.`;
+    if (!removable() && kept.data !== undefined) {
+      return `${plural(all.length, "passkey")}. It is the hub's only way in, so it cannot be removed until a password is set or another passkey is added.`;
     }
-    return `${plural(passkeys.length, "passkey")}, newest first.`;
+    return `${plural(all.length, "passkey")}, newest first.`;
   };
 
-  const addControl = () => {
-    if (notHere) return null;
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={adding.isPending}
-        onClick={() => adding.mutate(undefined)}
-      >
-        <KeyRound data-icon="inline-start" />
-        {adding.isPending ? "Waiting for the browser…" : "Add a passkey"}
-      </Button>
-    );
+  const failedToAdd = () => {
+    const data = adding.data;
+    return data?._tag === "Failed" ? data : undefined;
   };
 
-  const addOutcome = () => {
-    if (notHere) {
-      return (
-        <Note className="basis-full">
-          This address cannot have a passkey: a browser offers passkeys only
-          over https at a host name, or on localhost, and this page is at{" "}
-          {browser.address}.
-        </Note>
-      );
-    }
-    if (adding.isError) {
-      return (
-        <FieldNote tone="danger" className="basis-full">
-          No passkey was made: {problemOf(adding.error)}
-        </FieldNote>
-      );
-    }
-    switch (adding.data?._tag) {
-      case "Made":
-        return <FieldNote className="basis-full">Added.</FieldNote>;
-      case "Cancelled":
-        return (
-          <FieldNote className="basis-full">
-            No passkey was made: the browser's prompt was closed.
-          </FieldNote>
-        );
-      case "Exists":
-        return (
-          <FieldNote className="basis-full">
-            This browser, or its password manager, holds a passkey for this hub
-            already.
-          </FieldNote>
-        );
-      case "Refused":
-        return (
-          <FieldNote tone="danger" className="basis-full">
-            The hub did not take the passkey: the browser's answer made none.
-            Add it again.
-          </FieldNote>
-        );
-      case "Failed":
-        return (
-          <FieldNote tone="danger" className="basis-full">
-            No passkey was made: {adding.data.message}
-          </FieldNote>
-        );
-      default:
-        return null;
-    }
-  };
-
-  const body = () => {
-    if (list.isError) {
-      return (
-        <Problem
-          inside
-          title="The hub could not list the passkeys."
-          error={list.error}
-          onRetry={() => list.refetch()}
-        />
-      );
-    }
-    if (passkeys === undefined) {
-      return (
-        <Table aria-label="Passkeys loading">
-          <PasskeysHead />
-          <TableBody>
-            {Array.from({ length: skeletonRows }, (_, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have nothing else to tell them apart
-              <PasskeySkeleton key={index} />
-            ))}
-          </TableBody>
-        </Table>
-      );
-    }
-    if (passkeys.length === 0) return null;
-    return (
-      <Table aria-label="Passkeys">
-        <PasskeysHead />
-        {passkeys.map((passkey) => (
-          <PasskeyItem
-            key={passkey.id}
-            passkey={passkey}
-            removable={removable}
-            now={now}
-          />
-        ))}
-      </Table>
-    );
-  };
-
-  const empty = passkeys !== undefined && passkeys.length === 0;
+  const empty = () => passkeys()?.length === 0;
 
   return (
-    <ListPanel aria-labelledby={title}>
-      <ListPanelHead alone={empty} className="min-h-13 items-center">
-        <div className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
-          {heading}
-          {passkeys === undefined ? (
-            list.isError ? null : (
-              <Skeleton className="mt-1 w-56" />
-            )
-          ) : (
-            <Note>{summary()}</Note>
+    <Show
+      when={props.owner}
+      fallback={
+        <ListPanel aria-labelledby={title}>
+          <ListPanelHead>{heading()}</ListPanelHead>
+          <ListPanelBody>
+            <Empty>
+              <EmptyTitle>
+                A reader key cannot see the owner's passkeys.
+              </EmptyTitle>
+              <EmptyDescription>
+                Passkeys are the owner's alone: sign in as the owner to list,
+                add and remove them.
+              </EmptyDescription>
+            </Empty>
+          </ListPanelBody>
+        </ListPanel>
+      }
+    >
+      <ListPanel aria-labelledby={title}>
+        <ListPanelHead alone={empty()} class="min-h-13 items-center">
+          <div class="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
+            {heading()}
+            <Show
+              when={passkeys() !== undefined}
+              fallback={
+                <Show when={!list.isError}>
+                  <Skeleton class="mt-1 w-56" />
+                </Show>
+              }
+            >
+              <Note>{summary()}</Note>
+            </Show>
+          </div>
+          <Show when={!list.isError && !notHere()}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={adding.isPending}
+              onClick={() => adding.mutate(undefined)}
+            >
+              <KeyRound data-icon="inline-start" />
+              {adding.isPending ? "Waiting for the browser…" : "Add a passkey"}
+            </Button>
+          </Show>
+          <Switch>
+            <Match when={notHere()}>
+              <Note class="basis-full">
+                This address cannot have a passkey: a browser offers passkeys
+                only over https at a host name, or on localhost, and this page
+                is at {browser.address}.
+              </Note>
+            </Match>
+            <Match when={adding.isError}>
+              <FieldNote tone="danger" class="basis-full">
+                No passkey was made: {problemOf(adding.error)}
+              </FieldNote>
+            </Match>
+            <Match when={adding.data?._tag === "Made"}>
+              <FieldNote class="basis-full">Added.</FieldNote>
+            </Match>
+            <Match when={adding.data?._tag === "Cancelled"}>
+              <FieldNote class="basis-full">
+                No passkey was made: the browser's prompt was closed.
+              </FieldNote>
+            </Match>
+            <Match when={adding.data?._tag === "Exists"}>
+              <FieldNote class="basis-full">
+                This browser, or its password manager, holds a passkey for this
+                hub already.
+              </FieldNote>
+            </Match>
+            <Match when={adding.data?._tag === "Refused"}>
+              <FieldNote tone="danger" class="basis-full">
+                The hub did not take the passkey: the browser's answer made
+                none. Add it again.
+              </FieldNote>
+            </Match>
+            <Match when={failedToAdd()}>
+              {(failed) => (
+                <FieldNote tone="danger" class="basis-full">
+                  No passkey was made: {failed().message}
+                </FieldNote>
+              )}
+            </Match>
+          </Switch>
+        </ListPanelHead>
+        <Show when={!empty()}>
+          <ListPanelBody>
+            <Switch>
+              <Match when={list.isError}>
+                <Problem
+                  inside
+                  title="The hub could not list the passkeys."
+                  error={list.error}
+                  onRetry={() => list.refetch()}
+                />
+              </Match>
+              <Match when={passkeys() === undefined}>
+                <Table aria-label="Passkeys loading">
+                  <PasskeysHead />
+                  <TableBody>
+                    <Repeat count={skeletonRows}>
+                      {() => <PasskeySkeleton />}
+                    </Repeat>
+                  </TableBody>
+                </Table>
+              </Match>
+              <Match when={passkeys()}>
+                {(all) => (
+                  <Table aria-label="Passkeys">
+                    <PasskeysHead />
+                    <For each={all()} keyed={(passkey) => passkey.id}>
+                      {(passkey) => (
+                        <PasskeyItem
+                          passkey={passkey()}
+                          removable={removable()}
+                          now={now()}
+                        />
+                      )}
+                    </For>
+                  </Table>
+                )}
+              </Match>
+            </Switch>
+          </ListPanelBody>
+        </Show>
+        <Show when={!empty() && passkeys()}>
+          {(all) => (
+            <ListPanelFoot>
+              <span>{plural(all().length, "passkey")}</span>
+              <Note>
+                A passkey signs in only at the address it was made at, and is
+                named for the browser that made it.
+              </Note>
+            </ListPanelFoot>
           )}
-        </div>
-        {list.isError ? null : addControl()}
-        {addOutcome()}
-      </ListPanelHead>
-      {empty ? null : <ListPanelBody>{body()}</ListPanelBody>}
-      {passkeys === undefined || empty ? null : (
-        <ListPanelFoot>
-          <span>{plural(passkeys.length, "passkey")}</span>
-          <Note>
-            A passkey signs in only at the address it was made at, and is named
-            for the browser that made it.
-          </Note>
-        </ListPanelFoot>
-      )}
-    </ListPanel>
+        </Show>
+      </ListPanel>
+    </Show>
   );
 }
 
@@ -311,106 +317,112 @@ function PasskeysHead() {
           Last used
         </TableHead>
         <TableHead scope="col">
-          <span className="sr-only">Actions</span>
+          <span class="sr-only">Actions</span>
         </TableHead>
       </TableRow>
     </TableHeader>
   );
 }
 
-function PasskeyItem({
-  passkey,
-  removable,
-  now,
-}: {
+function PasskeyItem(props: {
   readonly passkey: Passkey;
   readonly removable: boolean;
   readonly now: number;
 }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = createSignal(false);
   const removing = useApiMutation(
-    (_: undefined) => remove(passkey.id),
+    (_: undefined) => remove(props.passkey.id),
     async (_, queries) => readWaysInAgain(queries),
   );
-  const words = userAgentInWords(passkey.userAgent) ?? "An unknown browser";
-  const host = hostOf(passkey.origin);
-  const made = millis(passkey.createdAt);
-  const used = passkey.lastUsedAt === null ? null : millis(passkey.lastUsedAt);
-  const usedWords = used === null ? "never used" : `used ${ago(now - used)}`;
+  const words = () =>
+    userAgentInWords(props.passkey.userAgent) ?? "An unknown browser";
+  const host = () => hostOf(props.passkey.origin);
+  const made = () => millis(props.passkey.createdAt);
+  const used = () =>
+    props.passkey.lastUsedAt === null ? null : millis(props.passkey.lastUsedAt);
+  const usedWords = () => {
+    const at = used();
+    return at === null ? "never used" : `used ${ago(props.now - at)}`;
+  };
 
-  const refusal = () => {
+  const refused = () => {
     if (removing.isError) return `Not removed: ${problemOf(removing.error)}`;
     if (removing.data?._tag === "LastWayIn") {
       return "Not removed: it is the last way in now, as the password was turned off from another browser.";
     }
     return null;
   };
-  const refused = refusal();
 
   return (
     <TableItem>
       <TableRow>
-        <TableCell className="w-full max-w-0">
-          <TableLabel title={passkey.userAgent}>{words}</TableLabel>
+        <TableCell class="w-full max-w-0">
+          <TableLabel title={props.passkey.userAgent}>{words()}</TableLabel>
           <TableSecondary
-            title={passkey.userAgent}
-            className="hidden @2xl/panel:block"
+            title={props.passkey.userAgent}
+            class="hidden @2xl/panel:block"
           >
-            {passkey.userAgent === ""
+            {props.passkey.userAgent === ""
               ? "No user agent was sent"
-              : passkey.userAgent}
+              : props.passkey.userAgent}
           </TableSecondary>
-          <TableSecondary className="@2xl/panel:hidden">
-            {host} · {usedWords}
+          <TableSecondary class="@2xl/panel:hidden">
+            {host()} · {usedWords()}
           </TableSecondary>
-          {refused === null ? null : (
-            <FieldNote tone="danger">{refused}</FieldNote>
-          )}
+          <Show when={refused()}>
+            {(words) => <FieldNote tone="danger">{words()}</FieldNote>}
+          </Show>
         </TableCell>
-        <TableCell from="md">{host}</TableCell>
+        <TableCell from="md">{host()}</TableCell>
         <TableCell numeric from="md">
-          {when(made, now)}
+          {when(made(), props.now)}
         </TableCell>
         <TableCell numeric from="lg">
-          {used === null ? (
-            "Never"
-          ) : (
-            <span title={when(used, now)}>{ago(now - used)}</span>
-          )}
+          <Show when={used()} fallback="Never">
+            {(at) => (
+              <span title={when(at(), props.now)}>{ago(props.now - at())}</span>
+            )}
+          </Show>
         </TableCell>
-        <TableCell numeric className="w-28 min-w-32">
-          {!removable ? (
-            <Note>The only way in</Note>
-          ) : asking ? null : (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={removing.isPending}
-              aria-label={`Remove the passkey made in ${words} at ${host}`}
-              onClick={() => {
-                removing.reset();
-                setAsking(true);
-              }}
-            >
-              {removing.isPending ? "Removing…" : "Remove"}
-            </Button>
-          )}
+        <TableCell numeric class="w-28 min-w-32">
+          <Switch>
+            <Match when={!props.removable}>
+              <Note>The only way in</Note>
+            </Match>
+            <Match when={!asking()}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={removing.isPending}
+                aria-label={`Remove the passkey made in ${words()} at ${host()}`}
+                onClick={() => {
+                  removing.reset();
+                  setAsking(true);
+                }}
+              >
+                {removing.isPending ? "Removing…" : "Remove"}
+              </Button>
+            </Match>
+          </Switch>
         </TableCell>
       </TableRow>
-      {asking ? (
+      <Show when={asking()}>
         <TableMore columns={5}>
           <Confirm
-            question={`Remove the passkey made in ${words}? It no longer signs in to this hub; the browser or password manager keeps its copy until it is deleted there.`}
+            question={`Remove the passkey made in ${words()}? It no longer signs in to this hub; the browser or password manager keeps its copy until it is deleted there.`}
             confirm="Remove it"
             cancel="Keep it"
             pending={removing.isPending}
             onCancel={() => setAsking(false)}
             onConfirm={() =>
-              removing.mutate(undefined, { onSettled: () => setAsking(false) })
+              removing.mutate(undefined, {
+                onSuccess: () => setAsking(false),
+                onError: () => setAsking(false),
+              })
             }
           />
         </TableMore>
-      ) : null}
+      </Show>
     </TableItem>
   );
 }
@@ -418,20 +430,20 @@ function PasskeyItem({
 function PasskeySkeleton() {
   return (
     <TableRow aria-hidden="true">
-      <TableCell className="w-full max-w-0">
-        <Skeleton className="h-3.5 w-36" />
-        <Skeleton className="mt-2 w-3/5" />
+      <TableCell class="w-full max-w-0">
+        <Skeleton class="h-3.5 w-36" />
+        <Skeleton class="mt-2 w-3/5" />
       </TableCell>
       <TableCell from="md">
-        <Skeleton className="w-24" />
+        <Skeleton class="w-24" />
       </TableCell>
       <TableCell numeric from="md">
-        <Skeleton className="ml-auto w-20" />
+        <Skeleton class="ml-auto w-20" />
       </TableCell>
       <TableCell numeric from="lg">
-        <Skeleton className="ml-auto w-14" />
+        <Skeleton class="ml-auto w-14" />
       </TableCell>
-      <TableCell numeric className="w-28" />
+      <TableCell numeric class="w-28" />
     </TableRow>
   );
 }

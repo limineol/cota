@@ -5,7 +5,8 @@ import {
   PageTitle,
 } from "@cota/ui/components/page";
 import { Tabs, TabsItem } from "@cota/ui/components/tabs";
-import { Link, Outlet, useLocation } from "@tanstack/react-router";
+import { Link, Outlet, useLocation } from "@tanstack/solid-router";
+import { For } from "solid-js";
 
 const parts = [
   { to: "/settings/names", label: "Display names" },
@@ -16,9 +17,9 @@ const parts = [
 
 /** Settings: its header, its four parts as tabs kept in the path, and the part open. */
 export function Settings() {
-  const { pathname } = useLocation();
+  const location = useLocation();
   return (
-    <Page className="@container">
+    <Page class="@container">
       <PageHeader>
         <div>
           <PageTitle>Settings</PageTitle>
@@ -28,16 +29,17 @@ export function Settings() {
           </PageDescription>
         </div>
       </PageHeader>
-      <Tabs aria-label="Settings" className="mb-5">
-        {parts.map((part) => (
-          <TabsItem
-            key={part.to}
-            current={pathname === part.to}
-            render={<Link to={part.to} />}
-          >
-            {part.label}
-          </TabsItem>
-        ))}
+      <Tabs aria-label="Settings" class="mb-5">
+        <For each={parts}>
+          {(part) => (
+            <TabsItem
+              current={location().pathname === part.to}
+              render={(props) => <Link {...props} to={part.to} />}
+            >
+              {part.label}
+            </TabsItem>
+          )}
+        </For>
       </Tabs>
       <Outlet />
     </Page>

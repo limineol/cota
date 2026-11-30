@@ -6,12 +6,12 @@ import { SignIns } from "./sign-ins.tsx";
 
 function SignInsPart() {
   const me = useMe();
-  const owner = me.data?.caller === "owner";
+  const owner = () => me.data?.caller === "owner";
   return (
-    <div className="flex flex-col gap-5">
-      <OwnerPassword owner={owner} />
-      <Passkeys owner={owner} />
-      <SignIns owner={owner} />
+    <div class="flex flex-col gap-5">
+      <OwnerPassword owner={owner()} />
+      <Passkeys owner={owner()} />
+      <SignIns owner={owner()} />
     </div>
   );
 }

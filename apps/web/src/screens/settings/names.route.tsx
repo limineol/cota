@@ -14,8 +14,8 @@ function NamesPart() {
   return (
     <Names
       owner={me.data?.caller === "owner"}
-      kind={search.kind ?? "pool"}
-      filter={search.filter ?? ""}
+      kind={search().kind ?? "pool"}
+      filter={search().filter ?? ""}
       onKindChange={(kind) =>
         navigate({
           search: kind === "pool" ? {} : { kind },
