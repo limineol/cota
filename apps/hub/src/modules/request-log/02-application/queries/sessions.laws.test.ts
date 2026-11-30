@@ -14,6 +14,7 @@ import * as StoredItems from "#modules/request-log/03-domain/stored-items.ts";
 import * as Title from "#modules/request-log/03-domain/title.ts";
 import * as Traffic from "#modules/request-log/03-domain/traffic.ts";
 import * as RenderedTranscripts from "#modules/request-log/04-infrastructure/transcripts/transcripts.ts";
+import * as Activities from "#modules/request-log/05-tests/activity.ts";
 import * as InMemoryRequestLogReader from "#modules/request-log/05-tests/fakes/in-memory-request-log-reader.ts";
 import * as InMemorySessionTitles from "#modules/request-log/05-tests/fakes/in-memory-session-titles.ts";
 import * as Sessions from "#modules/request-log/05-tests/sessions.ts";
@@ -207,7 +208,7 @@ const activityByTheSpec = (
 layer(overHeld)("the sessions list over the in-memory reader", (it) => {
   it.effect.prop(
     "TK7: a listed session's activity, and its detail's, is the first rule of Activity that holds for its requests and the clock",
-    { generated: Sessions.activityLog(60) },
+    { generated: Activities.activityLog(60) },
     ({ generated: { log, now } }) =>
       Effect.gen(function* () {
         yield* holding(log);

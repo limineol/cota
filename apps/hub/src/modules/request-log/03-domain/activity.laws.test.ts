@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { DateTime, Effect, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
+import * as Activities from "#modules/request-log/05-tests/activity.ts";
 import * as Sessions from "#modules/request-log/05-tests/sessions.ts";
 import { fieldOf, stringOf } from "#shared/03-domain/conversation.ts";
 import { compareText } from "#shared/03-domain/text.ts";
@@ -72,7 +73,7 @@ const activityAt = (
 describe("a session's activity", () => {
   it.effect.prop(
     "TK8: a session is asked you exactly when it is not idle and its latest main request is ok and its last tool call names an asking tool of its protocol",
-    { session: Sessions.activeSession },
+    { session: Activities.activeSession },
     ({ session: { roled, lastOutputs, now } }) =>
       Effect.gen(function* () {
         const activity = yield* activityAt(roled, lastOutputs, now);
@@ -100,7 +101,7 @@ describe("a session's activity", () => {
 
   it.effect.prop(
     "TK7: a session's activity is the same for its requests given in any order",
-    { session: Sessions.activeSession, keys: Sessions.shuffleKeys },
+    { session: Activities.activeSession, keys: Sessions.shuffleKeys },
     ({ session: { roled, lastOutputs, now }, keys }) =>
       Effect.gen(function* () {
         const given = yield* activityAt(roled, lastOutputs, now);
