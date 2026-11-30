@@ -1,10 +1,10 @@
 diff --git a/apps/web/src/screens/keys/keys.stories.tsx b/apps/web/src/screens/keys/keys.stories.tsx
 new file mode 100644
-index 0000000..ecd2f65
+index 0000000..30ac8eb
 --- /dev/null
 +++ b/apps/web/src/screens/keys/keys.stories.tsx
 @@ -0,0 +1,19 @@
-+import type { Meta, StoryObj } from "@storybook/react-vite";
++import type { Meta, StoryObj } from "storybook-solidjs-vite";
 +import { Keys } from "./keys.tsx";
 +
 +const meta = {
@@ -25,11 +25,12 @@ index 0000000..ecd2f65
 +};
 diff --git a/apps/web/src/screens/keys/keys.tsx b/apps/web/src/screens/keys/keys.tsx
 new file mode 100644
-index 0000000..283383e
+index 0000000..11c5e35
 --- /dev/null
 +++ b/apps/web/src/screens/keys/keys.tsx
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,31 @@
 +import { Card } from "@cota/ui/components/card";
++import { For, Show } from "solid-js";
 +
 +export interface Key {
 +  readonly id: string;
@@ -37,22 +38,25 @@ index 0000000..283383e
 +  readonly share: number;
 +}
 +
-+export function Keys({ keys }: { readonly keys: ReadonlyArray<Key> }) {
-+  if (keys.length === 0) return <p>Oops! No data</p>;
++export function Keys(props: { readonly keys: ReadonlyArray<Key> }) {
 +  return (
-+    <div className="flex flex-col gap-2">
-+      {keys.map((key) => (
-+        <Card key={key.id} className="rounded-xl bg-surface-2 p-6 shadow-md">
-+          <span className="font-mono text-[15px]">{key.id}</span> ·{" "}
-+          {(key.requests / 1000).toFixed(1)}K requests
-+          <div className="h-2 rounded-full bg-surface-3">
-+            <div
-+              className="h-2 rounded-full bg-pool-1"
-+              style={{ width: `${key.share}%` }}
-+            />
-+          </div>
-+        </Card>
-+      ))}
-+    </div>
++    <Show when={props.keys.length > 0} fallback={<p>Oops! No data</p>}>
++      <div class="flex flex-col gap-2">
++        <For each={props.keys}>
++          {(key) => (
++            <Card class="rounded-xl bg-surface-2 p-6 shadow-md">
++              <span class="font-mono text-[15px]">{key.id}</span> ·{" "}
++              {(key.requests / 1000).toFixed(1)}K requests
++              <div class="h-2 rounded-full bg-surface-3">
++                <div
++                  class="h-2 rounded-full bg-pool-1"
++                  style={{ width: `${key.share}%` }}
++                />
++              </div>
++            </Card>
++          )}
++        </For>
++      </div>
++    </Show>
 +  );
 +}

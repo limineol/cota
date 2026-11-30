@@ -1,10 +1,10 @@
 diff --git a/apps/web/src/screens/keys/keys.stories.tsx b/apps/web/src/screens/keys/keys.stories.tsx
 new file mode 100644
-index 0000000..e9148e5
+index 0000000..d208e37
 --- /dev/null
 +++ b/apps/web/src/screens/keys/keys.stories.tsx
 @@ -0,0 +1,32 @@
-+import type { Meta, StoryObj } from "@storybook/react-vite";
++import type { Meta, StoryObj } from "storybook-solidjs-vite";
 +import { Keys } from "./keys.tsx";
 +
 +const meta = {
@@ -38,10 +38,10 @@ index 0000000..e9148e5
 +export const NoKeys: Story = { args: { keys: [] } };
 diff --git a/apps/web/src/screens/keys/keys.tsx b/apps/web/src/screens/keys/keys.tsx
 new file mode 100644
-index 0000000..950f956
+index 0000000..afcbf29
 --- /dev/null
 +++ b/apps/web/src/screens/keys/keys.tsx
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,68 @@
 +import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
 +import { ListPanel, ListPanelBody } from "@cota/ui/components/list-panel";
 +import {
@@ -53,6 +53,7 @@ index 0000000..950f956
 +  TableLabel,
 +  TableRow,
 +} from "@cota/ui/components/table";
++import { For, Show } from "solid-js";
 +import { tokens } from "#shared/domain/quantities.ts";
 +
 +export interface Key {
@@ -62,19 +63,22 @@ index 0000000..950f956
 +  readonly tokens: number | null;
 +}
 +
-+export function Keys({ keys }: { readonly keys: ReadonlyArray<Key> }) {
++export function Keys(props: { readonly keys: ReadonlyArray<Key> }) {
 +  return (
 +    <ListPanel aria-label="Hub keys">
 +      <ListPanelBody>
-+        {keys.length === 0 ? (
-+          <Empty>
-+            <EmptyTitle>The hub has no hub keys.</EmptyTitle>
-+            <EmptyDescription>
-+              Hub keys are in the hub's configuration. Add one there and restart
-+              the hub.
-+            </EmptyDescription>
-+          </Empty>
-+        ) : (
++        <Show
++          when={props.keys.length > 0}
++          fallback={
++            <Empty>
++              <EmptyTitle>The hub has no hub keys.</EmptyTitle>
++              <EmptyDescription>
++                Hub keys are in the hub's configuration. Add one there and
++                restart the hub.
++              </EmptyDescription>
++            </Empty>
++          }
++        >
 +          <Table aria-label="Hub keys">
 +            <TableHeader>
 +              <TableRow>
@@ -84,20 +88,24 @@ index 0000000..950f956
 +              </TableRow>
 +            </TableHeader>
 +            <TableBody>
-+              {keys.map((key) => (
-+                <TableRow key={key.id}>
-+                  <TableCell>
-+                    <TableLabel>{key.note ?? key.id}</TableLabel>
-+                  </TableCell>
-+                  <TableCell numeric>{key.requests}</TableCell>
-+                  <TableCell numeric>
-+                    {key.tokens === null ? "Not reported" : tokens(key.tokens)}
-+                  </TableCell>
-+                </TableRow>
-+              ))}
++              <For each={props.keys}>
++                {(key) => (
++                  <TableRow>
++                    <TableCell>
++                      <TableLabel>{key.note ?? key.id}</TableLabel>
++                    </TableCell>
++                    <TableCell numeric>{key.requests}</TableCell>
++                    <TableCell numeric>
++                      {key.tokens === null
++                        ? "Not reported"
++                        : tokens(key.tokens)}
++                    </TableCell>
++                  </TableRow>
++                )}
++              </For>
 +            </TableBody>
 +          </Table>
-+        )}
++        </Show>
 +      </ListPanelBody>
 +    </ListPanel>
 +  );
