@@ -57,7 +57,7 @@ function FilterMenu(props: {
         ) : null}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content class="isolate z-50 max-h-(--kb-popper-content-available-height) w-max max-w-80 min-w-60 origin-(--kb-popper-content-transform-origin) overflow-y-auto rounded-panel border border-border-strong bg-surface p-1 text-base text-text outline-none data-expanded:animate-in data-expanded:fade-in-0 data-closed:animate-out data-closed:fade-out-0">
+        <Menu.Content class="isolate z-50 max-h-(--kb-popper-content-available-height) w-max max-w-80 min-w-60 origin-(--kb-popper-content-transform-origin) overflow-y-auto rounded-panel border border-border-strong bg-surface p-1 text-base text-text outline-none">
           {props.note === undefined ? (
             props.children
           ) : (

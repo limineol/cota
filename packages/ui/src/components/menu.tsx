@@ -27,7 +27,7 @@ function Menu(props: {
         <ChevronDown class="text-text-3" />
       </MenuPrimitive.Trigger>
       <MenuPrimitive.Portal>
-        <MenuPrimitive.Content class="isolate z-50 max-h-(--kb-popper-content-available-height) w-max max-w-[min(28rem,calc(100vw-2rem))] min-w-64 origin-(--kb-popper-content-transform-origin) overflow-y-auto rounded-panel border border-border-strong bg-surface p-1 text-base text-text outline-none data-expanded:animate-in data-expanded:fade-in-0 data-closed:animate-out data-closed:fade-out-0">
+        <MenuPrimitive.Content class="isolate z-50 max-h-(--kb-popper-content-available-height) w-max max-w-[min(28rem,calc(100vw-2rem))] min-w-64 origin-(--kb-popper-content-transform-origin) overflow-y-auto rounded-panel border border-border-strong bg-surface p-1 text-base text-text outline-none">
           {props.children}
         </MenuPrimitive.Content>
       </MenuPrimitive.Portal>

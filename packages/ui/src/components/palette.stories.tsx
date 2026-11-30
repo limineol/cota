@@ -1,13 +1,13 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { createSignal } from "solid-js";
+import { expect, screen, waitFor, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { Button } from "./button.tsx";
 import {
   FolderGit2,
   MessagesSquare,
   Search,
   SquareTerminal,
-} from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { expect, screen, waitFor, within } from "storybook/test";
-import { Button } from "./button.tsx";
+} from "./icons.tsx";
 import {
   Palette,
   PaletteField,
@@ -114,34 +114,27 @@ function States() {
   );
 }
 
-function Demo({
-  initiallyOpen,
-  empty = false,
-  children,
-}: {
-  initiallyOpen: boolean;
-  empty?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(initiallyOpen);
+function Demo(props: { initiallyOpen: boolean; empty?: boolean }) {
+  const [open, setOpen] = createSignal(() => props.initiallyOpen);
+  const empty = () => props.empty ?? false;
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
         <Search /> Search
       </Button>
-      <Palette open={open} onOpenChange={setOpen} label="Search">
+      <Palette open={open()} onOpenChange={setOpen} label="Search">
         <PaletteField
           aria-label="Search"
           aria-controls="results"
-          aria-expanded={!empty}
-          {...(empty ? {} : { "aria-activedescendant": "option-0" })}
+          aria-expanded={empty() ? "false" : "true"}
+          aria-activedescendant={empty() ? undefined : "option-0"}
           placeholder="Go to a screen, a pool or a session"
           defaultValue="se"
         />
-        <PaletteList id="results" aria-label="Results" empty={empty}>
-          {children}
+        <PaletteList id="results" aria-label="Results" empty={empty()}>
+          {empty() ? <States /> : <Results />}
         </PaletteList>
-        <PaletteFoot end={empty ? "No results" : "6 results"} />
+        <PaletteFoot end={empty() ? "No results" : "6 results"} />
       </Palette>
     </>
   );
@@ -150,7 +143,7 @@ function Demo({
 const meta = {
   title: "Components/Palette",
   component: Demo,
-  args: { initiallyOpen: true, children: <Results /> },
+  args: { initiallyOpen: true },
 } satisfies Meta<typeof Demo>;
 
 export default meta;
@@ -171,7 +164,7 @@ export const Open: Story = {
 };
 
 export const GroupsWithoutResults: Story = {
-  args: { children: <States />, empty: true },
+  args: { empty: true },
   play: async () => {
     const dialog = await screen.findByRole("dialog", { name: "Search" });
     await expect(within(dialog).queryAllByRole("option")).toEqual([]);

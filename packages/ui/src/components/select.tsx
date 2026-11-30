@@ -104,7 +104,7 @@ function Select<T extends string | null>(props: {
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
-        <SelectPrimitive.Content class="isolate z-50 min-w-(--kb-popper-anchor-width) origin-(--kb-popper-content-transform-origin) rounded-panel border border-border-strong bg-surface p-1 text-base text-text outline-none data-expanded:animate-in data-expanded:fade-in-0 data-closed:animate-out data-closed:fade-out-0">
+        <SelectPrimitive.Content class="isolate z-50 min-w-(--kb-popper-anchor-width) origin-(--kb-popper-content-transform-origin) rounded-panel border border-border-strong bg-surface p-1 text-base text-text outline-none">
           <SelectPrimitive.Listbox class="max-h-(--kb-popper-content-available-height) overflow-y-auto outline-none" />
         </SelectPrimitive.Content>
       </SelectPrimitive.Portal>

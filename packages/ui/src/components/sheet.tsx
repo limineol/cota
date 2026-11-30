@@ -41,7 +41,7 @@ function SheetContent(
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay
         data-slot="sheet-overlay"
-        class="fixed inset-0 z-40 bg-bg/70 data-expanded:animate-in data-expanded:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+        class="fixed inset-0 z-40 bg-bg/70"
       />
       <SheetPrimitive.Content
         data-slot="sheet-content"

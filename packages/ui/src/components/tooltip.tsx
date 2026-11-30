@@ -77,7 +77,7 @@ function TooltipContent(
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         class={cn(
-          "isolate z-50 w-fit max-w-xs origin-(--kb-tooltip-content-transform-origin) rounded-control border border-border-strong bg-surface-3 px-2 py-1 text-sm font-medium text-text transition-state data-expanded:animate-in data-expanded:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+          "isolate z-50 w-fit max-w-xs origin-(--kb-tooltip-content-transform-origin) rounded-control border border-border-strong bg-surface-3 px-2 py-1 text-sm font-medium text-text transition-state",
           props.class,
         )}
         {...rest}

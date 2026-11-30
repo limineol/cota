@@ -1,65 +1,85 @@
-import { Dialog } from "@base-ui/react/dialog";
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
-import { Search } from "lucide-react";
-import { type ComponentProps, type ReactNode, useId, useRef } from "react";
+import { Dialog } from "@kobalte/core/dialog";
+import type { ComponentProps, JSX } from "@solidjs/web";
+import { createContext, createUniqueId, omit, useContext } from "solid-js";
+import { type Render, Rendering } from "#lib/render.tsx";
 import { cn } from "#lib/utils.ts";
+import { Search } from "./icons.tsx";
+
+const PaletteClose = createContext<() => void>();
 
 /**
  * The command palette: a dialog over a scrim near the top of the screen,
  * named by `label`, which puts the focus in its field when it opens, holds it
  * while open and gives it back when it closes.
  */
-function Palette({
-  open,
-  onOpenChange,
-  label,
-  className,
-  children,
-}: {
+function Palette(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   label: string;
-  className?: string;
-  children: ReactNode;
+  class?: string | undefined;
+  children: JSX.Element;
 }) {
-  const popup = useRef<HTMLDivElement>(null);
+  let popup: HTMLDivElement | undefined;
+  let opener: HTMLElement | undefined;
+  /* Kobalte gives the focus back a frame after the content has gone, and the browser has put it on the body by then. */
+  const restore = () => opener?.focus({ preventScroll: true });
+  const close = () => {
+    restore();
+    props.onOpenChange(false);
+  };
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={props.open}
+      onOpenChange={(open) => (open ? props.onOpenChange(true) : close())}
+    >
       <Dialog.Portal>
-        <Dialog.Backdrop
+        <Dialog.Overlay
           data-slot="palette-scrim"
-          className="fixed inset-0 z-40 bg-bg/70 transition-state data-ending-style:opacity-0 data-starting-style:opacity-0"
+          class="fixed inset-0 z-40 bg-bg/70"
         />
-        <Dialog.Popup
+        <Dialog.Content
           data-slot="palette"
           ref={popup}
-          initialFocus={() =>
-            popup.current?.querySelector<HTMLElement>("[role=combobox]") ?? true
-          }
-          className={cn(
-            "fixed inset-x-0 top-3 z-50 mx-auto flex max-h-[min(35rem,calc(100dvh-1.5rem))] w-[min(40rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-card border border-border-strong bg-surface text-text outline-none transition-state data-ending-style:opacity-0 data-starting-style:opacity-0 wide:top-[12vh] wide:max-h-[min(35rem,76dvh)]",
-            className,
+          onOpenAutoFocus={(event) => {
+            const focused = document.activeElement;
+            if (
+              focused instanceof HTMLElement &&
+              focused !== document.body &&
+              !popup?.contains(focused)
+            ) {
+              opener = focused;
+            }
+            const field =
+              popup?.querySelector<HTMLElement>("[role=combobox]") ?? null;
+            if (field === null) return;
+            event.preventDefault();
+            field.focus();
+          }}
+          onCloseAutoFocus={restore}
+          class={cn(
+            "fixed inset-x-0 top-3 z-50 mx-auto flex max-h-[min(35rem,calc(100dvh-1.5rem))] w-[min(40rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-card border border-border-strong bg-surface text-text outline-none wide:top-[12vh] wide:max-h-[min(35rem,76dvh)]",
+            props.class,
           )}
         >
-          <Dialog.Title className="sr-only">{label}</Dialog.Title>
-          {children}
-        </Dialog.Popup>
+          <Dialog.Title class="sr-only">{props.label}</Dialog.Title>
+          <PaletteClose value={close}>{props.children}</PaletteClose>
+        </Dialog.Content>
       </Dialog.Portal>
-    </Dialog.Root>
+    </Dialog>
   );
 }
 
 /** A key of a shortcut, boxed, as the palette writes the keys it takes. */
-function PaletteKey({ className, ...props }: ComponentProps<"kbd">) {
+function PaletteKey(props: ComponentProps<"kbd">) {
+  const rest = omit(props, "class");
   return (
     <kbd
       data-slot="palette-key"
-      className={cn(
+      class={cn(
         "inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-block border border-border-strong px-1 font-sans text-xs font-normal text-text-3",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
@@ -68,36 +88,40 @@ function PaletteKey({ className, ...props }: ComponentProps<"kbd">) {
  * The palette's field across its top, behind a magnifier, with `esc` at its
  * end as the button that closes it; the input takes the props given.
  */
-function PaletteField({
-  className,
-  closeLabel = "Close",
-  ...props
-}: ComponentProps<"input"> & { closeLabel?: string }) {
+function PaletteField(
+  props: ComponentProps<"input"> & { closeLabel?: string | undefined },
+) {
+  const rest = omit(props, "class", "closeLabel");
+  const close = useContext(PaletteClose);
   return (
     <div
       data-slot="palette-field"
-      className="flex h-13 shrink-0 items-center gap-2.5 border-b border-border pr-3 pl-4"
+      class="flex h-13 shrink-0 items-center gap-2.5 border-b border-border pr-3 pl-4"
     >
-      <Search aria-hidden="true" className="size-4 shrink-0 text-text-3" />
+      <Search class="size-4 shrink-0 text-text-3" />
       <input
         type="text"
         role="combobox"
         aria-autocomplete="list"
         aria-expanded="true"
-        spellCheck={false}
-        autoComplete="off"
-        autoCapitalize="off"
-        autoCorrect="off"
-        className={cn(
+        spellcheck={false}
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        class={cn(
           "h-full min-w-0 flex-1 bg-transparent text-lg text-text outline-none placeholder:text-text-3 [&::-webkit-search-cancel-button]:hidden",
-          className,
+          props.class,
         )}
-        {...props}
+        {...rest}
       />
-      <Dialog.Close className="flex cursor-pointer rounded-control p-0.5 outline-none transition-state hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-text">
-        <span className="sr-only">{closeLabel}</span>
+      <button
+        type="button"
+        onClick={() => close?.()}
+        class="flex cursor-pointer rounded-control p-0.5 outline-none transition-state hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-text"
+      >
+        <span class="sr-only">{props.closeLabel ?? "Close"}</span>
         <PaletteKey aria-hidden="true">esc</PaletteKey>
-      </Dialog.Close>
+      </button>
     </div>
   );
 }
@@ -107,54 +131,50 @@ function PaletteField({
  * fit; while there are none (`empty`), only what its groups say, and no
  * listbox.
  */
-function PaletteList({
-  empty = false,
-  "aria-label": label,
-  className,
-  ...props
-}: ComponentProps<"div"> & { empty?: boolean }) {
+function PaletteList(
+  props: ComponentProps<"div"> & { empty?: boolean | undefined },
+) {
+  const rest = omit(props, "empty", "aria-label", "class");
   return (
     <div
       data-slot="palette-list"
-      {...(empty ? {} : { role: "listbox", "aria-label": label })}
-      className={cn(
+      {...(props.empty
+        ? {}
+        : { role: "listbox", "aria-label": props["aria-label"] })}
+      class={cn(
         "min-h-0 flex-1 scroll-py-1.5 overflow-y-auto overscroll-contain p-1.5 [scrollbar-width:thin]",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
 /** Results of one kind under a small quiet head, set off from the group before by a hairline. */
-function PaletteGroup({
-  label,
-  className,
-  children,
-}: {
+function PaletteGroup(props: {
   label: string;
-  className?: string;
-  children: ReactNode;
+  class?: string | undefined;
+  children: JSX.Element;
 }) {
-  const head = useId();
+  const head = createUniqueId();
   return (
     // biome-ignore lint/a11y/useSemanticElements: a listbox's options are grouped by role="group"; a fieldset is for form controls
     <div
       data-slot="palette-group"
       role="group"
       aria-labelledby={head}
-      className={cn(
+      class={cn(
         "[&+&]:mt-1.5 [&+&]:border-t [&+&]:border-border [&+&]:pt-1.5",
-        className,
+        props.class,
       )}
     >
       <div
         id={head}
-        className="sticky -top-1.5 z-10 bg-surface px-2.5 pt-1.5 pb-1 text-xs font-medium text-text-3"
+        class="sticky -top-1.5 z-10 bg-surface px-2.5 pt-1.5 pb-1 text-xs font-medium text-text-3"
       >
-        {label}
+        {props.label}
       </div>
-      {children}
+      {props.children}
     </div>
   );
 }
@@ -164,141 +184,133 @@ function PaletteGroup({
  * name, a quiet `detail` at its end, and `secondary` lines under its name.
  * The `active` one is filled and says that Enter opens it.
  */
-function PaletteItem({
-  icon,
-  detail,
-  secondary,
-  active = false,
-  render,
-  className,
-  children,
-  ...props
-}: useRender.ComponentProps<"a"> & {
-  icon?: ReactNode;
-  detail?: ReactNode;
-  secondary?: ReactNode;
-  active?: boolean;
-}) {
-  return useRender({
-    defaultTagName: "a",
-    render,
-    props: mergeProps<"a">(
-      {
-        role: "option",
-        tabIndex: -1,
-        "aria-selected": active,
-        className: cn(
-          "grid min-h-9 cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-control px-2.5 py-2 text-text outline-none select-none data-active:bg-surface-2",
-          className,
-        ),
-        ...(active ? { "data-active": "" } : {}),
-      },
-      props,
-      {
-        children: (
-          <>
-            <span className="flex h-5 items-center justify-center text-text-3 [&_svg]:size-4 [&_svg]:shrink-0">
-              {icon}
-            </span>
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="truncate leading-5">{children}</span>
-              {secondary === undefined ? null : (
-                <span className="text-sm text-text-2">{secondary}</span>
-              )}
-            </span>
-            <span className="flex h-5 items-center gap-2 text-sm whitespace-nowrap text-text-3">
-              {detail}
-              {active ? (
-                <span
-                  aria-hidden="true"
-                  className="hidden items-center gap-1 wide:flex"
-                >
-                  Open <PaletteKey>↵</PaletteKey>
-                </span>
-              ) : null}
-            </span>
-          </>
-        ),
-      },
-    ),
-  });
+function PaletteItem(
+  props: JSX.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    render?: Render<HTMLAnchorElement> | undefined;
+    icon?: JSX.Element;
+    detail?: JSX.Element;
+    secondary?: JSX.Element;
+    active?: boolean | undefined;
+  },
+) {
+  const rest = omit(
+    props,
+    "render",
+    "icon",
+    "detail",
+    "secondary",
+    "active",
+    "class",
+    "children",
+  );
+  return (
+    <Rendering
+      tag="a"
+      render={props.render}
+      role="option"
+      tabindex={-1}
+      aria-selected={props.active ? "true" : "false"}
+      data-active={props.active ? "" : undefined}
+      class={cn(
+        "grid min-h-9 cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-control px-2.5 py-2 text-text outline-none select-none data-active:bg-surface-2",
+        props.class,
+      )}
+      {...rest}
+    >
+      <span class="flex h-5 items-center justify-center text-text-3 [&_svg]:size-4 [&_svg]:shrink-0">
+        {props.icon}
+      </span>
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <span class="truncate leading-5">{props.children}</span>
+        {props.secondary === undefined ? null : (
+          <span class="text-sm text-text-2">{props.secondary}</span>
+        )}
+      </span>
+      <span class="flex h-5 items-center gap-2 text-sm whitespace-nowrap text-text-3">
+        {props.detail}
+        {props.active ? (
+          <span aria-hidden="true" class="hidden items-center gap-1 wide:flex">
+            Open <PaletteKey>↵</PaletteKey>
+          </span>
+        ) : null}
+      </span>
+    </Rendering>
+  );
 }
 
 /** The part of a name or a snippet that the text typed matched. */
-function PaletteMark({ className, ...props }: ComponentProps<"mark">) {
+function PaletteMark(props: ComponentProps<"mark">) {
+  const rest = omit(props, "class");
   return (
     <mark
       data-slot="palette-mark"
-      className={cn(
+      class={cn(
         "rounded-block bg-surface-3 px-px font-medium text-text",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
 /** An id under a name, in mono, when the text was found in the id. */
-function PaletteId({ className, ...props }: ComponentProps<"span">) {
+function PaletteId(props: ComponentProps<"span">) {
+  const rest = omit(props, "class");
   return (
     <span
       data-slot="palette-id"
-      className={cn("font-mono text-sm", className)}
-      {...props}
+      class={cn("font-mono text-sm", props.class)}
+      {...rest}
     />
   );
 }
 
 /** A quiet line of a result under its name, such as a snippet, held to two lines. */
-function PaletteSnippet({ className, ...props }: ComponentProps<"span">) {
+function PaletteSnippet(props: ComponentProps<"span">) {
+  const rest = omit(props, "class");
   return (
     <span
       data-slot="palette-snippet"
-      className={cn("line-clamp-2 break-words", className)}
-      {...props}
+      class={cn("line-clamp-2 break-words", props.class)}
+      {...rest}
     />
   );
 }
 
 /** A line in a group in place of its results: while they are read, when there are none, or when the read failed. */
-function PaletteNote({ className, ...props }: ComponentProps<"p">) {
+function PaletteNote(props: ComponentProps<"p">) {
+  const rest = omit(props, "class");
   return (
     <p
       data-slot="palette-note"
-      className={cn("m-0 px-2.5 pt-0.5 pb-2 text-sm text-text-3", className)}
-      {...props}
+      class={cn("m-0 px-2.5 pt-0.5 pb-2 text-sm text-text-3", props.class)}
+      {...rest}
     />
   );
 }
 
 /** The keys the palette takes, under its results, from the `wide` breakpoint, and `end`, such as how many there are. */
-function PaletteFoot({
-  end,
-  className,
-}: {
-  end?: ReactNode;
-  className?: string;
-}) {
+function PaletteFoot(props: { end?: JSX.Element; class?: string | undefined }) {
   return (
     <div
       data-slot="palette-foot"
-      className={cn(
+      class={cn(
         "flex shrink-0 items-center gap-4 border-t border-border px-4 py-2 text-xs text-text-3",
-        className,
+        props.class,
       )}
     >
-      <span aria-hidden="true" className="hidden items-center gap-1 wide:flex">
+      <span aria-hidden="true" class="hidden items-center gap-1 wide:flex">
         <PaletteKey>↑</PaletteKey>
         <PaletteKey>↓</PaletteKey> to move
       </span>
-      <span aria-hidden="true" className="hidden items-center gap-1 wide:flex">
+      <span aria-hidden="true" class="hidden items-center gap-1 wide:flex">
         <PaletteKey>↵</PaletteKey> to open
       </span>
-      <span aria-hidden="true" className="hidden items-center gap-1 wide:flex">
+      <span aria-hidden="true" class="hidden items-center gap-1 wide:flex">
         <PaletteKey>esc</PaletteKey> to close
       </span>
-      {end === undefined ? null : (
-        <span className="ml-auto tabular-nums">{end}</span>
+      {props.end === undefined ? null : (
+        <span class="ml-auto tabular-nums">{props.end}</span>
       )}
     </div>
   );
