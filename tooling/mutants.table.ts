@@ -3510,8 +3510,8 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     name: "the first prompt is read from the first main request's output",
     law: "T12",
     file: listSessions,
-    find: '                parts: ["input"],',
-    replace: '                parts: ["output"],',
+    find: '              parts: ["input"],',
+    replace: '              parts: ["output"],',
     killedBy: t12,
   },
   {
@@ -3626,9 +3626,9 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     name: "the sessions list reads the last output item of the first main request",
     law: "TK7",
     file: listSessions,
-    find: "          read.flatMap(({ row, latestMain }) =>\n            Option.toArray(latestMain)",
+    find: "        read.flatMap(({ row, latestMain }) =>\n          Option.toArray(latestMain)",
     replace:
-      "          read.flatMap(({ row, firstMain }) =>\n            Option.toArray(firstMain)",
+      "        read.flatMap(({ row, firstMain }) =>\n          Option.toArray(firstMain)",
     killedBy: tk7,
   },
   {
@@ -3691,8 +3691,8 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     name: "a page of sessions comes in reverse",
     law: "H8",
     file: listSessions,
-    find: "        const read = rows.map((row) => {",
-    replace: "        const read = [...rows].reverse().map((row) => {",
+    find: "      const read = rows.map((row) => {",
+    replace: "      const read = [...rows].reverse().map((row) => {",
     killedBy: h8,
   },
   {
@@ -3798,8 +3798,8 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
   {
     name: "the sessions list reads the role rules over one request more than its latest 10,000",
     file: listSessions,
-    find: "          Session.mostListedRequests,\n        );",
-    replace: "          Session.mostListedRequests + 1,\n        );",
+    find: "        Session.mostListedRequests,\n      );",
+    replace: "        Session.mostListedRequests + 1,\n      );",
     killedBy: pastTheCap,
   },
   {
