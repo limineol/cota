@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { BlockMeter } from "./block-meter.tsx";
 import {
   Pace,
@@ -21,7 +21,7 @@ const meta = {
   component: QuotaWindow,
   decorators: [
     (Story) => (
-      <div className="max-w-md rounded-card border bg-surface p-4">
+      <div class="max-w-md rounded-card border bg-surface p-4">
         <Story />
       </div>
     ),
@@ -86,7 +86,7 @@ export const InDetail: Story = {
 
 export const Paces: Story = {
   render: () => (
-    <div className="flex flex-col gap-1">
+    <div class="flex flex-col gap-1">
       <Pace tone="ok">On pace</Pace>
       <Pace tone="ok">37% in reserve</Pace>
       <Pace tone="warn">8% ahead of pace · empties in 2d 3h</Pace>

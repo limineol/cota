@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Note } from "./note.tsx";
 import { Step, Steps } from "./steps.tsx";
 
@@ -13,7 +13,7 @@ type Story = StoryObj<typeof meta>;
 
 export const OneAtATime: Story = {
   render: () => (
-    <Steps className="max-w-md">
+    <Steps class="max-w-md">
       <Step
         number={1}
         state="done"
@@ -39,7 +39,7 @@ export const OneAtATime: Story = {
 
 export const Refused: Story = {
   render: () => (
-    <Steps className="max-w-md">
+    <Steps class="max-w-md">
       <Step
         number={1}
         state="refused"

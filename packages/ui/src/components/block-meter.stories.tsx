@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { Hue } from "#lib/hue.ts";
 import { BlockMeter } from "./block-meter.tsx";
 
@@ -21,7 +22,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="max-w-sm rounded-card border bg-surface p-4">
+      <div class="max-w-sm rounded-card border bg-surface p-4">
         <Story />
       </div>
     ),
@@ -100,17 +101,18 @@ const hues: ReadonlyArray<Hue> = [1, 2, 3, 4, 5, 6, 7, 8, "neutral"];
 
 export const EveryPool: Story = {
   render: (args) => (
-    <div className="flex flex-col gap-4">
-      {hues.map((hue, index) => (
-        <BlockMeter
-          key={hue}
-          {...args}
-          hue={hue}
-          label={`pool ${index + 1}, weekly window`}
-          blocks={fillsOf(8 + index * 9)}
-          pace={0.15 + index * 0.08}
-        />
-      ))}
+    <div class="flex flex-col gap-4">
+      <For each={hues}>
+        {(hue, index) => (
+          <BlockMeter
+            {...args}
+            hue={hue}
+            label={`pool ${index() + 1}, weekly window`}
+            blocks={fillsOf(8 + index() * 9)}
+            pace={0.15 + index() * 0.08}
+          />
+        )}
+      </For>
     </div>
   ),
 };
@@ -119,7 +121,7 @@ export const Narrow: Story = {
   args: { blocks: fillsOf(57), pace: 0.5 },
   decorators: [
     (Story) => (
-      <div className="w-32">
+      <div class="w-32">
         <Story />
       </div>
     ),

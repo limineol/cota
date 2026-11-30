@@ -1,12 +1,5 @@
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For, onSettled, Repeat } from "solid-js";
 import { type Hue, tintClass } from "#lib/hue.ts";
 import { cn } from "#lib/utils.ts";
 
@@ -20,7 +13,7 @@ interface ContextColumn {
   /** On a column that begins a segment after the first, the words beside the rule before it. */
   readonly opens: string | null;
   /** What the column holds, read when it is hovered or focused; its `strong` parts read as figures. */
-  readonly readout: ReactNode;
+  readonly readout: JSX.Element;
 }
 
 interface ContextLayout {
@@ -59,232 +52,228 @@ const stepOf = (
  * Hovering or focusing a column reads it; clicking it, or Enter, calls
  * `onActivate` with its key.
  */
-function ContextColumns({
-  fit,
-  hue,
-  label,
-  start,
-  end,
-  onActivate,
-  className,
-}: {
+function ContextColumns(props: {
   fit: (capacity: number) => ContextLayout;
   hue: Hue;
   label: string;
   start: string;
   end: string;
   onActivate: (key: string) => void;
-  className?: string;
+  class?: string;
 }) {
-  const plot = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  const [active, setActive] = useState<number | null>(null);
+  let plot: HTMLDivElement | undefined;
+  const [width, setWidth] = createSignal(0);
+  const [active, setActive] = createSignal<number | null>(null);
 
-  useEffect(() => {
-    const node = plot.current;
-    if (node === null) return;
+  onSettled(() => {
+    const node = plot;
+    if (node === undefined) return;
     setWidth(node.clientWidth);
     const observer = new ResizeObserver(([entry]) => {
       if (entry !== undefined) setWidth(entry.contentRect.width);
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
+  });
 
-  const layout = useMemo(
-    () =>
-      width === 0 ? null : fit(Math.max(1, Math.floor(width / smallestPitch))),
-    [fit, width],
+  const layout = createMemo(() =>
+    width() === 0
+      ? null
+      : props.fit(Math.max(1, Math.floor(width() / smallestPitch))),
   );
-  const columns = layout?.columns ?? [];
-  const slots = columns.reduce(
-    (sum, column) => sum + (column.opens === null ? 1 : 2),
-    0,
-  );
-  const pitch = Math.max(
-    smallestPitch,
-    Math.min(largestPitch, width / Math.max(1, slots)),
-  );
-  const gap = pitch >= 9 ? 2 : 1;
-  const side = pitch - gap;
-  const small = Math.max(2, Math.round(side / 2));
-  const rows = Math.max(1, ...columns.map((column) => column.blocks));
-  const top = labelRow + small + 3;
-  const base = top + rows * pitch;
-  const below = mostOthers * (small + 1) + 3;
-  const drawn = slots * pitch;
-  const focus = active === null ? undefined : columns[active];
+  const columns = () => layout()?.columns ?? [];
+  const slots = () =>
+    columns().reduce((sum, column) => sum + (column.opens === null ? 1 : 2), 0);
+  const pitch = () =>
+    Math.max(
+      smallestPitch,
+      Math.min(largestPitch, width() / Math.max(1, slots())),
+    );
+  const gap = () => (pitch() >= 9 ? 2 : 1);
+  const side = () => pitch() - gap();
+  const small = () => Math.max(2, Math.round(side() / 2));
+  const rows = () => Math.max(1, ...columns().map((column) => column.blocks));
+  const base = () => labelRow + small() + 3 + rows() * pitch();
+  const below = () => mostOthers * (small() + 1) + 3;
+  const drawn = () => slots() * pitch();
+  const across = () => Math.max(width(), drawn());
+  const focus = () => {
+    const at = active();
+    return at === null ? undefined : columns()[at];
+  };
 
   const fitsAfter = (x: number, words: string) =>
-    x - pitch / 2 + 2 + words.length * characterWidth <= Math.max(width, drawn);
+    x - pitch() / 2 + 2 + words.length * characterWidth <= across();
 
-  const lefts: Array<number> = [];
-  let slot = 0;
-  for (const column of columns) {
-    if (column.opens !== null) slot += 1;
-    lefts.push(slot * pitch);
-    slot += 1;
-  }
+  const lefts = createMemo(() => {
+    const placed: Array<number> = [];
+    let slot = 0;
+    for (const column of columns()) {
+      if (column.opens !== null) slot += 1;
+      placed.push(slot * pitch());
+      slot += 1;
+    }
+    return placed;
+  });
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if ((event.key === "Enter" || event.key === " ") && active !== null) {
+  const onKeyDown: JSX.EventHandler<HTMLDivElement, KeyboardEvent> = (
+    event,
+  ) => {
+    const at = active();
+    if ((event.key === "Enter" || event.key === " ") && at !== null) {
       event.preventDefault();
-      const column = columns[active];
-      if (column !== undefined) onActivate(column.key);
+      const column = columns()[at];
+      if (column !== undefined) props.onActivate(column.key);
       return;
     }
-    const next = stepOf(event.key, active, columns.length - 1);
+    const next = stepOf(event.key, at, columns().length - 1);
     if (next === undefined) return;
     event.preventDefault();
     setActive(next);
   };
 
-  const columnAt = (event: MouseEvent<HTMLDivElement>) => {
+  const columnAt = (event: MouseEvent & { currentTarget: HTMLDivElement }) => {
     const left = event.currentTarget.getBoundingClientRect().left;
     const x = event.clientX - left + event.currentTarget.scrollLeft;
-    const at = lefts.findIndex((each) => x >= each && x < each + pitch);
+    const at = lefts().findIndex((each) => x >= each && x < each + pitch());
     return at === -1 ? null : at;
   };
 
   return (
-    <div data-slot="context-columns" className={cn("min-w-0", className)}>
+    <div data-slot="context-columns" class={cn("min-w-0", props.class)}>
       <div
         aria-live="polite"
-        className="mb-2.5 flex min-h-5 flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-text-2 tabular-nums [&_strong]:font-medium [&_strong]:text-text"
+        class="mb-2.5 flex min-h-5 flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-text-2 tabular-nums [&_strong]:font-medium [&_strong]:text-text"
       >
-        {focus?.readout}
+        {focus()?.readout}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset groups form controls, and this is a chart read with the arrow keys */}
       <div
         ref={plot}
         role="group"
-        aria-label={`${label}. Use the arrow keys to read each column, and Enter to show its requests.`}
-        tabIndex={columns.length > 0 ? 0 : -1}
+        aria-label={`${props.label}. Use the arrow keys to read each column, and Enter to show its requests.`}
+        tabindex={columns().length > 0 ? 0 : -1}
         onKeyDown={onKeyDown}
         onBlur={() => setActive(null)}
         onMouseMove={(event) => setActive(columnAt(event))}
         onMouseLeave={() => setActive(null)}
         onClick={(event) => {
           const at = columnAt(event);
-          const column = at === null ? undefined : columns[at];
-          if (column !== undefined) onActivate(column.key);
+          const column = at === null ? undefined : columns()[at];
+          if (column !== undefined) props.onActivate(column.key);
         }}
-        className="relative cursor-pointer overflow-x-auto rounded-control outline-none [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-text"
+        class="relative cursor-pointer overflow-x-auto rounded-control outline-none [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-text"
       >
-        {layout === null ? (
+        {layout() === null ? (
           <svg
             aria-hidden="true"
-            focusable="false"
             width={0}
-            height={base + below + tickRow}
-            className="block"
+            height={base() + below() + tickRow}
+            class="block"
           />
         ) : (
           <svg
             aria-hidden="true"
-            focusable="false"
-            width={Math.max(width, drawn)}
-            height={base + below + tickRow}
-            className="block"
+            width={across()}
+            height={base() + below() + tickRow}
+            class="block"
           >
-            {columns.map((column, index) => {
-              const x = lefts[index] ?? 0;
-              const height = column.blocks * pitch;
-              const others = Math.min(mostOthers, column.others);
-              return (
+            <For each={columns()}>
+              {(column, index) => (
                 <g
-                  key={column.key}
-                  className={cn(
+                  class={cn(
                     "transition-state",
-                    active !== null && active !== index && "opacity-35",
+                    active() !== null && active() !== index() && "opacity-35",
                   )}
                 >
                   {column.opens === null ? null : (
                     <g>
                       <line
-                        x1={x - pitch / 2 - gap / 2}
-                        x2={x - pitch / 2 - gap / 2}
+                        x1={(lefts()[index()] ?? 0) - pitch() / 2 - gap() / 2}
+                        x2={(lefts()[index()] ?? 0) - pitch() / 2 - gap() / 2}
                         y1={labelRow - 2}
-                        y2={base + below}
-                        strokeDasharray="2 2"
-                        className="stroke-text-3"
+                        y2={base() + below()}
+                        stroke-dasharray="2 2"
+                        class="stroke-text-3"
                       />
                       <text
                         x={
-                          fitsAfter(x, column.opens)
-                            ? x - pitch / 2 + 2
-                            : x - pitch - 2
+                          fitsAfter(lefts()[index()] ?? 0, column.opens)
+                            ? (lefts()[index()] ?? 0) - pitch() / 2 + 2
+                            : (lefts()[index()] ?? 0) - pitch() - 2
                         }
                         y={labelRow - 6}
-                        textAnchor={
-                          fitsAfter(x, column.opens) ? "start" : "end"
+                        text-anchor={
+                          fitsAfter(lefts()[index()] ?? 0, column.opens)
+                            ? "start"
+                            : "end"
                         }
-                        className="fill-text-3 text-xs"
+                        class="fill-text-3 text-xs"
                       >
                         {column.opens}
                       </text>
                     </g>
                   )}
-                  <g className={cn("fill-hue", tintClass[hue])}>
-                    {Array.from({ length: column.blocks }, (_, level) => (
-                      <rect
-                        // biome-ignore lint/suspicious/noArrayIndexKey: a column's blocks are its levels, in order
-                        key={level}
-                        x={x}
-                        y={base - (level + 1) * pitch}
-                        width={side}
-                        height={side}
-                        rx={pitch >= 9 ? 2 : 1}
-                      />
-                    ))}
+                  <g class={cn("fill-hue", tintClass[props.hue])}>
+                    <Repeat count={column.blocks}>
+                      {(level) => (
+                        <rect
+                          x={lefts()[index()] ?? 0}
+                          y={base() - (level + 1) * pitch()}
+                          width={side()}
+                          height={side()}
+                          rx={pitch() >= 9 ? 2 : 1}
+                        />
+                      )}
+                    </Repeat>
                   </g>
                   {column.danger ? (
                     <rect
-                      x={x + (side - small) / 2}
-                      y={base - height - small - 3}
-                      width={small}
-                      height={small}
+                      x={(lefts()[index()] ?? 0) + (side() - small()) / 2}
+                      y={base() - column.blocks * pitch() - small() - 3}
+                      width={small()}
+                      height={small()}
                       rx={1}
-                      className="fill-danger"
+                      class="fill-danger"
                     />
                   ) : null}
-                  <g className="fill-text-3">
-                    {Array.from({ length: others }, (_, at) => (
-                      <rect
-                        // biome-ignore lint/suspicious/noArrayIndexKey: the blocks under a column are counted, not named
-                        key={at}
-                        x={x + (side - small) / 2}
-                        y={base + 3 + at * (small + 1)}
-                        width={small}
-                        height={small}
-                        rx={1}
-                      />
-                    ))}
+                  <g class="fill-text-3">
+                    <Repeat count={Math.min(mostOthers, column.others)}>
+                      {(at) => (
+                        <rect
+                          x={(lefts()[index()] ?? 0) + (side() - small()) / 2}
+                          y={base() + 3 + at * (small() + 1)}
+                          width={small()}
+                          height={small()}
+                          rx={1}
+                        />
+                      )}
+                    </Repeat>
                   </g>
                 </g>
-              );
-            })}
+              )}
+            </For>
             <line
               x1={0}
-              x2={Math.max(width, drawn)}
-              y1={base + 0.5}
-              y2={base + 0.5}
-              className="stroke-border-strong"
+              x2={across()}
+              y1={base() + 0.5}
+              y2={base() + 0.5}
+              class="stroke-border-strong"
             />
             <text
               x={0}
-              y={base + below + tickRow - 4}
-              className="fill-text-3 text-xs tabular-nums"
+              y={base() + below() + tickRow - 4}
+              class="fill-text-3 text-xs tabular-nums"
             >
-              {start}
+              {props.start}
             </text>
             <text
-              x={Math.min(Math.max(width, drawn), drawn - gap)}
-              y={base + below + tickRow - 4}
-              textAnchor="end"
-              className="fill-text-3 text-xs tabular-nums"
+              x={Math.min(across(), drawn() - gap())}
+              y={base() + below() + tickRow - 4}
+              text-anchor="end"
+              class="fill-text-3 text-xs tabular-nums"
             >
-              {end}
+              {props.end}
             </text>
           </svg>
         )}
@@ -294,39 +283,35 @@ function ContextColumns({
 }
 
 /** What a mark of the context columns stands for: a column in its hue, another request, an error, or a new segment. */
-function ContextKey({
-  mark,
-  hue = "neutral",
-  className,
-  children,
-}: {
+function ContextKey(props: {
   mark: "column" | "other" | "error" | "segment";
   hue?: Hue;
-  className?: string;
-  children: ReactNode;
+  class?: string;
+  children: JSX.Element;
 }) {
   return (
     <li
       data-slot="context-key"
-      className={cn("inline-flex min-w-0 items-center gap-1.5", className)}
+      class={cn("inline-flex min-w-0 items-center gap-1.5", props.class)}
     >
-      {mark === "segment" ? (
+      {props.mark === "segment" ? (
         <span
           aria-hidden="true"
-          className="h-3 w-0 shrink-0 border-l border-dashed border-text-3"
+          class="h-3 w-0 shrink-0 border-l border-dashed border-text-3"
         />
       ) : (
         <span
           aria-hidden="true"
-          className={cn(
+          class={cn(
             "shrink-0 rounded-block",
-            mark === "column" && cn("size-2.5 bg-hue", tintClass[hue]),
-            mark === "other" && "size-1.5 bg-text-3",
-            mark === "error" && "size-1.5 bg-danger",
+            props.mark === "column" &&
+              cn("size-2.5 bg-hue", tintClass[props.hue ?? "neutral"]),
+            props.mark === "other" && "size-1.5 bg-text-3",
+            props.mark === "error" && "size-1.5 bg-danger",
           )}
         />
       )}
-      {children}
+      {props.children}
     </li>
   );
 }

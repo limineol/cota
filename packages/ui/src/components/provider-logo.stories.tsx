@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { Hue } from "#lib/hue.ts";
 import { PoolMark } from "./pool-mark.tsx";
 import { type Logo, logos, ProviderLogo } from "./provider-logo.tsx";
@@ -41,33 +42,41 @@ export const InAPoolMark: Story = {
 /** Every logo in every hue and at every size of the mark, beside an initial, to compare their optical size. */
 export const EveryLogo: Story = {
   render: () => (
-    <div className="flex flex-col gap-6">
-      {sizes.map((size) => (
-        <table key={size} className="text-base">
-          <caption className="text-left text-sm text-text-2">{size}</caption>
-          <tbody>
-            {[...logos, null].map((logo) => (
-              <tr key={logo ?? "initial"}>
-                <th scope="row" className="pr-4 text-left font-normal">
-                  {logo ?? "initial"}
-                </th>
-                {hues.map((hue) => (
-                  <td key={hue} className="p-1">
-                    <PoolMark
-                      hue={hue}
-                      name="personal"
-                      size={size}
-                      glyph={
-                        logo === null ? undefined : <ProviderLogo logo={logo} />
-                      }
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ))}
+    <div class="flex flex-col gap-6">
+      <For each={sizes}>
+        {(size) => (
+          <table class="text-base">
+            <caption class="text-left text-sm text-text-2">{size}</caption>
+            <tbody>
+              <For each={[...logos, null]}>
+                {(logo) => (
+                  <tr>
+                    <th scope="row" class="pr-4 text-left font-normal">
+                      {logo ?? "initial"}
+                    </th>
+                    <For each={hues}>
+                      {(hue) => (
+                        <td class="p-1">
+                          <PoolMark
+                            hue={hue}
+                            name="personal"
+                            size={size}
+                            glyph={
+                              logo === null ? undefined : (
+                                <ProviderLogo logo={logo} />
+                              )
+                            }
+                          />
+                        </td>
+                      )}
+                    </For>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        )}
+      </For>
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -80,19 +89,23 @@ export const EveryLogo: Story = {
 /** Logos beside initials at the size of a switcher's or a legend's mark, as a row of pools reads. */
 export const BesideInitials: Story = {
   render: () => (
-    <ul className="flex flex-wrap items-center gap-4 text-base">
-      {row.map((pool) => (
-        <li key={pool.name} className="flex items-center gap-1.5">
-          <PoolMark
-            hue={pool.hue}
-            name={pool.name}
-            glyph={
-              pool.logo === null ? undefined : <ProviderLogo logo={pool.logo} />
-            }
-          />
-          {pool.name}
-        </li>
-      ))}
+    <ul class="flex flex-wrap items-center gap-4 text-base">
+      <For each={row}>
+        {(pool) => (
+          <li class="flex items-center gap-1.5">
+            <PoolMark
+              hue={pool.hue}
+              name={pool.name}
+              glyph={
+                pool.logo === null ? undefined : (
+                  <ProviderLogo logo={pool.logo} />
+                )
+              }
+            />
+            {pool.name}
+          </li>
+        )}
+      </For>
     </ul>
   ),
 };

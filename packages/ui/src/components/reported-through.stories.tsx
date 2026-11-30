@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Badge } from "./badge.tsx";
 import {
   ReportedThrough,
@@ -34,7 +34,7 @@ const lines = (
 
 export const OnACard: Story = {
   render: () => (
-    <div className="w-80">
+    <div class="w-80">
       <ReportedThrough>{lines}</ReportedThrough>
     </div>
   ),
@@ -45,7 +45,7 @@ export const OnACard: Story = {
 
 export const InFull: Story = {
   render: () => (
-    <div className="w-lg">
+    <div class="w-lg">
       <ReportedThrough size="detail">{lines}</ReportedThrough>
     </div>
   ),

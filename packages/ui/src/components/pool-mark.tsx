@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
 import { type Hue, tintClass } from "#lib/hue.ts";
 import { cn } from "#lib/utils.ts";
 
@@ -12,42 +12,29 @@ const sizes = {
  * A pool's mark in its hue: the glyph given, drawn in `currentColor`, or the
  * pool's initial in a rounded square. Decorative unless it has a `label`.
  */
-function PoolMark({
-  hue,
-  name,
-  glyph,
-  label,
-  size = "sm",
-  className,
-}: {
+function PoolMark(props: {
   hue: Hue;
   name: string;
-  glyph?: ReactNode;
+  glyph?: JSX.Element;
   label?: string;
   size?: keyof typeof sizes;
-  className?: string;
+  class?: string;
 }) {
-  const initial = Array.from(name.trim())[0]?.toUpperCase() ?? "";
   return (
     <span
       data-slot="pool-mark"
-      {...(label === undefined
-        ? { "aria-hidden": true }
-        : { role: "img", "aria-label": label })}
-      className={cn(
+      {...(props.label === undefined
+        ? { "aria-hidden": "true" }
+        : { role: "img", "aria-label": props.label })}
+      class={cn(
         "inline-flex shrink-0 text-hue [&>svg]:size-full",
-        tintClass[hue],
-        sizes[size],
-        className,
+        tintClass[props.hue],
+        sizes[props.size ?? "sm"],
+        props.class,
       )}
     >
-      {glyph ?? (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          fill="currentColor"
-          focusable="false"
-        >
+      {props.glyph ?? (
+        <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
           <rect
             x="0.75"
             y="0.75"
@@ -56,16 +43,16 @@ function PoolMark({
             rx="4"
             fill="none"
             stroke="currentColor"
-            strokeWidth={1.5}
+            stroke-width={1.5}
           />
           <text
             x="8"
             y="11.6"
-            textAnchor="middle"
-            fontSize="9.5"
-            fontWeight={700}
+            text-anchor="middle"
+            font-size="9.5"
+            font-weight={700}
           >
-            {initial}
+            {Array.from(props.name.trim())[0]?.toUpperCase() ?? ""}
           </text>
         </svg>
       )}

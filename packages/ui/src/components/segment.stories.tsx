@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "./button.tsx";
 import {
   Segment,
@@ -10,15 +10,9 @@ import {
 } from "./segment.tsx";
 import { TranscriptSkeleton } from "./transcript.tsx";
 
-function Segments({
-  onShow,
-  loading = false,
-}: {
-  onShow: () => void;
-  loading?: boolean;
-}) {
+function Segments(props: { onShow: () => void; loading?: boolean }) {
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div class="flex max-w-4xl flex-col gap-6">
       <Segment aria-label="Segment 1 of 3">
         <SegmentHead>
           <SegmentTitle>Segment 1 of 3</SegmentTitle>
@@ -27,10 +21,10 @@ function Segments({
             began when the prompt fell under half
           </SegmentMeta>
         </SegmentHead>
-        {loading ? (
+        {props.loading ? (
           <TranscriptSkeleton />
         ) : (
-          <SegmentShow onClick={onShow}>
+          <SegmentShow onClick={() => props.onShow()}>
             Show this segment's transcript <span>96 requests</span>
           </SegmentShow>
         )}
