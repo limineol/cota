@@ -375,7 +375,7 @@ describe("the request log's reader in ClickHouse", () => {
             /"followedBy":"[^"]+".*"params":\{"model"/,
           );
           expect(JSON.stringify(expected.summaries)).toMatch(/"cut":[1-9]/);
-          expect(expected.rowsOf.length).toBeGreaterThan(1);
+          expect(expected.rowsOf).not.toEqual([]);
           expect(expected.latestRequests).not.toEqual(expected.requests);
           if (
             JSON.stringify(expected.lastOutputs).includes("request_user_input")

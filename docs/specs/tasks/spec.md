@@ -2,7 +2,7 @@
 status: draft
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-29
+last_verified: 2026-11-30
 review_by: 2027-02-28
 supersedes: []
 code:
@@ -10,13 +10,14 @@ code:
   - apps/hub/src/hub.ts
   - apps/hub/src/api.ts
   - apps/hub/src/modules/request-log/03-domain/activity.ts
+  - apps/hub/src/modules/request-log/02-application/queries/list-sessions.query.ts
 ---
 
 # Tasks
 
 What the hub keeps of the owner's work: tasks and their subtasks, their todos and links, the sessions filed under them, and every change made to them and by whom. And how a session shows what it is waiting for, which the board puts beside its task. ADR-0030 gives the reasons. How agents should use tasks is the tasks skill's, not this spec's.
 
-**What is built.** The module `tasks` (`apps/hub/src/modules/tasks`) over the hub store (`docs/specs/hub-store/spec.md`, its tables `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`): the values, the changes and the history, with no IO, in its `03-domain` (`task.ts`, `rank.ts`, `link.ts`, `change.ts`, which applies changes to a state, `request.ts`, which decides the changes one call makes, `history.ts` and `listing.ts`); the command `ChangeTasks` and the queries `ListTasks`, `ReadTask` and `ReadHistory` over the port `TasksRepository`, its SQLite adapter and its in-memory fake; and the `tasks` group of the API (`docs/specs/api/spec.md`, Tasks), open to the reader key but for removing a task or subtask; with the laws TK1 to TK6. Activity: its rules in the request log's domain (`apps/hub/src/modules/request-log/03-domain/activity.ts`), read by the sessions' queries over both readers, and `activity` in the sessions' endpoints (`docs/specs/api/spec.md`), with TK7 and TK8. Not built yet: `cota tasks` and the tasks skill (milestone 7d), and the board (7e). The spec stays a draft until the board is built.
+**What is built.** The module `tasks` (`apps/hub/src/modules/tasks`) over the hub store (`docs/specs/hub-store/spec.md`, its tables `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`): the values, the changes and the history, with no IO, in its `03-domain` (`task.ts`, `rank.ts`, `link.ts`, `change.ts`, which applies changes to a state, `request.ts`, which decides the changes one call makes, `history.ts` and `listing.ts`); the command `ChangeTasks` and the queries `ListTasks`, `ReadTask`, `ReadHistory` and `ReadBoard` over the port `TasksRepository`, its SQLite adapter and its in-memory fake; and the `tasks` group of the API (`docs/specs/api/spec.md`, Tasks), open to the reader key but for removing a task or subtask; with the laws TK1 to TK6. Activity: its rules in the request log's domain (`apps/hub/src/modules/request-log/03-domain/activity.ts`), read by the sessions' queries over both readers, and `activity` in the sessions' endpoints (`docs/specs/api/spec.md`), with TK7 and TK8. What the board reads: `GET /api/board` (`docs/specs/api/spec.md`, Tasks), whose query `ReadBoard` lists the tasks and reads their sessions, and the waiting sessions filed nowhere, through the request log's query `ListSessions` (`sessionsOf` and `startedIn`), and whose contract test is in `apps/hub/src/modules/tasks/01-presentation/tasks.contract.test.ts`. Not built yet: `cota tasks` and the tasks skill (milestone 7d), and the board's screen (7e). The spec stays a draft until the board is built.
 
 ## Values
 
