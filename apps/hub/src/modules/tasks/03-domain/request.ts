@@ -380,7 +380,10 @@ const attachLink = (
         of: request.of,
         link: nextId(state),
         before: null,
-        after: { url: request.url, label: wellFormed(request.label) },
+        after: {
+          url: wellFormed(request.url),
+          label: wellFormed(request.label),
+        },
       },
     ];
   });
@@ -393,7 +396,7 @@ const editLink = (
     const link = yield* linkOf(state, request.id);
     const before = linkFieldsOf(link);
     const after = {
-      url: request.url ?? link.url,
+      url: request.url === undefined ? link.url : wellFormed(request.url),
       label:
         request.label === undefined ? link.label : wellFormed(request.label),
     };

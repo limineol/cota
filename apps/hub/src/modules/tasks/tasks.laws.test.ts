@@ -44,6 +44,7 @@ const urls: ReadonlyArray<readonly [string, string, string]> = [
   ["https://acme.notion.site/Plan", "notion-page", "Notion page"],
   ["https://notion.so.example.com/Plan", "link", "notion.so.example.com"],
   ["http://example.com/a?b=c", "link", "example.com"],
+  ["https://example.com/b\udc00c", "link", "example.com"],
 ];
 
 const Numbered = Schema.Literals(numbers);
@@ -561,7 +562,7 @@ describe("tasks laws", () => {
           ]);
           expect(links.length).toBeGreaterThan(0);
           for (const link of links) {
-            const known = urls.find(([url]) => url === link.url);
+            const known = urls.find(([url]) => url.toWellFormed() === link.url);
             expect([link.url, link.kind, link.shown]).toEqual([
               link.url,
               known?.[1],
