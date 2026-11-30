@@ -2,6 +2,7 @@ import { Button } from "@cota/ui/components/button";
 import {
   CircleAlert,
   LayoutGrid,
+  List,
   LogOut,
   Menu,
   MessagesSquare,
@@ -149,6 +150,13 @@ function Navigation(props: {
           )}
           icon={<MessagesSquare />}
           label="Sessions"
+        />
+        <SidebarItem
+          render={(rendered) => (
+            <Link {...rendered} to="/board" onClick={navigated} />
+          )}
+          icon={<List />}
+          label="Board"
         />
         <SidebarItem
           render={(rendered) => (

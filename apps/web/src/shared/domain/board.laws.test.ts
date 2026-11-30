@@ -3,7 +3,6 @@ import { Arbitrary, Schema } from "effect";
 import {
   type Activity,
   type Item,
-  isClosed,
   offersDone,
   ordered,
   type Status,
@@ -109,6 +108,9 @@ const activitiesOf = Arbitrary.array(
     return (session: string) => map.get(session);
   }),
 );
+
+/** Done and dropped, as the tasks spec says, apart from the code under test. */
+const isClosed = (status: Status) => status === "done" || status === "dropped";
 
 const ranks = (items: ReadonlyArray<Item>) => items.map(({ rank }) => rank);
 const sorted = (values: ReadonlyArray<string>) =>

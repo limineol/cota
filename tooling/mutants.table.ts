@@ -193,6 +193,10 @@ export type Law =
   | "V45"
   | "V46"
   | "V47"
+  | "V48"
+  | "V49"
+  | "V50"
+  | "V51"
   | "P1"
   | "P2"
   | "P3"
@@ -959,6 +963,7 @@ const setupCode = `${webDomain}/setup-code.ts`;
 const newPassword = `${webDomain}/new-password.ts`;
 const routeEdits = `${webDomain}/routes.ts`;
 const poolOrder = `${webDomain}/pool-order.ts`;
+const board = `${webDomain}/board.ts`;
 const everyBlockGiven =
   "V1: when the total is above zero, the parts' blocks sum to the blocks given";
 const eachPartItsShare =
@@ -1037,6 +1042,14 @@ const refusalOnItsRow =
   "V45: each refusal is said once, on the row of the route sent at its position, which it follows as the route moves, the default pool's on the default pool, and one at a position nothing was sent at apart from the rows; a row's refusals keep the hub's order, and a shadowed route names the route sent at the position that shadows it";
 const poolsThatFit =
   "V46: a select offers every pool of the configuration that speaks the client's protocol and no other, in the configuration's order, and the pool chosen beside them when it is not among them";
+const boardOrder =
+  "V48: tasks are in rank order, the done and dropped after the rest unless shown in place, each task's subtasks in rank order";
+const waitingView =
+  "V49: the waiting view holds exactly the tasks with a session of their own or a subtask's asked you or stalled, in rank order, each with those sessions, asked you first";
+const taskCounted =
+  "V50: a task's sessions are counted once each by activity, its own and its subtasks', and its todos apart from its subtasks'";
+const doneOffered =
+  "V51: done is offered exactly for a task still open that has something to finish and nothing left: no open subtask and no unticked todo";
 const poolsInOrder =
   "V47: the pools are each shown once, by usage or by usage since the request log began, most first, then by the name shown ignoring case, then by id, or by name and id alone whatever their usage, and pools equal in all of these keep the order given";
 const huesInOrder =
@@ -6443,6 +6456,119 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     find: "[...pools].sort(",
     replace: "[...pools].reverse().sort(",
     killedBy: poolsInOrder,
+  },
+  {
+    name: "the done and dropped stay in their place",
+    law: "V48",
+    file: board,
+    find: "  if (closedInPlace) return ranked;",
+    replace: "  return ranked;",
+    killedBy: boardOrder,
+  },
+  {
+    name: "dropped tasks are not closed",
+    law: "V48",
+    file: board,
+    find: 'status === "done" || status === "dropped"',
+    replace: 'status === "done"',
+    killedBy: boardOrder,
+  },
+  {
+    name: "tasks are in the reverse of rank order",
+    law: "V48",
+    file: board,
+    find: "a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0",
+    replace: "a.rank < b.rank ? 1 : a.rank > b.rank ? -1 : 0",
+    killedBy: boardOrder,
+  },
+  {
+    name: "subtasks keep the order given",
+    law: "V48",
+    file: board,
+    find: "subtasks: [...task.subtasks].sort(byRank)",
+    replace: "subtasks: [...task.subtasks]",
+    killedBy: boardOrder,
+  },
+  {
+    name: "a stalled session waits on nobody",
+    law: "V49",
+    file: board,
+    find: '(["asked", "stalled"] as const)',
+    replace: '(["asked"] as const)',
+    killedBy: waitingView,
+  },
+  {
+    name: "stalled sessions come before those that asked",
+    law: "V49",
+    file: board,
+    find: '(["asked", "stalled"] as const)',
+    replace: '(["stalled", "asked"] as const)',
+    killedBy: waitingView,
+  },
+  {
+    name: "a subtask's sessions are not the task's",
+    law: "V49",
+    file: board,
+    find: "  ...task.subtasks.flatMap((subtask) => subtask.sessions),\n",
+    replace: "",
+    killedBy: waitingView,
+  },
+  {
+    name: "the waiting view moves closed tasks last",
+    law: "V49",
+    file: board,
+    find: "ordered<S, T>(tasks, true)",
+    replace: "ordered<S, T>(tasks, false)",
+    killedBy: waitingView,
+  },
+  {
+    name: "a session under a task and its subtask is counted twice",
+    law: "V50",
+    file: board,
+    find: "for (const session of new Set(sessionsOf(task)))",
+    replace: "for (const session of sessionsOf(task))",
+    killedBy: taskCounted,
+  },
+  {
+    name: "the subtasks' todos are counted as the task's",
+    law: "V50",
+    file: board,
+    find: "    todos: progressOf(task.todos),",
+    replace:
+      "    todos: progressOf([...task.todos, ...task.subtasks.flatMap(({ todos }) => todos)]),",
+    killedBy: taskCounted,
+  },
+  {
+    name: "done is offered for a closed task",
+    law: "V51",
+    file: board,
+    find: "    !isClosed(task.status) &&\n",
+    replace: "    ",
+    killedBy: doneOffered,
+  },
+  {
+    name: "done is offered with nothing to finish",
+    law: "V51",
+    file: board,
+    find: "    task.subtasks.length + todos.length > 0 &&\n",
+    replace: "",
+    killedBy: doneOffered,
+  },
+  {
+    name: "done is offered while a subtask is open",
+    law: "V51",
+    file: board,
+    find: "task.subtasks.every((subtask) => isClosed(subtask.status))",
+    replace: "true",
+    killedBy: doneOffered,
+  },
+  {
+    name: "done is offered with a subtask's todo unticked",
+    law: "V51",
+    file: board,
+    find: "    ...task.subtasks.flatMap((subtask) => subtask.todos),\n",
+    replace: "",
+    killedBy: doneOffered,
   },
   {
     name: "the hashed files are read from the folder above the build",

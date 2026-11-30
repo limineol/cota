@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 scope: apps/hub
 owner: limineol
 last_verified: 2026-11-30
@@ -14,13 +14,15 @@ code:
   - apps/cli/src/01-presentation/command-line.ts
   - skills/cota-tasks/SKILL.md
   - apps/hub/src/modules/request-log/02-application/queries/list-sessions.query.ts
+  - apps/web/src/shared/domain/board.ts
+  - apps/web/src/screens/board
 ---
 
 # Tasks
 
 What the hub keeps of the owner's work: tasks and their subtasks, their todos and links, the sessions filed under them, and every change made to them and by whom. And how a session shows what it is waiting for, which the board puts beside its task. ADR-0030 gives the reasons. How agents should use tasks is the tasks skill's, not this spec's.
 
-**What is built.** The module `tasks` (`apps/hub/src/modules/tasks`) over the hub store (`docs/specs/hub-store/spec.md`, its tables `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`): the values, the changes and the history, with no IO, in its `03-domain` (`task.ts`, `rank.ts`, `link.ts`, `change.ts`, which applies changes to a state, `request.ts`, which decides the changes one call makes, `history.ts` and `listing.ts`); the command `ChangeTasks` and the queries `ListTasks`, `ReadTask`, `ReadHistory` and `ReadBoard` over the port `TasksRepository`, its SQLite adapter and its in-memory fake; and the `tasks` group of the API (`docs/specs/api/spec.md`, Tasks), open to the reader key but for removing a task or subtask; with the laws TK1 to TK6. Activity: its rules in the request log's domain (`apps/hub/src/modules/request-log/03-domain/activity.ts`), read by the sessions' queries over both readers, and `activity` in the sessions' endpoints (`docs/specs/api/spec.md`), with TK7 and TK8. What the board reads: `GET /api/board` (`docs/specs/api/spec.md`, Tasks), whose query `ReadBoard` lists the tasks and reads their sessions, and the waiting sessions filed nowhere, through the request log's query `ListSessions` (`sessionsOf` and `startedIn`), and whose contract test is in `apps/hub/src/modules/tasks/01-presentation/tasks.contract.test.ts`. `cota tasks` and the tasks skill (`cota tasks` and the tasks skill, below). Not built yet: the board's screen (7e). The spec stays a draft until the board is built.
+**What is built.** The module `tasks` (`apps/hub/src/modules/tasks`) over the hub store (`docs/specs/hub-store/spec.md`, its tables `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`): the values, the changes and the history, with no IO, in its `03-domain` (`task.ts`, `rank.ts`, `link.ts`, `change.ts`, which applies changes to a state, `request.ts`, which decides the changes one call makes, `history.ts` and `listing.ts`); the command `ChangeTasks` and the queries `ListTasks`, `ReadTask`, `ReadHistory` and `ReadBoard` over the port `TasksRepository`, its SQLite adapter and its in-memory fake; and the `tasks` group of the API (`docs/specs/api/spec.md`, Tasks), open to the reader key but for removing a task or subtask; with the laws TK1 to TK6. Activity: its rules in the request log's domain (`apps/hub/src/modules/request-log/03-domain/activity.ts`), read by the sessions' queries over both readers, and `activity` in the sessions' endpoints (`docs/specs/api/spec.md`), with TK7 and TK8. What the board reads: `GET /api/board` (`docs/specs/api/spec.md`, Tasks), whose query `ReadBoard` lists the tasks and reads their sessions, and the waiting sessions filed nowhere, through the request log's query `ListSessions` (`sessionsOf` and `startedIn`), and whose contract test is in `apps/hub/src/modules/tasks/01-presentation/tasks.contract.test.ts`. The board's screen: `/board` and a task's page, `/board/{number}`, in the dashboard (`docs/specs/dashboard/spec.md`, The board), whose own rules are `apps/web/src/shared/domain/board.ts` with the laws V48 to V51. `cota tasks` and the tasks skill (`cota tasks` and the tasks skill, below).
 
 ## Values
 
@@ -96,14 +98,16 @@ Reading activity reads one output item of each session listed, `m`'s last (the r
 
 The board lists every task that is not removed, in rank order, done and dropped ones after the rest unless the owner shows them in place, each with:
 
-- its number, title and status, and who changed it last;
+- its number, title and status;
 - its subtasks in rank order, each with the same;
 - its todos' progress, ticked of all, its own and its subtasks' counted apart;
 - its links;
 - its sessions, its own and its subtasks', each with its activity, title, client, machine and project, and the number of them in each activity;
-- its dates: the first start and the last end of its sessions' requests, or none.
+- its dates: when the first of its sessions' requests started and when the last started, or none.
 
-**Waiting on you** is the board's first view: every task with a session, its own or a subtask's, whose activity is asked you or stalled, in rank order, with those sessions shown first; then **filed nowhere**, the sessions of the last 7 days filed under no task or subtask whose activity is asked you or stalled, latest first. A task's place in the view is its rank, never when its session began waiting.
+Who changed a task last, and every change before, is its history, on the task's own page.
+
+**Waiting on you** is the board's first view: every task with a session, its own or a subtask's, whose activity is asked you or stalled, in rank order, with those sessions shown first; then **filed nowhere**, the sessions filed under no task or subtask with a traffic request started in the last 25 hours whose activity is asked you or stalled, latest first. A session whose latest request ended 24 hours ago or more is idle (Activity), so a longer window would only read more sessions to keep none of them. A task's place in the view is its rank, never when its session began waiting.
 
 Where every subtask of a task, and every todo of it and its subtasks, is done, dropped or ticked, and it has at least one, the board offers to set the task `done`. It sets nothing until the owner or an agent does.
 

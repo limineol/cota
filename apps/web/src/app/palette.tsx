@@ -4,6 +4,7 @@ import {
   CircleAlert,
   FolderGit2,
   LayoutGrid,
+  List,
   MessagesSquare,
   Monitor,
   Search,
@@ -99,6 +100,12 @@ const screens: ReadonlyArray<Screen> = [
     name: "Sessions",
     link: (props) => <Link {...props} to="/sessions" />,
     Icon: MessagesSquare,
+  },
+  {
+    id: "/board",
+    name: "Board",
+    link: (props) => <Link {...props} to="/board" />,
+    Icon: List,
   },
   {
     id: "/errors",
