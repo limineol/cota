@@ -55,6 +55,8 @@ type Outcome =
       readonly kind: "answered";
       readonly sql: string;
       readonly answer: RunAnswer;
+      /** Which run, counted from the first, gave it. */
+      readonly run: number;
     }
   | {
       readonly kind: "failed";
@@ -106,6 +108,7 @@ function SqlPage() {
   const [runs, setRuns] = createSignal(readRuns());
   const [outcome, setOutcome] = createSignal<Outcome | null>(null);
   const [startedAt, setStartedAt] = createSignal(0);
+  const [asked, setAsked] = createSignal(0);
   const run = useRun();
   let abandon: AbortController | null = null;
   const pieces = createMemo(() => tokensOf(sql()));
@@ -129,12 +132,19 @@ function SqlPage() {
     abandon = controller;
     void navigate({ search: { q: statement }, replace: true });
     const at = Date.now();
+    const count = asked() + 1;
     setStartedAt(at);
+    setAsked(count);
     run.mutate(
       { sql: statement, signal: controller.signal },
       {
         onSuccess: (answer) => {
-          setOutcome({ kind: "answered", sql: statement, answer });
+          setOutcome({
+            kind: "answered",
+            sql: statement,
+            answer,
+            run: count,
+          });
           remember({
             sql: statement,
             at,
@@ -355,7 +365,10 @@ function SqlPage() {
             <Match when={answered()}>
               {(shown) => (
                 <Show when={shown().sql} keyed>
-                  <Answer answer={shown().answer} stale={run.isPending} />
+                  <Answer
+                    answer={shown().answer}
+                    stale={run.isPending && shown().run !== asked()}
+                  />
                 </Show>
               )}
             </Match>
