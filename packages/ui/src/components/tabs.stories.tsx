@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "./button.tsx";
 import { Tabs, TabsItem } from "./tabs.tsx";
 
@@ -23,16 +24,17 @@ type Story = StoryObj<typeof meta>;
 export const ARequest: Story = {
   render: () => (
     <Tabs aria-label="What the request holds">
-      {parts.map((part) => (
-        <TabsItem
-          key={part.id}
-          href={`#${part.id}`}
-          current={part.id === "output"}
-          {...("count" in part ? { count: part.count } : {})}
-        >
-          {part.label}
-        </TabsItem>
-      ))}
+      <For each={parts}>
+        {(part) => (
+          <TabsItem
+            href={`#${part.id}`}
+            current={part.id === "output"}
+            count={"count" in part ? part.count : undefined}
+          >
+            {part.label}
+          </TabsItem>
+        )}
+      </For>
     </Tabs>
   ),
   play: async ({ canvas }) => {
@@ -49,7 +51,7 @@ export const Narrow: Story = {
   ...ARequest,
   decorators: [
     (Story) => (
-      <div className="w-72">
+      <div class="w-72">
         <Story />
       </div>
     ),
@@ -66,16 +68,17 @@ export const WithAnEnd: Story = {
         </Button>
       }
     >
-      {parts.slice(0, 3).map((part) => (
-        <TabsItem
-          key={part.id}
-          href={`#${part.id}`}
-          current={part.id === "output"}
-          {...("count" in part ? { count: part.count } : {})}
-        >
-          {part.label}
-        </TabsItem>
-      ))}
+      <For each={parts.slice(0, 3)}>
+        {(part) => (
+          <TabsItem
+            href={`#${part.id}`}
+            current={part.id === "output"}
+            count={"count" in part ? part.count : undefined}
+          >
+            {part.label}
+          </TabsItem>
+        )}
+      </For>
     </Tabs>
   ),
   play: async ({ canvas }) => {
@@ -94,7 +97,7 @@ export const NarrowWithAnEnd: Story = {
   ...WithAnEnd,
   decorators: [
     (Story) => (
-      <div className="w-72">
+      <div class="w-72">
         <Story />
       </div>
     ),
