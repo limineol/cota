@@ -389,6 +389,8 @@ const o3Kept =
   "O3: the reader key, given on standard input, is kept 0600 and reaches the hub only in x-cota-key, never in what any subcommand prints";
 const o3Refused =
   "O3: a reader key typed at the prompt is kept; a key of another scope, or one the hub does not know, is refused without being printed or written";
+const o3Redirect =
+  "answers a redirect as a problem and never follows it, so the reader key reaches no other address";
 const memoryVerdicts = "evals/memory/verdicts.ts";
 const memoryAgent = "evals/memory/agent.ts";
 const memoryTools = "evals/memory/tools.ts";
@@ -7789,10 +7791,18 @@ export const layer = (policy: Admission.Policy) =>
     name: "the reader key sent in a header the hub does not read",
     law: "O3",
     file: `${cli}/04-infrastructure/http-hub.ts`,
-    find: '              HttpClientRequest.setHeader("x-cota-key", Redacted.value(key)),',
+    find: '                "x-cota-key": Redacted.value(key),\n                ...headerOf("x-cota-machine", machine),',
     replace:
-      '              HttpClientRequest.setHeader("x-cota-reader", Redacted.value(key)),',
+      '                "x-cota-reader": Redacted.value(key),\n                ...headerOf("x-cota-machine", machine),',
     killedBy: o3Kept,
+  },
+  {
+    name: "a redirect of the hub's is followed, with the reader key",
+    law: "O3",
+    file: `${cli}/04-infrastructure/http-hub.ts`,
+    find: '          redirect: "manual",',
+    replace: '          redirect: "follow",',
+    killedBy: o3Redirect,
   },
   {
     name: "a refused key named in the refusal",

@@ -134,6 +134,8 @@ The owner decided on 2026-11-29 that the hub keeps the owner's work as tasks, so
 | 7d | `m7d-cli` | `cota tasks` and the tasks skill, with the backfill's steps | Contract tests against a whole hub | ADR-0030; the specs `tasks` and `cli` |
 | 7e | `m7e-board` | The board, its waiting on you, and a task's history | Stories in both themes | ADR-0030; the specs `tasks` and `dashboard` |
 
+**7a to 7c are merged**: ADR-0030 and the `tasks` spec in draft; the module `tasks` and its endpoints, open to the reader key (TK1 to TK6); and a session's activity in the sessions' endpoints (TK7, TK8). **7d is built**: `cota tasks` (`get`, `send` and `session`), the owner's endpoints with the machine's reader key, its name and the session the client gives (Claude Code's `CLAUDE_CODE_SESSION_ID`, seen in the request log; Codex's `CODEX_SESSION_ID`, read in its source), and the tasks skill, `skills/cota-tasks/SKILL.md`, with a backfill's steps, held by contract tests against a whole hub. Not yet: no release holds it, so the install prompt and the owner's guides name the skill with the release that ships it.
+
 The backfill of the owner's past sessions follows 7e, on the owner's go, since it spends the subscription of the client that runs it; the owner reads what it made in the history.
 
 ## Parity with the prototype

@@ -1,13 +1,21 @@
 import { Option, Result, Schema } from "effect";
+import type { Method } from "#03-domain/tasks.ts";
 
-/** What `cota memory get` and `cota memory sql` ask the hub, as the reader key. */
+/** What `cota memory get`, `cota memory sql`, `cota tasks get` and `cota tasks send` ask the hub, as the reader key. */
 export type Ask =
   | {
       readonly _tag: "Get";
       readonly path: string;
       readonly query: ReadonlyArray<readonly [string, string]>;
     }
-  | { readonly _tag: "Sql"; readonly sql: string };
+  | { readonly _tag: "Sql"; readonly sql: string }
+  | {
+      readonly _tag: "Send";
+      readonly method: Method;
+      readonly path: string;
+      readonly body: Option.Option<string>;
+      readonly session: Option.Option<string>;
+    };
 
 /** The hub's answer to an ask, its bytes as it gave them. */
 export interface Answered {
@@ -29,11 +37,20 @@ export class NoReaderKey extends Schema.TaggedError<
 /** How long `cota memory` waits for each answer: longer than the SQL console's 30 seconds a query. */
 export const memoryDeadline = "40 seconds";
 
-/** Reads `cota memory get`'s path: under `/api/`, with no query, fragment or dot segment. */
+/** Reads `cota memory get`'s path: under `/api/`, with no query, fragment, dot segment, backslash or control character. */
 export const pathOf = (path: string): Result.Result<string, string> => {
   if (!path.startsWith("/api/")) {
     return Result.fail(
       `${path} is not a path of the hub's API: it starts /api/`,
+    );
+  }
+  const readElsewhere = Array.from(path).some((character) => {
+    const point = character.codePointAt(0) ?? 0;
+    return character === "\\" || point < 0x20 || point === 0x7f;
+  });
+  if (readElsewhere) {
+    return Result.fail(
+      `${path} holds a backslash or a control character, which a URL would read as another path`,
     );
   }
   if (path.includes("?") || path.includes("#")) {
@@ -63,6 +80,7 @@ export const parameterOf = (
 /** The URL an ask is sent to, its parameters encoded in order. */
 export const urlOf = (hub: string, ask: Ask): string => {
   if (ask._tag === "Sql") return `${hub}/api/sql`;
+  if (ask._tag === "Send") return `${hub}${ask.path}`;
   const query = ask.query
     .map(
       ([name, value]) =>

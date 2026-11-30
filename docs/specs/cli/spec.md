@@ -2,7 +2,7 @@
 status: active
 scope: apps/cli
 owner: limineol
-last_verified: 2026-11-29
+last_verified: 2026-11-30
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -17,7 +17,7 @@ code:
 
 `cota`, the one command a machine runs: joining a hub, launching Claude Code, Codex, OpenCode and Pi through it, keeping the machine's logins, configuring the clients that read a configuration file, and doctor. ADR-0022 gives the reasons, and where each file lives; which pool a project bills is `docs/specs/routes/spec.md`; reporting session titles is `docs/specs/title-reporter/spec.md`.
 
-**Status.** Active. Milestone 4b built everything here but the title reporter's parts, which milestone 4c built (`docs/specs/title-reporter/spec.md`): step 7 of Joining, the schedule's removal in Leaving, `cota titles` and doctor's `titles` check; and milestone 6d the request reporter's (`docs/specs/request-reporter/spec.md`): its keys, `cota requests`, the step of Joining after the title reporter's, the first removal in Leaving and doctor's `requests` check. The parts only Windows runs (the `.cmd` shims, the user's `Path` through PowerShell, doctor's `path` check there, Pi's key command there) are built behind their ports, and their pure parts are tested, but none was run on Windows: ADR-0022, Facts to confirm, lists what must be tried there, and this spec changes with what is found. So do the client facts it relies on that were not seen on a real client.
+**Status.** Active. Milestone 4b built everything here but the title reporter's parts, which milestone 4c built (`docs/specs/title-reporter/spec.md`): step 7 of Joining, the schedule's removal in Leaving, `cota titles` and doctor's `titles` check; and milestone 6d the request reporter's (`docs/specs/request-reporter/spec.md`): its keys, `cota requests`, the step of Joining after the title reporter's, the first removal in Leaving and doctor's `requests` check; and milestone 7d `cota tasks` (`docs/specs/tasks/spec.md`). The parts only Windows runs (the `.cmd` shims, the user's `Path` through PowerShell, doctor's `path` check there, Pi's key command there) are built behind their ports, and their pure parts are tested, but none was run on Windows: ADR-0022, Facts to confirm, lists what must be tried there, and this spec changes with what is found. So do the client facts it relies on that were not seen on a real client.
 
 ## Commands
 
@@ -36,6 +36,7 @@ code:
 | `cota doctor [--json]` | Runs every check (Doctor) | 0, or 1 when a check failed |
 | `cota hub-key keyed` | Prints the keyed hub key, for Pi's configuration to run | 0, or 1 without one |
 | `cota memory key`, `cota memory get <path> [<name>=<value>…]`, `cota memory sql`, `cota memory transcript <session>` or `--request <id>`, with `[--from <n>] [--entries <n>] [--cut <n>]` | Keeps the machine's reader key, or reads the request log with it, for the memory skill (`docs/specs/memory-skill/spec.md`, `cota memory`) | 0, 1 |
+| `cota tasks get <path> [<name>=<value>…]`, `cota tasks send <method> <path>`, `cota tasks session` | Reads or changes the owner's tasks with the machine's reader key, naming the session the client gives, for the tasks skill (`docs/specs/tasks/spec.md`, `cota tasks` and the tasks skill) | 0, 1, 2 |
 | `cota --version` | Prints its version | 0 |
 | `cota --help`, `cota help` | Prints how to use it, on standard output | 0 |
 

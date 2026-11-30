@@ -66,10 +66,11 @@ export class Hub extends Context.Service<
       ReadonlyArray<string>,
       HubUnreachable | HubKeyUnknown | HubFailed
     >;
-    /** Sends an ask of `cota memory` with the reader key, and gives the answer's status and bytes whatever they are. */
+    /** Sends an ask of `cota memory` or `cota tasks` with the reader key and the machine's name in `x-cota-machine`, and gives the answer's status and bytes whatever they are. */
     readonly ask: (
       hub: HubAddress,
       key: Redacted.Redacted<string>,
+      machine: string,
       ask: Ask,
     ) => Effect.Effect<Answered, HubUnreachable>;
     /** A session's segments and its last segment's transcript (`GET /api/sessions/{session}`), or one request's (`GET /api/requests/{id}`). */

@@ -756,6 +756,10 @@ _Avoid_: question (that is a memory eval's), prompt, approval
 The dashboard's screen of the tasks, in the owner's order, with their subtasks, todos, links and sessions, whose first view, **waiting on you**, lists the tasks with a session asked you or stalled. It is not Vercel's Board, which Cota does not use.
 _Avoid_: kanban, tracker, dashboard (the board is one of its screens)
 
+**Tasks skill**:
+The instructions, written for a coding agent, that say when and how it keeps the owner's tasks: finding or making the task its work serves, setting its status, ticking its todos, attaching its links and filing its session, and how a backfill is run, all through `cota tasks` with the machine's reader key. It is a skill in the form coding agents load (`skills/cota-tasks/SKILL.md`).
+_Avoid_: tasks alone (the hub keeps the tasks), workflow, plugin
+
 **Backfill**:
 An agent's run that reads the owner's past sessions through `cota memory` and makes the tasks they served, done, with their sessions filed and their pull requests and issues linked. It skips sessions already filed, and the owner audits it in the task changes.
 _Avoid_: import (that is the prototype's log), migration, sync

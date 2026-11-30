@@ -15,6 +15,7 @@ import {
 } from "#02-application/interfaces/hub.ts";
 import type { RoutedClient } from "#03-domain/client.ts";
 import type { HubAddress } from "#03-domain/hub-address.ts";
+import { tagOf } from "#03-domain/launch.ts";
 import {
   HubFailed,
   HubKeyUnknown,
@@ -101,11 +102,61 @@ const transcriptOf = (transcript: Transcript): Transcript => ({
   entries: transcript.entries,
 });
 
+/** A tag as a header, left out when it holds a character above U+00FF, which a header cannot carry. */
+const headerOf = (
+  name: string,
+  value: string,
+): Readonly<Record<string, string>> => {
+  const tag = tagOf(value);
+  return Array.from(tag).every(
+    (character) => (character.codePointAt(0) ?? 0) <= 0xff,
+  )
+    ? { [name]: tag }
+    : {};
+};
+
+const requestOf = (
+  url: string,
+  ask: Ask,
+): HttpClientRequest.HttpClientRequest => {
+  switch (ask._tag) {
+    case "Get":
+      return HttpClientRequest.get(url);
+    case "Sql":
+      return HttpClientRequest.post(url).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ sql: ask.sql }),
+      );
+    case "Send": {
+      const request = HttpClientRequest.make(ask.method)(url);
+      const withBody = Option.match(ask.body, {
+        onNone: () => request,
+        onSome: (body) =>
+          request.pipe(HttpClientRequest.bodyText(body, "application/json")),
+      });
+      return Option.match(ask.session, {
+        onNone: () => withBody,
+        onSome: (session) =>
+          withBody.pipe(
+            HttpClientRequest.setHeaders(headerOf("x-cota-session", session)),
+          ),
+      });
+    }
+  }
+};
+
 /** The hub over HTTP: its API through the typed client of `@cota/hub/api`, as the dashboard calls it. */
 export const layer: Layer.Layer<Hub> = Layer.effect(
   Hub,
   Effect.gen(function* () {
-    const http = yield* HttpClient.HttpClient;
+    // A redirect is answered as its status, never followed: a hub key goes
+    // to the hub and nowhere else.
+    const http = (yield* HttpClient.HttpClient).pipe(
+      HttpClient.transform((response) =>
+        Effect.provideService(response, FetchHttpClient.RequestInit, {
+          redirect: "manual",
+        }),
+      ),
+    );
     return Hub.of({
       health: Effect.fn("Hub.health")(function* (hub: HubAddress) {
         const response = yield* http
@@ -237,16 +288,19 @@ export const layer: Layer.Layer<Hub> = Layer.effect(
         return listing.data.map(({ id }) => id);
       }),
       ask: Effect.fn("Hub.ask")(
-        function* (hub: HubAddress, key: Redacted.Redacted<string>, ask: Ask) {
-          const request =
-            ask._tag === "Get"
-              ? HttpClientRequest.get(urlOf(hub, ask))
-              : HttpClientRequest.post(urlOf(hub, ask)).pipe(
-                  HttpClientRequest.bodyJsonUnsafe({ sql: ask.sql }),
-                );
+        function* (
+          hub: HubAddress,
+          key: Redacted.Redacted<string>,
+          machine: string,
+          ask: Ask,
+        ) {
+          const request = requestOf(urlOf(hub, ask), ask);
           const response = yield* http.execute(
             request.pipe(
-              HttpClientRequest.setHeader("x-cota-key", Redacted.value(key)),
+              HttpClientRequest.setHeaders({
+                "x-cota-key": Redacted.value(key),
+                ...headerOf("x-cota-machine", machine),
+              }),
             ),
           );
           return { status: response.status, body: yield* response.text };
