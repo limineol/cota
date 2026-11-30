@@ -13,6 +13,7 @@ import * as Title from "#modules/request-log/03-domain/title.ts";
 import * as Traffic from "#modules/request-log/03-domain/traffic.ts";
 import type { Activity } from "#shared/03-domain/activity.ts";
 import type { RequestLogUnavailable } from "#shared/03-domain/request-log.ts";
+import { compareText } from "#shared/03-domain/text.ts";
 import { ReadSnippets } from "./read-snippets.query.ts";
 
 export interface ListedSession extends Session.SessionRow {
@@ -48,6 +49,20 @@ export class ListSessions extends Context.Service<
       SessionList,
       Traffic.EmptyWindow | RequestLogUnavailable
     >;
+    /**
+     * Each session given that has a traffic request, over all its traffic,
+     * with its title, first prompt and activity, in order of id, each once.
+     */
+    readonly sessionsOf: (
+      ids: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlyArray<ListedSession>, RequestLogUnavailable>;
+    /**
+     * The id of every session with a traffic request that started in the
+     * window, its latest traffic request first, ties by id.
+     */
+    readonly startedIn: (
+      window: Traffic.Window,
+    ) => Effect.Effect<ReadonlyArray<string>, RequestLogUnavailable>;
   }
 >()("@cota/hub/request-log/ListSessions") {}
 
@@ -61,6 +76,83 @@ export const layer: Layer.Layer<
     const reader = yield* RequestLogReader;
     const titles = yield* SessionTitles;
     const readSnippets = yield* ReadSnippets;
+    const listedOf = Effect.fn("ListSessions.listedOf")(function* (
+      rows: ReadonlyArray<Session.SessionRow>,
+    ) {
+      const ids = rows.map(({ id }) => id);
+      const reports = yield* titles.latest(ids);
+      const requests = yield* reader.sessionRequests(
+        ids,
+        Session.read,
+        Session.mostListedRequests,
+      );
+      const read = rows.map((row) => {
+        const roled = rolesOf(requests.get(row.id) ?? []);
+        const reported = Option.fromUndefinedOr(reports.get(row.id));
+        const hasReported = Option.exists(
+          reported,
+          ({ title }) => title !== "",
+        );
+        return {
+          row,
+          roled,
+          reported,
+          firstMain: FirstPrompt.firstMainRequestOf(roled),
+          titleRequests: hasReported ? [] : Title.titleRequestsOf(roled),
+          latestMain: Activities.latestMainOf(roled),
+        };
+      });
+      const items = yield* reader.items(
+        read.flatMap(({ row, firstMain, titleRequests }) => [
+          ...Option.toArray(firstMain).map(
+            (request): Wanted => ({
+              session: row.id,
+              id: request.id,
+              parts: ["input"],
+            }),
+          ),
+          ...titleRequests.map(
+            (request): Wanted => ({
+              session: row.id,
+              id: request.id,
+              parts: ["output"],
+            }),
+          ),
+        ]),
+      );
+      const lastOutputs = yield* reader.lastOutputs(
+        read.flatMap(({ row, latestMain }) =>
+          Option.toArray(latestMain).map((request) => ({
+            session: row.id,
+            id: request.id,
+          })),
+        ),
+      );
+      return yield* Effect.forEach(
+        read,
+        ({ row, roled, reported, firstMain, titleRequests }) =>
+          Effect.gen(function* (): Effect.fn.Return<ListedSession> {
+            const generated = Title.generatedAmong(
+              titleRequests,
+              (request) => items.get(request.id)?.output ?? [],
+            );
+            return {
+              ...row,
+              title: Title.shownOf(reported, generated),
+              firstPrompt: Option.flatMap(firstMain, (request) =>
+                FirstPrompt.firstPromptOf(
+                  request.protocol,
+                  items.get(request.id)?.input ?? [],
+                ),
+              ),
+              activity: yield* Activities.activityOf(roled, (request) =>
+                Option.fromUndefinedOr(lastOutputs.get(request.id)),
+              ),
+            };
+          }),
+      );
+    });
+
     return ListSessions.of({
       execute: Effect.fn("ListSessions.execute")(function* (
         asked: Traffic.Asked,
@@ -76,77 +168,7 @@ export const layer: Layer.Layer<
           search,
         );
         const ids = rows.map(({ id }) => id);
-        const reports = yield* titles.latest(ids);
-        const requests = yield* reader.sessionRequests(
-          ids,
-          Session.read,
-          Session.mostListedRequests,
-        );
-        const read = rows.map((row) => {
-          const roled = rolesOf(requests.get(row.id) ?? []);
-          const reported = Option.fromUndefinedOr(reports.get(row.id));
-          const hasReported = Option.exists(
-            reported,
-            ({ title }) => title !== "",
-          );
-          return {
-            row,
-            roled,
-            reported,
-            firstMain: FirstPrompt.firstMainRequestOf(roled),
-            titleRequests: hasReported ? [] : Title.titleRequestsOf(roled),
-            latestMain: Activities.latestMainOf(roled),
-          };
-        });
-        const items = yield* reader.items(
-          read.flatMap(({ row, firstMain, titleRequests }) => [
-            ...Option.toArray(firstMain).map(
-              (request): Wanted => ({
-                session: row.id,
-                id: request.id,
-                parts: ["input"],
-              }),
-            ),
-            ...titleRequests.map(
-              (request): Wanted => ({
-                session: row.id,
-                id: request.id,
-                parts: ["output"],
-              }),
-            ),
-          ]),
-        );
-        const lastOutputs = yield* reader.lastOutputs(
-          read.flatMap(({ row, latestMain }) =>
-            Option.toArray(latestMain).map((request) => ({
-              session: row.id,
-              id: request.id,
-            })),
-          ),
-        );
-        const listed = yield* Effect.forEach(
-          read,
-          ({ row, roled, reported, firstMain, titleRequests }) =>
-            Effect.gen(function* (): Effect.fn.Return<ListedSession> {
-              const generated = Title.generatedAmong(
-                titleRequests,
-                (request) => items.get(request.id)?.output ?? [],
-              );
-              return {
-                ...row,
-                title: Title.shownOf(reported, generated),
-                firstPrompt: Option.flatMap(firstMain, (request) =>
-                  FirstPrompt.firstPromptOf(
-                    request.protocol,
-                    items.get(request.id)?.input ?? [],
-                  ),
-                ),
-                activity: yield* Activities.activityOf(roled, (request) =>
-                  Option.fromUndefinedOr(lastOutputs.get(request.id)),
-                ),
-              };
-            }),
-        );
+        const listed = yield* listedOf(rows);
         if (Option.isNone(search)) {
           return {
             sessions: listed.map((session) => ({
@@ -173,6 +195,35 @@ export const layer: Layer.Layer<
           })),
           total,
         };
+      }),
+      sessionsOf: Effect.fn("ListSessions.sessionsOf")(function* (
+        ids: ReadonlyArray<string>,
+      ) {
+        const sorted = [...new Set(ids)].sort(compareText);
+        const listed: Array<ListedSession> = [];
+        for (let at = 0; at < sorted.length; at += Session.paging.mostLimit) {
+          const rows = yield* reader.sessionsOf(
+            sorted.slice(at, at + Session.paging.mostLimit),
+          );
+          listed.push(...(yield* listedOf(rows)));
+        }
+        return listed;
+      }),
+      startedIn: Effect.fn("ListSessions.startedIn")(function* (
+        window: Traffic.Window,
+      ) {
+        const selection = { window, filters: Traffic.noFilters };
+        const ids: Array<string> = [];
+        for (let offset = 0; ; offset += Session.paging.mostLimit) {
+          const { rows, total } = yield* reader.sessions(
+            selection,
+            "recent",
+            { limit: Session.paging.mostLimit, offset },
+            Option.none(),
+          );
+          ids.push(...rows.map(({ id }) => id));
+          if (offset + Session.paging.mostLimit >= total) return ids;
+        }
       }),
     });
   }),

@@ -1,11 +1,13 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { HttpApiBuilder } from "effect/http-api";
+import type { ListedSession } from "#modules/request-log/02-application/queries/list-sessions.query.ts";
 import {
   ChangeTasks,
   type Sender,
 } from "#modules/tasks/02-application/commands/change-tasks.command.ts";
 import type { Changed } from "#modules/tasks/02-application/interfaces/tasks.repository.ts";
 import { ListTasks } from "#modules/tasks/02-application/queries/list-tasks.query.ts";
+import { ReadBoard } from "#modules/tasks/02-application/queries/read-board.query.ts";
 import { ReadHistory } from "#modules/tasks/02-application/queries/read-history.query.ts";
 import { ReadTask } from "#modules/tasks/02-application/queries/read-task.query.ts";
 import type { Change } from "#modules/tasks/03-domain/change.ts";
@@ -17,6 +19,7 @@ import { CurrentCaller } from "#shared/01-presentation/caller.middleware.ts";
 import {
   hubStoreProblem,
   NotAllowed,
+  requestLogProblem,
 } from "#shared/01-presentation/problems.ts";
 import {
   NoSuchFilingProblem,
@@ -57,6 +60,18 @@ const subtaskOf = ({ subtasks: _, ...subtask }: Listing.TaskView) => subtask;
 const taskOf = (view: Listing.TaskView) => ({
   ...view,
   subtasks: view.subtasks.map(subtaskOf),
+});
+
+const boardSessionOf = (session: ListedSession) => ({
+  id: session.id,
+  title: Option.getOrNull(Option.map(session.title, ({ text }) => text)),
+  firstPrompt: Option.getOrNull(session.firstPrompt),
+  activity: session.activity,
+  clients: session.clients,
+  machines: session.machines,
+  projects: session.projects,
+  startedAt: session.startedAt,
+  endedAt: session.endedAt,
 });
 
 const changeOf = (change: Change) => ({
@@ -172,6 +187,7 @@ export const build = (
     const listTasks = yield* ListTasks;
     const readTask = yield* ReadTask;
     const readHistory = yield* ReadHistory;
+    const readBoard = yield* ReadBoard;
 
     return handlers
       .handle("list", () =>
@@ -181,13 +197,16 @@ export const build = (
         ),
       )
       .handle("board", () =>
-        listTasks.execute.pipe(
-          Effect.map((tasks) => ({
+        readBoard.execute.pipe(
+          Effect.map(({ tasks, sessions, unfiled }) => ({
             tasks: tasks.map(taskOf),
-            sessions: [],
-            unfiled: [],
+            sessions: sessions.map(boardSessionOf),
+            unfiled: unfiled.map(boardSessionOf),
           })),
-          Effect.catchTag("HubStoreUnavailable", hubStoreProblem),
+          Effect.catchTags({
+            HubStoreUnavailable: hubStoreProblem,
+            RequestLogUnavailable: requestLogProblem,
+          }),
         ),
       )
       .handle("read", ({ params }) =>
