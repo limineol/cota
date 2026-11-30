@@ -261,7 +261,35 @@ export type Law =
   | "O5"
   | "O6"
   | "O7"
-  | "O8";
+  | "O8"
+  | "TK1"
+  | "TK2"
+  | "TK3"
+  | "TK4"
+  | "TK5"
+  | "TK6";
+
+const tasksModule = "apps/hub/src/modules/tasks";
+const taskRequest = `${tasksModule}/03-domain/request.ts`;
+const taskChange = `${tasksModule}/03-domain/change.ts`;
+const taskLink = `${tasksModule}/03-domain/link.ts`;
+const taskRank = `${tasksModule}/03-domain/rank.ts`;
+const taskHistory = `${tasksModule}/03-domain/history.ts`;
+const sqliteTasks = `${tasksModule}/04-infrastructure/persistence/sqlite/sqlite-tasks.repository.ts`;
+const tk1 =
+  "TK1: after any sequence of changes, a session is filed under at most one task or subtask, and never under one that is removed, in memory and in SQLite";
+const tk2 =
+  "TK2: after any sequence of changes, a subtask's task is a task, never a subtask, and a subtask has no subtasks, in memory and in SQLite";
+const tk3 =
+  "TK3: applying every stored change in order of id to nothing gives exactly the state the hub answers, over the in-memory and the SQLite repository alike, and no change is altered or removed";
+const tk4 =
+  "TK4: a filing of a session filed elsewhere, without move, is refused and changes nothing, in memory and in SQLite";
+const tk5 =
+  "TK5: two links with the same URL have the same kind, whatever their labels and wherever they are attached, in memory and in SQLite";
+const tk6 =
+  "TK6: every stored change names the owner or a hub key, and is the result of one call; a hub key never removes a task or subtask, in memory and in SQLite";
+const tasksByReader =
+  "makes a task and a subtask with a reader key, each change named by its key, the machine it came from and the session it says";
 
 export interface Mutant {
   readonly name: string;
@@ -8179,5 +8207,198 @@ export const layer = (policy: Admission.Policy) =>
     find: "        if ((await textAt(path)) === owned) await rm(path, { force: true });",
     replace: "        await rm(path, { force: true });",
     killedBy: j27,
+  },
+  {
+    name: "removing a task leaves the sessions filed under it",
+    law: "TK1",
+    file: taskRequest,
+    find: "  ...sessionsUnder(state, item.number).map(",
+    replace: "  ...([] as ReadonlyArray<string>).map(",
+    killedBy: tk1,
+  },
+  {
+    name: "a session is filed under a number no task has",
+    law: "TK1",
+    file: taskRequest,
+    find: "    yield* itemOf(state, request.under);\n",
+    replace: "",
+    killedBy: tk1,
+  },
+  {
+    name: "a subtask is made under a subtask",
+    law: "TK2",
+    file: taskRequest,
+    find: "      if (parent.task !== null) {",
+    replace: "      if (parent.task === -1) {",
+    killedBy: tk2,
+  },
+  {
+    name: "removing a task leaves its subtasks",
+    law: "TK2",
+    file: taskRequest,
+    find: "    const subtasks = item.task === null ? itemsUnder(state, item.number) : [];",
+    replace: "    const subtasks: ReadonlyArray<Item> = [];",
+    killedBy: tk2,
+  },
+  {
+    name: "SQLite writes a task's new rank over its title",
+    law: "TK3",
+    file: sqliteTasks,
+    find: '  rank: "UPDATE tasks SET rank = ? WHERE number = ?",',
+    replace: '  rank: "UPDATE tasks SET title = ? WHERE number = ?",',
+    killedBy: tk3,
+  },
+  {
+    name: "SQLite keeps a moved session where it was",
+    law: "TK3",
+    file: sqliteTasks,
+    find: "ON CONFLICT (session) DO UPDATE SET under = excluded.under",
+    replace: "ON CONFLICT (session) DO NOTHING",
+    killedBy: tk3,
+  },
+  {
+    name: "SQLite keeps an edited link's old label",
+    law: "TK3",
+    file: sqliteTasks,
+    find: "ON CONFLICT (id) DO UPDATE SET url = excluded.url, label = excluded.label",
+    replace: "ON CONFLICT (id) DO UPDATE SET url = excluded.url",
+    killedBy: tk3,
+  },
+  {
+    name: "the changes of one call share an id",
+    law: "TK3",
+    file: taskChange,
+    find: "    id: state.lastChange + 1 + index,",
+    replace: "    id: state.lastChange + 1,",
+    killedBy: tk3,
+  },
+  {
+    name: "applying a change never removes what it removes",
+    law: "TK3",
+    file: taskChange,
+    find: "  if (value === null) map.delete(key);",
+    replace: "  if (value === null) return;",
+    killedBy: tk3,
+  },
+  {
+    name: "the hub store lets a stored change be altered",
+    law: "TK3",
+    file: sqliteTasks,
+    find: "CREATE TRIGGER task_changes_never_altered BEFORE UPDATE ON task_changes\nBEGIN SELECT RAISE(ABORT, 'a task change is never altered'); END;\n",
+    replace: "",
+    killedBy: "TK3: the hub store refuses to alter or remove a stored change",
+  },
+  {
+    name: "a session filed elsewhere is moved without move",
+    law: "TK4",
+    file: taskRequest,
+    find: "    if (filed !== undefined && !request.move) {",
+    replace: "    if (filed !== undefined && !request.move && filed < 0) {",
+    killedBy: tk4,
+  },
+  {
+    name: "the filings endpoint moves a filed session whether or not it says move",
+    law: "TK4",
+    file: `${tasksModule}/01-presentation/tasks.handlers.ts`,
+    find: "              move: payload.move ?? false,",
+    replace: "              move: true,",
+    killedBy:
+      "TK4: filing a session filed under another task, without move, is refused 409 and changes nothing; with move, it moves",
+  },
+  {
+    name: "a GitHub issue is read as a pull request",
+    law: "TK5",
+    file: taskLink,
+    find: '  if (what === "issues") return { kind: "github-issue", text };',
+    replace: '  if (what === "issues") return { kind: "github-pull", text };',
+    killedBy: tk5,
+  },
+  {
+    name: "a Linear identifier need not end in a dash and digits",
+    law: "TK5",
+    file: taskLink,
+    find: "const linearIdentifier = /^[A-Za-z0-9_]+-[0-9]+$/;",
+    replace: "const linearIdentifier = /^[A-Za-z0-9_-]+$/;",
+    killedBy: tk5,
+  },
+  {
+    name: "a page of a notion.site workspace is a plain link",
+    law: "TK5",
+    file: taskLink,
+    find: '  host.endsWith(".notion.site");',
+    replace: '  host === "notion.site";',
+    killedBy: tk5,
+  },
+  {
+    name: "a link is shown by its kind's text over its label",
+    law: "TK5",
+    file: taskLink,
+    find: '  label === "" ? readingOf(url).text : label;',
+    replace: "  readingOf(url).text;",
+    killedBy: tk5,
+  },
+  {
+    name: "a hub key removes a task",
+    law: "TK6",
+    file: taskRequest,
+    find: '    if (author._tag !== "Owner") {',
+    replace: '    if (author._tag === "HubKey" && author.name === "") {',
+    killedBy: tk6,
+  },
+  {
+    name: "a change forgets the machine it came from",
+    law: "TK6",
+    file: taskChange,
+    find: "    ...stamp,\n",
+    replace: "    ...stamp,\n    machine: null,\n",
+    killedBy: tk6,
+  },
+  {
+    name: "SQLite reads a hub key's change back as the owner's",
+    law: "TK6",
+    file: sqliteTasks,
+    find: "      change.hub_key === null\n",
+    replace: '      change.hub_key !== "x"\n',
+    killedBy: tk6,
+  },
+  {
+    name: "a reader key's change is named as the owner's",
+    law: "TK6",
+    file: `${tasksModule}/01-presentation/tasks.handlers.ts`,
+    find: '        caller._tag === "Owner" ? Task.owner : Task.hubKey(caller.hubKey.name),',
+    replace: "        Task.owner,",
+    killedBy: tasksByReader,
+  },
+  {
+    name: "a reader key may remove a task",
+    law: "TK6",
+    file: `${tasksModule}/01-presentation/tasks.api.ts`,
+    find: '}).annotateMerge(mayCall("owner"));',
+    replace: '}).annotateMerge(mayCall("reader"));',
+    killedBy:
+      "every endpoint declares who may call it as the sign-in spec's table says, and the table names every endpoint",
+  },
+  {
+    name: "a rank is put on a neighbour's digit when there is room between",
+    file: taskRank,
+    find: "  if (highDigit - lowDigit > 1) {",
+    replace: "  if (highDigit - lowDigit > 0) {",
+    killedBy:
+      "a rank put anywhere in a list falls strictly between its neighbours, and never ends in 0",
+  },
+  {
+    name: "a task's history leaves out its subtasks' changes",
+    file: taskHistory,
+    find: '      change.what === "task" && change.after?.task === task ? [change.of] : [],',
+    replace: "      [],",
+    killedBy: tasksByReader,
+  },
+  {
+    name: "a task's history leaves out a session moved away from it",
+    file: taskHistory,
+    find: "    numbers.has(change.before));",
+    replace: "    numbers.has(-1));",
+    killedBy:
+      "TK4: filing a session filed under another task, without move, is refused 409 and changes nothing; with move, it moves",
   },
 ];

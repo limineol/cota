@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-23
+last_verified: 2026-11-29
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -18,6 +18,7 @@ code:
   - apps/hub/src/modules/request-log/03-domain/traffic.ts
   - apps/hub/src/modules/request-log/03-domain/stored-protocol.ts
   - apps/hub/src/modules/display-names/01-presentation
+  - apps/hub/src/modules/tasks/01-presentation
   - apps/hub/src/modules/quota/01-presentation
   - apps/hub/src/modules/admission/01-presentation
   - apps/hub/src/modules/routes/01-presentation
@@ -27,9 +28,9 @@ code:
 
 The hub's HTTP API: what the dashboard (Milestone 3) and the owner's agents read the request log through. ADR-0011 gives its form, ADR-0012 who may call it. The definition in `apps/hub/src/api.ts` and the committed `apps/hub/openapi.json` are the contract, and this spec says what they must say.
 
-**What is built.** Every endpoint this spec lists: the conventions, the errors, the filters, the `sign-in` and `traffic` groups, the `sessions` group (`GET /api/sessions` with `q`, `GET /api/sessions/{session}` and `PUT /api/session-titles`), the `requests`, `search`, `sql` and `display-names` groups, the `reports` group (`POST /api/reported-requests` and `GET /api/reported-through`), `GET /api/openapi.json`, the `pools` group (`GET /api/pools` and a pool's quota login, whose behaviour is `docs/specs/quota-sources/spec.md`, `docs/specs/quota-readers/spec.md` and `docs/specs/quota-logins/spec.md`), the `machine` group (`GET /api/machine`), the `routes` group (`GET /api/routes`, `PUT /api/routes/{client}` and `GET /api/route`), the limits, and the laws H1 to H9.
+**What is built.** Every endpoint this spec lists: the conventions, the errors, the filters, the `sign-in` and `traffic` groups, the `sessions` group (`GET /api/sessions` with `q`, `GET /api/sessions/{session}` and `PUT /api/session-titles`), the `requests`, `search`, `sql` and `display-names` groups, the `reports` group (`POST /api/reported-requests` and `GET /api/reported-through`), `GET /api/openapi.json`, the `pools` group (`GET /api/pools` and a pool's quota login, whose behaviour is `docs/specs/quota-sources/spec.md`, `docs/specs/quota-readers/spec.md` and `docs/specs/quota-logins/spec.md`), the `machine` group (`GET /api/machine`), the `routes` group (`GET /api/routes`, `PUT /api/routes/{client}` and `GET /api/route`), the `tasks` group, the limits, and the laws H1 to H9.
 
-Sessions, transcripts and titles are `docs/specs/sessions/spec.md`; search `docs/specs/search/spec.md`; SQL `docs/specs/sql/spec.md`; display names `docs/specs/display-names/spec.md`; signing in, setup and who may call what `docs/specs/sign-in/spec.md`. This spec lists every endpoint with its parameters, its answer and its errors, and the rules they share.
+Sessions, transcripts and titles are `docs/specs/sessions/spec.md`; search `docs/specs/search/spec.md`; SQL `docs/specs/sql/spec.md`; display names `docs/specs/display-names/spec.md`; tasks `docs/specs/tasks/spec.md`; signing in, setup and who may call what `docs/specs/sign-in/spec.md`. This spec lists every endpoint with its parameters, its answer and its errors, and the rules they share.
 
 ## Conventions
 
@@ -524,6 +525,46 @@ Each routed client's list of routes and its default pool, and which pool one lau
 | `urn:cota:routes-changed` | 409 | The routes changed since they were read. |
 
 `no-such-pool` is the pools group's problem. `routes-refused` is the one problem of the API with a field of its own beside `detail`: `refusals`, each `{ position, reason, shadowedBy }`.
+
+## Tasks (the `tasks` group, the tasks module)
+
+The owner's tasks, subtasks, todos, task links and filed sessions, and every change made to them (`docs/specs/tasks/spec.md`, which holds every value and rule and the laws TK1 to TK6). A reader key or the owner may call every endpoint but `DELETE /api/tasks/{number}`, which is the owner's alone (`docs/specs/sign-in/spec.md`): an agent sets a task `dropped` instead.
+
+| Method and path | Body | Answer | Errors |
+| --- | --- | --- | --- |
+| `GET /api/tasks` | | `{ tasks: Task[] }`, in rank order | |
+| `GET /api/tasks/{number}` | | `Task` | `no-such-task` 404 |
+| `POST /api/tasks` | `{ title, notes?, status?, task?, after? }` | `Task` | `no-such-task` 404, `subtask-of-subtask` 400, `not-a-sibling` 400 |
+| `PATCH /api/tasks/{number}` | `{ title?, notes?, status?, after? }` | `Task` | `no-such-task` 404, `not-a-sibling` 400 |
+| `DELETE /api/tasks/{number}` | | 204 | `no-such-task` 404 |
+| `POST /api/tasks/{number}/todos` | `{ text, ticked?, after? }` | `Todo` | `no-such-task` 404, `not-a-sibling` 400 |
+| `PATCH /api/todos/{id}` | `{ text?, ticked?, after? }` | `Todo` | `no-such-todo` 404, `not-a-sibling` 400 |
+| `DELETE /api/todos/{id}` | | 204 | `no-such-todo` 404 |
+| `POST /api/tasks/{number}/links` | `{ url, label? }` | `TaskLink` | `no-such-task` 404 |
+| `PATCH /api/task-links/{id}` | `{ url?, label? }` | `TaskLink` | `no-such-task-link` 404 |
+| `DELETE /api/task-links/{id}` | | 204 | `no-such-task-link` 404 |
+| `PUT /api/filings/{session}` | `{ under, move? }` | `{ session, under }` | `no-such-task` 404, `session-filed-elsewhere` 409 |
+| `DELETE /api/filings/{session}` | | 204 | `no-such-filing` 404 |
+| `GET /api/task-changes?task=…&by=owner&hub_key=…&machine=…&session=…&from=…&to=…&before=…&limit=…` | | `{ changes: TaskChange[] }`, newest first | `no-such-task` 404 |
+
+Every one can give `hub-store-unavailable` 503.
+
+- A `Task` is `{ number, task, title, notes, status, rank, todos, links, sessions, subtasks }`: `task` is `null` for a task and its task's number for a subtask; `status` is `todo`, `in-progress`, `done` or `dropped`; `todos` are in rank order, `links` in the order they were attached, `sessions` the ids of the sessions filed under it, in order of id; `subtasks` are in rank order, each a `Subtask`, which is a `Task` without `subtasks`, and empty for a subtask. A `Todo` is `{ id, of, text, ticked, rank }`; a `TaskLink` `{ id, of, url, label, kind, shown }`, `kind` one of `linear-issue`, `github-pull`, `github-issue`, `notion-page` and `link`, and `shown` what it is shown as (the tasks spec's Links).
+- Making: `title` 1 to 200 characters once trimmed, `notes` 0 to 20,000 (default empty), `status` default `todo`, `task` the task a subtask is made under (default none, a task). A todo's `text` is 1 to 500 characters once trimmed, `ticked` default `false`. A link's `url` is an absolute `http` or `https` URL of at most 2,000 characters, its `label` 0 to 200 characters once trimmed (default empty, no label). A body outside those is a 400. An edit changes only the fields it gives; one that changes nothing is answered as a success and stores no change.
+- `after` places a task, subtask or todo in its list: absent, last when made and where it is when edited; `null`, first; a number, or a todo's id, right after that one, which must be another of the same list.
+- Filing: a session is the request log's id, 1 to 255 characters. Filing a session filed under another task or subtask is refused 409 `session-filed-elsewhere` unless `move` is `true`; filing it where it is changes nothing.
+- Every endpoint that changes something takes the headers `x-cota-machine`, the machine it comes from, and `x-cota-session`, the session its sender says it makes the change in (1 to 255 characters); both are kept with each change, as none when absent.
+- A `TaskChange` is `{ id, at, by, machine, session, of, what, before, after }`, with `todo`, `link` or `filing` beside `what` of that name (the tasks spec's Changes), and `by` either `{ kind: "owner" }` or `{ kind: "hub-key", name }`. `task` gives one task's or subtask's history, `by=owner` the owner's changes, `hub_key` one hub key's, `machine` and `session` the changes that came with those, `from` and `to` those stored in `[from, to)`, `before` those whose `id` is below it; `limit` is 1 to 1,000, default 100.
+
+| `type` | Status | Title |
+| --- | --- | --- |
+| `urn:cota:no-such-task` | 404 | There is no such task or subtask. |
+| `urn:cota:no-such-todo` | 404 | There is no such todo. |
+| `urn:cota:no-such-task-link` | 404 | There is no such task link. |
+| `urn:cota:no-such-filing` | 404 | The session is filed under no task or subtask. |
+| `urn:cota:session-filed-elsewhere` | 409 | The session is filed under another task or subtask. |
+| `urn:cota:subtask-of-subtask` | 400 | A subtask has no subtasks. |
+| `urn:cota:not-a-sibling` | 400 | A place names another of the same list to come after. |
 
 ## The definition
 

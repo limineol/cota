@@ -44,6 +44,19 @@ const access: Readonly<Record<string, Access>> = {
   "GET /api/pools": "reader",
   "GET /api/routes": "reader",
   "GET /api/reported-through": "reader",
+  "GET /api/tasks": "reader",
+  "GET /api/tasks/{number}": "reader",
+  "POST /api/tasks": "reader",
+  "PATCH /api/tasks/{number}": "reader",
+  "POST /api/tasks/{number}/todos": "reader",
+  "PATCH /api/todos/{id}": "reader",
+  "DELETE /api/todos/{id}": "reader",
+  "POST /api/tasks/{number}/links": "reader",
+  "PATCH /api/task-links/{id}": "reader",
+  "DELETE /api/task-links/{id}": "reader",
+  "PUT /api/filings/{session}": "reader",
+  "DELETE /api/filings/{session}": "reader",
+  "GET /api/task-changes": "reader",
   "POST /api/sign-out": "owner",
   "GET /api/sign-ins": "owner",
   "DELETE /api/sign-ins": "owner",
@@ -60,6 +73,7 @@ const access: Readonly<Record<string, Access>> = {
   "PUT /api/pools/{pool}/quota-login": "owner",
   "DELETE /api/pools/{pool}/quota-login": "owner",
   "PUT /api/routes/{client}": "owner",
+  "DELETE /api/tasks/{number}": "owner",
 };
 
 interface Endpoint {

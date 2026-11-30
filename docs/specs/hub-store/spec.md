@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-23
+last_verified: 2026-11-29
 review_by: 2027-02-19
 supersedes: []
 code:
@@ -10,6 +10,7 @@ code:
   - apps/hub/src/shared/03-domain/hub-store.ts
   - apps/hub/src/modules/routes/04-infrastructure/persistence/sqlite
   - apps/hub/src/modules/request-log/04-infrastructure/persistence/sqlite
+  - apps/hub/src/modules/tasks/04-infrastructure/persistence/sqlite
 ---
 
 # Hub store
@@ -35,7 +36,7 @@ The connection and its migrations are `apps/hub/src/shared/04-infrastructure/hub
 
 ## Tables
 
-The store holds `migrations` and the tables of the modules whose steps the hub lists, in this order: the sign-in module's `sign-in/0001-sign-ins`, which makes `sign_ins`, `sign-in/0002-owner-password`, which makes `owner_password`, and `sign-in/0003-passkeys`, which makes `passkeys`, then the display-names module's `display-names/0001-display-names`, which makes `display_names`, then the quota module's `quota/0001-quota-logins`, which makes `quota_logins`, then the routes module's `routes/0001-routes`, which makes `route_lists` and `routes`, then the request-log module's `request-log/0001-reported-through`, which makes `reported_through`.
+The store holds `migrations` and the tables of the modules whose steps the hub lists, in this order: the sign-in module's `sign-in/0001-sign-ins`, which makes `sign_ins`, `sign-in/0002-owner-password`, which makes `owner_password`, and `sign-in/0003-passkeys`, which makes `passkeys`, then the display-names module's `display-names/0001-display-names`, which makes `display_names`, then the quota module's `quota/0001-quota-logins`, which makes `quota_logins`, then the routes module's `routes/0001-routes`, which makes `route_lists` and `routes`, then the request-log module's `request-log/0001-reported-through`, which makes `reported_through`, then the tasks module's `tasks/0001-tasks`, which makes `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`.
 
 `sign_ins` (the sign-in module, `docs/specs/sign-in/spec.md`, `apps/hub/src/modules/sign-in/04-infrastructure/persistence/sqlite`):
 
@@ -88,6 +89,18 @@ Forgetting the stored password and removing a passkey each check, in one transac
 `route_lists` and `routes` (the routes module, `docs/specs/routes/spec.md`, `apps/hub/src/modules/routes/04-infrastructure/persistence/sqlite`): one row per routed client whose list was ever stored, with its default pool, revision and when it changed, and its routes by position, their columns as the routes spec's "Keeping them" lists them, `PRIMARY KEY (client, position)` and `UNIQUE (client, pattern)` on `routes`, whose `client` references `route_lists`. A change replaces one client's list in one transaction, and writes only when the client's revision is the one it was made from.
 
 `reported_through` (the request-log module, `docs/specs/reported-requests/spec.md`, Reported through, `apps/hub/src/modules/request-log/04-infrastructure/persistence/sqlite`): one row per machine, reported client and observed pool that reported a `through`, its columns as that spec lists them, `PRIMARY KEY (machine, client, pool)`. A report's `through` replaces the row's only when it is later, in the one statement that writes it.
+
+`tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes` (the tasks module, `docs/specs/tasks/spec.md`, `apps/hub/src/modules/tasks/04-infrastructure/persistence/sqlite`): the state of the owner's tasks, and every change that made it. One call of a tasks' endpoint reads the state, decides its changes, inserts them into `task_changes` and applies each to the other four tables in one transaction, so the four tables are always what `task_changes` adds up to (TK3).
+
+| Table | Columns |
+| --- | --- |
+| `tasks` | `number INTEGER PRIMARY KEY`; `task INTEGER REFERENCES tasks (number)`, null for a task and its task's number for a subtask; `title`, `notes`, `status` (`todo`, `in-progress`, `done` or `dropped`) and `rank`, each `TEXT NOT NULL` |
+| `task_todos` | `id TEXT PRIMARY KEY`; `of INTEGER NOT NULL REFERENCES tasks (number)`; `text TEXT NOT NULL`; `ticked INTEGER NOT NULL`, 1 or 0; `rank TEXT NOT NULL` |
+| `task_links` | `id TEXT PRIMARY KEY`; `of INTEGER NOT NULL REFERENCES tasks (number)`; `url TEXT NOT NULL`; `label TEXT NOT NULL`, empty for none. The kind is read from `url` when the link is read, never stored |
+| `task_filings` | `session TEXT PRIMARY KEY`, so a session is filed once; `under INTEGER NOT NULL REFERENCES tasks (number)` |
+| `task_changes` | `id INTEGER PRIMARY KEY`, the change's; `at TEXT NOT NULL`; `hub_key TEXT`, the hub key's name, null for the owner; `machine` and `session`, `TEXT`, null for none; `of INTEGER NOT NULL`, with no reference, since a removed task's changes stay; `what TEXT NOT NULL`; `key TEXT`, the todo's or link's id or the session for `what` of `todo`, `link` or `filing`, else null; `before` and `after`, `TEXT`, the value as JSON, null for none |
+
+The references hold no row under a task or subtask that is gone, and `task_changes` has two triggers, `task_changes_never_altered` and `task_changes_never_removed`, that abort any `UPDATE` or `DELETE` of it.
 
 ## Laws
 
