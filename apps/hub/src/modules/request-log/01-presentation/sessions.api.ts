@@ -5,7 +5,6 @@ import {
   HttpApiMiddleware,
   HttpApiSchema,
 } from "effect/http-api";
-import { Activity } from "#modules/request-log/03-domain/activity.ts";
 import { RequestRole } from "#modules/request-log/03-domain/request-role.ts";
 import * as Search from "#modules/request-log/03-domain/search.ts";
 import * as Session from "#modules/request-log/03-domain/session.ts";
@@ -17,6 +16,7 @@ import {
 import { JsonBody } from "#shared/01-presentation/json-body.middleware.ts";
 import { Money } from "#shared/01-presentation/money.ts";
 import { RequestLogProblem } from "#shared/01-presentation/problems.ts";
+import { Activity } from "#shared/03-domain/activity.ts";
 import { Outcome, RequestId } from "#shared/03-domain/request.entity.ts";
 import { charactersOf } from "#shared/03-domain/text.ts";
 import { filterFields, toleranceFields } from "./filters.ts";

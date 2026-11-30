@@ -1,18 +1,9 @@
 import { DateTime, Duration, Effect, Option, Schema } from "effect";
+import type { Activity } from "#shared/03-domain/activity.ts";
 import { fieldOf, stringOf } from "#shared/03-domain/conversation.ts";
 import type { Roled } from "./request-role.ts";
 import { byStart, type SessionRequest, type StoredContent } from "./session.ts";
 import type { StoredProtocol } from "./stored-protocol.ts";
-
-/** What a session is doing (`docs/specs/tasks/spec.md`, Activity), as the API writes it. */
-export const Activity = Schema.Literals([
-  "asked",
-  "your-turn",
-  "working",
-  "stalled",
-  "idle",
-]);
-export type Activity = typeof Activity.Type;
 
 /** A session whose latest request ended this long ago or more is idle. */
 const idleAfter = Duration.hours(24);

@@ -4,20 +4,21 @@ import {
   type Wanted,
 } from "#modules/request-log/02-application/interfaces/request-log-reader.ts";
 import { SessionTitles } from "#modules/request-log/02-application/interfaces/session-titles.ts";
-import * as Activity from "#modules/request-log/03-domain/activity.ts";
+import * as Activities from "#modules/request-log/03-domain/activity.ts";
 import * as FirstPrompt from "#modules/request-log/03-domain/first-prompt.ts";
 import { rolesOf } from "#modules/request-log/03-domain/request-role.ts";
 import type * as Search from "#modules/request-log/03-domain/search.ts";
 import * as Session from "#modules/request-log/03-domain/session.ts";
 import * as Title from "#modules/request-log/03-domain/title.ts";
 import * as Traffic from "#modules/request-log/03-domain/traffic.ts";
+import type { Activity } from "#shared/03-domain/activity.ts";
 import type { RequestLogUnavailable } from "#shared/03-domain/request-log.ts";
 import { ReadSnippets } from "./read-snippets.query.ts";
 
 export interface ListedSession extends Session.SessionRow {
   readonly title: Option.Option<Title.Shown>;
   readonly firstPrompt: Option.Option<string>;
-  readonly activity: Activity.Activity;
+  readonly activity: Activity;
 }
 
 /** A listed session, with the snippet of its newest hit when the list was searched. */
@@ -94,7 +95,7 @@ export const layer: Layer.Layer<
             reported,
             firstMain: FirstPrompt.firstMainRequestOf(roled),
             titleRequests: hasReported ? [] : Title.titleRequestsOf(roled),
-            latestMain: Activity.latestMainOf(roled),
+            latestMain: Activities.latestMainOf(roled),
           };
         });
         const items = yield* reader.items(
@@ -140,7 +141,7 @@ export const layer: Layer.Layer<
                     items.get(request.id)?.input ?? [],
                   ),
                 ),
-                activity: yield* Activity.activityOf(roled, (request) =>
+                activity: yield* Activities.activityOf(roled, (request) =>
                   Option.fromUndefinedOr(lastOutputs.get(request.id)),
                 ),
               };

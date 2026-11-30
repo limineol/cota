@@ -8427,6 +8427,120 @@
           }
         }
       }
+    },
+    "/api/board": {
+      "get": {
+        "tags": ["tasks"],
+        "operationId": "tasks.board",
+        "parameters": [],
+        "security": [
+          {
+            "signIn": []
+          },
+          {
+            "hubKey": ["reader"]
+          },
+          {
+            "bearer": ["reader"]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Board",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in, or send a hub key the hub knows.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRequiredEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not call this endpoint. | A browser request from another site may not change anything.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NotAllowedEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CrossSiteEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is over the API's limit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyTooLargeEncoded"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The API reads only JSON bodies.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedMediaTypeEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The hub store failed. | The request log is unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HubStoreProblemEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RequestLogProblemEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8638,6 +8752,31 @@
         "required": ["type"],
         "additionalProperties": false
       },
+      "RequestLogProblemEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["urn:cota:request-log-unavailable"]
+          },
+          "status": {
+            "type": "number",
+            "enum": [503]
+          },
+          "title": {
+            "type": "string",
+            "enum": ["The request log is unavailable."]
+          }
+        },
+        "required": ["type"],
+        "additionalProperties": false
+      },
       "HubStoreProblemEncoded": {
         "type": "object",
         "properties": {
@@ -8661,6 +8800,294 @@
           }
         },
         "required": ["type"],
+        "additionalProperties": false
+      },
+      "Board": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardSession"
+            }
+          },
+          "unfiled": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardSession"
+            }
+          }
+        },
+        "required": ["tasks", "sessions", "unfiled"],
+        "additionalProperties": false
+      },
+      "BoardSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstPrompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "activity": {
+            "type": "string",
+            "enum": ["asked", "your-turn", "working", "stalled", "idle"]
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "machines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "endedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "firstPrompt",
+          "activity",
+          "clients",
+          "machines",
+          "projects",
+          "startedAt",
+          "endedAt"
+        ],
+        "additionalProperties": false
+      },
+      "Task": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["todo", "in-progress", "done", "dropped"]
+          },
+          "rank": {
+            "type": "string"
+          },
+          "todos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskLink"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subtasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Subtask"
+            }
+          }
+        },
+        "required": [
+          "number",
+          "task",
+          "title",
+          "notes",
+          "status",
+          "rank",
+          "todos",
+          "links",
+          "sessions",
+          "subtasks"
+        ],
+        "additionalProperties": false
+      },
+      "Subtask": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["todo", "in-progress", "done", "dropped"]
+          },
+          "rank": {
+            "type": "string"
+          },
+          "todos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskLink"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "number",
+          "task",
+          "title",
+          "notes",
+          "status",
+          "rank",
+          "todos",
+          "links",
+          "sessions"
+        ],
+        "additionalProperties": false
+      },
+      "TaskLink": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "of": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "url": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "linear-issue",
+              "github-pull",
+              "github-issue",
+              "notion-page",
+              "link"
+            ]
+          },
+          "shown": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "of", "url", "label", "kind", "shown"],
+        "additionalProperties": false
+      },
+      "Todo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "of": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "text": {
+            "type": "string"
+          },
+          "ticked": {
+            "type": "boolean"
+          },
+          "rank": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "of", "text", "ticked", "rank"],
         "additionalProperties": false
       },
       "NoSuchTaskProblemEncoded": {
@@ -9367,40 +9794,6 @@
         "required": ["type"],
         "additionalProperties": false
       },
-      "TaskLink": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "of": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "url": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "linear-issue",
-              "github-pull",
-              "github-issue",
-              "notion-page",
-              "link"
-            ]
-          },
-          "shown": {
-            "type": "string"
-          }
-        },
-        "required": ["id", "of", "url", "label", "kind", "shown"],
-        "additionalProperties": false
-      },
       "NoSuchTodoProblemEncoded": {
         "type": "object",
         "properties": {
@@ -9449,167 +9842,6 @@
           }
         },
         "required": ["type"],
-        "additionalProperties": false
-      },
-      "Todo": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "of": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "text": {
-            "type": "string"
-          },
-          "ticked": {
-            "type": "boolean"
-          },
-          "rank": {
-            "type": "string"
-          }
-        },
-        "required": ["id", "of", "text", "ticked", "rank"],
-        "additionalProperties": false
-      },
-      "Task": {
-        "type": "object",
-        "properties": {
-          "number": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "task": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "notes": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": ["todo", "in-progress", "done", "dropped"]
-          },
-          "rank": {
-            "type": "string"
-          },
-          "todos": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Todo"
-            }
-          },
-          "links": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TaskLink"
-            }
-          },
-          "sessions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "subtasks": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Subtask"
-            }
-          }
-        },
-        "required": [
-          "number",
-          "task",
-          "title",
-          "notes",
-          "status",
-          "rank",
-          "todos",
-          "links",
-          "sessions",
-          "subtasks"
-        ],
-        "additionalProperties": false
-      },
-      "Subtask": {
-        "type": "object",
-        "properties": {
-          "number": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "task": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "notes": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": ["todo", "in-progress", "done", "dropped"]
-          },
-          "rank": {
-            "type": "string"
-          },
-          "todos": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Todo"
-            }
-          },
-          "links": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TaskLink"
-            }
-          },
-          "sessions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "number",
-          "task",
-          "title",
-          "notes",
-          "status",
-          "rank",
-          "todos",
-          "links",
-          "sessions"
-        ],
         "additionalProperties": false
       },
       "SubtaskOfSubtaskProblemEncoded": {
@@ -9677,31 +9909,6 @@
           "reportedBy",
           "late"
         ],
-        "additionalProperties": false
-      },
-      "RequestLogProblemEncoded": {
-        "type": "object",
-        "properties": {
-          "detail": {
-            "type": "string"
-          },
-          "instance": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["urn:cota:request-log-unavailable"]
-          },
-          "status": {
-            "type": "number",
-            "enum": [503]
-          },
-          "title": {
-            "type": "string",
-            "enum": ["The request log is unavailable."]
-          }
-        },
-        "required": ["type"],
         "additionalProperties": false
       },
       "NoSuchPoolProblemEncoded": {
