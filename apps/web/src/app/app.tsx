@@ -1,6 +1,6 @@
 import { RouterProvider } from "@tanstack/solid-router";
-import { ThemeProvider } from "#shared/theme.tsx";
 import { QueryClientProvider } from "#shared/query.tsx";
+import { ThemeProvider } from "#shared/theme.tsx";
 import { makeQueryClient } from "./query-client.ts";
 import { makeRouter } from "./router.tsx";
 

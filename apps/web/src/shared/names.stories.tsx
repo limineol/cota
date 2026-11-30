@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect } from "storybook/test";
 import { never } from "#stories/fake-api.ts";
 import { displayNames } from "#stories/fixtures.ts";
