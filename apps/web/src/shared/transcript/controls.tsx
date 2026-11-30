@@ -1,11 +1,11 @@
 import { Button } from "@cota/ui/components/button";
+import { ChevronsDownUp, ChevronsUpDown } from "@cota/ui/components/icons";
 import { Toggles } from "@cota/ui/components/toggles";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@cota/ui/components/tooltip";
-import { ChevronsDownUp, ChevronsUpDown } from "@cota/ui/components/icons";
 import { Dynamic } from "@solidjs/web";
 import { For } from "solid-js";
 import { counted } from "#shared/words.ts";

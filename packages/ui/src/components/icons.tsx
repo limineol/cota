@@ -24,6 +24,7 @@ import {
   FileText as FileTextNode,
   FolderGit2 as FolderGit2Node,
   History as HistoryNode,
+  type IconNode,
   Image as ImageNode,
   KeyRound as KeyRoundNode,
   LayoutGrid as LayoutGridNode,
@@ -42,8 +43,8 @@ import {
   RefreshCw as RefreshCwNode,
   RotateCw as RotateCwNode,
   Search as SearchNode,
-  Settings as SettingsNode,
   Settings2 as Settings2Node,
+  Settings as SettingsNode,
   SquareTerminal as SquareTerminalNode,
   Sun as SunNode,
   Table2 as Table2Node,
@@ -51,7 +52,6 @@ import {
   TriangleAlert as TriangleAlertNode,
   Wrench as WrenchNode,
   X as XNode,
-  type IconNode,
 } from "lucide";
 import { For, omit } from "solid-js";
 
@@ -65,6 +65,7 @@ const icon = (node: IconNode) =>
   function Icon(props: IconProps) {
     const rest = omit(props, "aria-hidden");
     return (
+      // biome-ignore lint/a11y/noSvgWithoutTitle: an icon is hidden from assistive technology, or named by the aria-label its caller gives
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="24"

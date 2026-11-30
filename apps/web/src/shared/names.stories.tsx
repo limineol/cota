@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { never } from "#stories/fake-api.ts";
 import { displayNames } from "#stories/fixtures.ts";
 import { withApi } from "#stories/page.tsx";

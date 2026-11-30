@@ -1,5 +1,5 @@
-import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "@solidjs/web";
+import { cva, type VariantProps } from "class-variance-authority";
 import { omit } from "solid-js";
 import { cn } from "#lib/utils.ts";
 

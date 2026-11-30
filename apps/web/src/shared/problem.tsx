@@ -6,8 +6,8 @@ import {
 } from "@cota/ui/components/alert";
 import { Button } from "@cota/ui/components/button";
 import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
-import { Predicate } from "effect";
 import { CircleAlert } from "@cota/ui/components/icons";
+import { Predicate } from "effect";
 import { Show } from "solid-js";
 
 /** What a failed read says: the problem's own sentence, or that the hub did not answer. */
