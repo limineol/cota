@@ -167,7 +167,6 @@ export function Header(props: {
               href={bodyPath(request().id)}
               target="_blank"
               rel="noreferrer"
-              role="button"
               data-slot="button"
               class={buttonVariants({ variant: "outline", size: "sm" })}
             >

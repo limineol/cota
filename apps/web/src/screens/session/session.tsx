@@ -96,7 +96,6 @@ function Missing(props: { readonly session: string }) {
         <Link
           to="/sessions"
           search={rememberedList()}
-          role="button"
           data-slot="button"
           class={buttonVariants({ variant: "outline", size: "sm" })}
         >
