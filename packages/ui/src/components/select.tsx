@@ -61,7 +61,10 @@ function Select<T extends string | null>(props: {
       optionTextValue="label"
       value={chosen() ?? null}
       onChange={(next) => {
-        if (next !== null) props.onValueChange(next.value);
+        /* Kobalte sets the selection again whenever the options change, which is no choice of the owner's. */
+        if (next !== null && next.value !== props.value) {
+          props.onValueChange(next.value);
+        }
       }}
       placeholder={
         <span class="truncate text-text-3">{props.placeholder}</span>
