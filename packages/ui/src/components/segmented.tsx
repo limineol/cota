@@ -90,29 +90,10 @@ function Segmented<T extends string>(props: {
               <Tooltip>
                 <TooltipTrigger
                   render={(rendered) => (
-                    // biome-ignore lint/a11y/noLabelWithoutControl: Kobalte's ItemInput inside it is the radio; the tooltip opens on the label's own focus, so the radio's keyboard focus is passed on to it, as a tooltip opens on focus only from the keyboard
+                    // biome-ignore lint/a11y/noLabelWithoutControl: Kobalte's ItemInput inside it is the radio
                     <label
                       {...rendered}
                       class="flex size-full cursor-pointer items-center justify-center"
-                      onFocusIn={(event) => {
-                        if (
-                          event.target instanceof Element &&
-                          event.target.matches(":focus-visible")
-                        ) {
-                          event.currentTarget.dispatchEvent(
-                            new FocusEvent("focus", {
-                              relatedTarget: event.relatedTarget,
-                            }),
-                          );
-                        }
-                      }}
-                      onFocusOut={(event) =>
-                        event.currentTarget.dispatchEvent(
-                          new FocusEvent("blur", {
-                            relatedTarget: event.relatedTarget,
-                          }),
-                        )
-                      }
                     >
                       <RadioGroup.ItemInput aria-label={option.label} />
                       {option.icon}

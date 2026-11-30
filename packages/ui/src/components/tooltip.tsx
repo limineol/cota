@@ -51,6 +51,12 @@ function TooltipTrigger(props: TooltipTriggerProps) {
       render={props.render}
       type={props.render === undefined ? "button" : undefined}
       data-slot="tooltip-trigger"
+      onFocus={(event: FocusEvent) => {
+        /* Kobalte opens on any focus; as Base UI did, a tooltip opens on focus only from the keyboard. */
+        if (!document.activeElement?.matches(":focus-visible")) {
+          event.preventDefault();
+        }
+      }}
       {...rest}
     />
   );
