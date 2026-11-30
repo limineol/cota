@@ -102,7 +102,19 @@ const transcriptOf = (transcript: Transcript): Transcript => ({
   entries: transcript.entries,
 });
 
-/** The hub over HTTP: its API through the typed client of `@cota/hub/api`, as the dashboard calls it. */
+/** A tag as a header, left out when it holds a character above U+00FF, which a header cannot carry. */
+const headerOf = (
+  name: string,
+  value: string,
+): Readonly<Record<string, string>> => {
+  const tag = tagOf(value);
+  return Array.from(tag).every(
+    (character) => (character.codePointAt(0) ?? 0) <= 0xff,
+  )
+    ? { [name]: tag }
+    : {};
+};
+
 const requestOf = (
   url: string,
   ask: Ask,
@@ -125,17 +137,26 @@ const requestOf = (
         onNone: () => withBody,
         onSome: (session) =>
           withBody.pipe(
-            HttpClientRequest.setHeader("x-cota-session", tagOf(session)),
+            HttpClientRequest.setHeaders(headerOf("x-cota-session", session)),
           ),
       });
     }
   }
 };
 
+/** The hub over HTTP: its API through the typed client of `@cota/hub/api`, as the dashboard calls it. */
 export const layer: Layer.Layer<Hub> = Layer.effect(
   Hub,
   Effect.gen(function* () {
-    const http = yield* HttpClient.HttpClient;
+    // A redirect is answered as its status, never followed: a hub key goes
+    // to the hub and nowhere else.
+    const http = (yield* HttpClient.HttpClient).pipe(
+      HttpClient.transform((response) =>
+        Effect.provideService(response, FetchHttpClient.RequestInit, {
+          redirect: "manual",
+        }),
+      ),
+    );
     return Hub.of({
       health: Effect.fn("Hub.health")(function* (hub: HubAddress) {
         const response = yield* http
@@ -278,7 +299,7 @@ export const layer: Layer.Layer<Hub> = Layer.effect(
             request.pipe(
               HttpClientRequest.setHeaders({
                 "x-cota-key": Redacted.value(key),
-                "x-cota-machine": tagOf(machine),
+                ...headerOf("x-cota-machine", machine),
               }),
             ),
           );

@@ -36,7 +36,7 @@ code:
 | `cota doctor [--json]` | Runs every check (Doctor) | 0, or 1 when a check failed |
 | `cota hub-key keyed` | Prints the keyed hub key, for Pi's configuration to run | 0, or 1 without one |
 | `cota memory key`, `cota memory get <path> [<name>=<value>…]`, `cota memory sql`, `cota memory transcript <session>` or `--request <id>`, with `[--from <n>] [--entries <n>] [--cut <n>]` | Keeps the machine's reader key, or reads the request log with it, for the memory skill (`docs/specs/memory-skill/spec.md`, `cota memory`) | 0, 1 |
-| `cota tasks get <path> [<name>=<value>…]`, `cota tasks send <method> <path>`, `cota tasks session` | Reads or changes the owner's tasks with the machine's reader key, naming the session the client gives, for the tasks skill (`docs/specs/tasks/spec.md`, `cota tasks` and the tasks skill) | 0, 1 |
+| `cota tasks get <path> [<name>=<value>…]`, `cota tasks send <method> <path>`, `cota tasks session` | Reads or changes the owner's tasks with the machine's reader key, naming the session the client gives, for the tasks skill (`docs/specs/tasks/spec.md`, `cota tasks` and the tasks skill) | 0, 1, 2 |
 | `cota --version` | Prints its version | 0 |
 | `cota --help`, `cota help` | Prints how to use it, on standard output | 0 |
 

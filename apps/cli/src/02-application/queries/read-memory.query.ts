@@ -121,7 +121,7 @@ export const layer: Layer.Layer<
         if (answered.status === 401) {
           return yield* refuse(problemOf(address, new HubKeyUnknown()));
         }
-        if (answered.status >= 400) {
+        if (answered.status >= 300) {
           return yield* refuse(
             problemOf(
               address,

@@ -19,7 +19,7 @@ cota tasks get /api/tasks
 
 It answers `{"tasks":[…]}`. If it says `cota: this machine keeps no reader key`, or `has not joined a hub`, or `does not know this machine's reader key`, tell the owner once that tasks are not kept from this machine (they give it a reader key with `cota memory key`), and go on with your work without them.
 
-`cota tasks get <path> [<name>=<value>…]` reads, and `cota tasks send <POST|PATCH|PUT|DELETE> <path>` changes, with the JSON body on standard input. Both print the hub's answer (JSON, as the hub gave it, or nothing for a removal) on standard output and every problem on stderr as a line starting `cota: `, and exit 0 when the hub answered with success and 1 otherwise. A problem of the hub's is `cota: the hub answered <status>: <its problem>`, whose `type` and `detail` say what was wrong. `cota tasks send` names the session you run in on each change, which your client tells it; `cota tasks session` prints that id.
+`cota tasks get <path> [<name>=<value>…]` reads, and `cota tasks send <POST|PATCH|PUT|DELETE> <path>` changes, with the JSON body on standard input. Both print the hub's answer (JSON, as the hub gave it, or nothing for a removal) on standard output and every problem on stderr as a line starting `cota: `, and exit 0 when the hub answered with success, 1 otherwise, and 2 when the command was used wrongly (a path that is not a tasks' endpoint, a method that changes nothing). A problem of the hub's is `cota: the hub answered <status>: <its problem>`, whose `type` and `detail` say what was wrong. `cota tasks send` names the session you run in on each change, which your client tells it; `cota tasks session` prints that id.
 
 ## What a task is
 
@@ -126,6 +126,8 @@ A backfill makes the tasks of the owner's past work from the request log, so the
    cota memory get /api/sessions from=2026-11-02T00:00:00Z to=2026-11-09T00:00:00Z limit=200
    ```
 
+   The answer's `total` says how many there are; while you have read fewer, read on with `offset` (`offset=200`, then `offset=400`), or split the stretch into days.
+
 3. **Find the pull requests and issues each session wrote of**, in what its model wrote (a link in the owner's instructions or a prompt is in every session):
 
    ```sh
@@ -141,7 +143,7 @@ A backfill makes the tasks of the owner's past work from the request log, so the
 
    Read a session's transcript (`cota memory transcript <session>`) when its title, first prompt and links do not say what it was for.
 4. **Group the sessions into pieces of work**: sessions that served one pull request or one issue are one task; a stack of pull requests for one aim is one task with a subtask each. Sessions that only asked questions are no task. Where you cannot tell, leave the session unfiled.
-5. **Make each task**, or use the one that exists, with the status the work has now: `done` for merged or finished work, `in-progress` for work still open. Attach its links, then file each of its sessions **without** `move`: a `409` means it is filed already, by the owner or a backfill before you, and stays where it is.
+5. **Make each task**, or use the one that exists, with the status the work has now: `done` for merged or finished work, `in-progress` for work still open. Attach each of its links that it does not have already (the hub keeps a second copy of a URL attached twice), then file each of its sessions **without** `move`: a `409` means it is filed already, by the owner or a backfill before you, and stays where it is.
 6. **Tell the owner what you made**: the numbers and titles of the tasks, how many sessions you filed, and the sessions you left unfiled and why. They read the rest in the history, under your session.
 
 ## What you must never do

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Harness from "@cota/hub/harness";
 import { expect, layer } from "@effect/vitest";
@@ -236,6 +236,7 @@ layer(Harness.layer())("cota tasks against a whole hub", (it) => {
 
           for (const argv of [
             ["tasks", "get", "/api/sessions"],
+            ["tasks", "get", "/api/tasks/..\\sessions"],
             ["tasks", "get", "/api/tasks?status=done"],
             ["tasks", "send", "GET", "/api/tasks"],
             ["tasks", "send", "POST", "/api/session-titles"],
@@ -266,5 +267,95 @@ layer(Harness.layer())("cota tasks against a whole hub", (it) => {
         });
       }),
     ),
+  );
+  it.effect(
+    "names no machine when its name cannot be written in a header, and still changes the task",
+    () =>
+      onAMachine((on) =>
+        Effect.gen(function* () {
+          const hub = yield* Harness.hubUrl;
+          const joining = yield* cota(on, ["join", hub, "--machine", "東京"], {
+            input: [subscriptionKey],
+          });
+          expect(joining.status).toBe(0);
+          yield* cota(on, ["memory", "key"], { input: [readerKey] });
+          const made = yield* cota(
+            on,
+            ["tasks", "send", "POST", "/api/tasks"],
+            {
+              input: ['{ "title": "From Tokyo" }'],
+              variables: outside,
+            },
+          );
+          expect(made.status).toBe(0);
+          const { number }: { readonly number: number } = JSON.parse(made.out);
+          const history = yield* cota(on, [
+            "tasks",
+            "get",
+            "/api/task-changes",
+            `task=${number}`,
+          ]);
+          expect(JSON.parse(history.out).changes).toMatchObject([
+            { what: "task", machine: null },
+          ]);
+          expect(
+            (yield* cota(on, ["memory", "get", "/api/machine"])).status,
+          ).toBe(0);
+        }),
+      ),
+  );
+
+  it.effect(
+    "answers a redirect as a problem and never follows it, so the reader key reaches no other address",
+    () =>
+      onAMachine((on) =>
+        Effect.gen(function* () {
+          yield* keepingTasks(on);
+          const reached: Array<string | null> = [];
+          const elsewhere = Bun.serve({
+            port: 0,
+            fetch: (request) => {
+              reached.push(request.headers.get("x-cota-key"));
+              return new Response("{}");
+            },
+          });
+          const redirecting = Bun.serve({
+            port: 0,
+            fetch: (request) =>
+              new Response(null, {
+                status: 307,
+                headers: {
+                  location: `http://127.0.0.1:${elsewhere.port}${new URL(request.url).pathname}`,
+                },
+              }),
+          });
+          yield* Effect.addFinalizer(() =>
+            Effect.promise(async () => {
+              await elsewhere.stop(true);
+              await redirecting.stop(true);
+            }),
+          );
+          const file = join(on.configuration, "config.toml");
+          writeFileSync(
+            file,
+            readFileSync(file, "utf8").replace(
+              /^hub = ".*"$/m,
+              `hub = "http://127.0.0.1:${redirecting.port}"`,
+            ),
+          );
+          for (const [argv, input] of [
+            [["tasks", "get", "/api/tasks"], []],
+            [["tasks", "send", "POST", "/api/tasks"], ['{ "title": "Lost" }']],
+            [["memory", "get", "/api/machine"], []],
+            [["memory", "sql"], ["SELECT 1"]],
+          ] as const) {
+            const asked = yield* cota(on, argv, { input, variables: outside });
+            expect(asked.status).toBe(1);
+            expect(asked.out).toBe("");
+            expect(asked.err).toMatch(/^cota: the hub answered 307: /);
+          }
+          expect(reached).toEqual([]);
+        }),
+      ),
   );
 });
