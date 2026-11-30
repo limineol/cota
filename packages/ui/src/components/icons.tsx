@@ -3,6 +3,7 @@ import {
   AppWindow as AppWindowNode,
   ArrowDown as ArrowDownNode,
   ArrowRight as ArrowRightNode,
+  ArrowUpDown as ArrowUpDownNode,
   ArrowUp as ArrowUpNode,
   ArrowUpRight as ArrowUpRightNode,
   BookOpen as BookOpenNode,
@@ -23,11 +24,14 @@ import {
   ExternalLink as ExternalLinkNode,
   FileText as FileTextNode,
   FolderGit2 as FolderGit2Node,
+  GitPullRequest as GitPullRequestNode,
   History as HistoryNode,
   type IconNode,
   Image as ImageNode,
   KeyRound as KeyRoundNode,
   LayoutGrid as LayoutGridNode,
+  Link as LinkNode,
+  ListChecks as ListChecksNode,
   List as ListNode,
   LoaderCircle as LoaderCircleNode,
   LogOut as LogOutNode,
@@ -38,6 +42,7 @@ import {
   Moon as MoonNode,
   PanelLeftClose as PanelLeftCloseNode,
   PanelLeftOpen as PanelLeftOpenNode,
+  Pencil as PencilNode,
   Play as PlayNode,
   Plus as PlusNode,
   RefreshCw as RefreshCwNode,
@@ -93,6 +98,7 @@ export const AppWindow = icon(AppWindowNode);
 export const ArrowDown = icon(ArrowDownNode);
 export const ArrowRight = icon(ArrowRightNode);
 export const ArrowUp = icon(ArrowUpNode);
+export const ArrowUpDown = icon(ArrowUpDownNode);
 export const ArrowUpRight = icon(ArrowUpRightNode);
 export const BookOpen = icon(BookOpenNode);
 export const Box = icon(BoxNode);
@@ -112,11 +118,14 @@ export const CornerDownRight = icon(CornerDownRightNode);
 export const ExternalLink = icon(ExternalLinkNode);
 export const FileText = icon(FileTextNode);
 export const FolderGit2 = icon(FolderGit2Node);
+export const GitPullRequest = icon(GitPullRequestNode);
 export const History = icon(HistoryNode);
 export const ImageIcon = icon(ImageNode);
 export const KeyRound = icon(KeyRoundNode);
 export const LayoutGrid = icon(LayoutGridNode);
+export const Link = icon(LinkNode);
 export const List = icon(ListNode);
+export const ListChecks = icon(ListChecksNode);
 export const LoaderCircle = icon(LoaderCircleNode);
 export const LogOut = icon(LogOutNode);
 export const Menu = icon(MenuNode);
@@ -126,6 +135,7 @@ export const Monitor = icon(MonitorNode);
 export const Moon = icon(MoonNode);
 export const PanelLeftClose = icon(PanelLeftCloseNode);
 export const PanelLeftOpen = icon(PanelLeftOpenNode);
+export const Pencil = icon(PencilNode);
 export const Play = icon(PlayNode);
 export const Plus = icon(PlusNode);
 export const RefreshCw = icon(RefreshCwNode);

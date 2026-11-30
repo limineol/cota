@@ -96,7 +96,7 @@ Reading activity reads one output item of each session listed, `m`'s last (the r
 
 ## The board
 
-The board lists every task that is not removed, in rank order, done and dropped ones after the rest unless the owner shows them in place, each with:
+The board lists every task that is not removed, grouped by status (in progress, to do, done, dropped), each group in rank order, each task with:
 
 - its number, title and status;
 - its subtasks in rank order, each with the same;

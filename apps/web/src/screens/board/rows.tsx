@@ -1,20 +1,28 @@
-import { CornerDownRight } from "@cota/ui/components/icons";
+import { ActivityBadge, ActivityCount } from "@cota/ui/components/activity";
+import {
+  Check,
+  GitPullRequest,
+  Link as LinkIcon,
+} from "@cota/ui/components/icons";
+import { type Logo, ProviderLogo } from "@cota/ui/components/provider-logo";
 import { Skeleton } from "@cota/ui/components/skeleton";
 import {
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableLabel,
-  TableRow,
-  TableSecondary,
-} from "@cota/ui/components/table";
+  LinkChip,
+  ReadyFlag,
+  TaskNumber,
+  TaskRow,
+  TaskRowLine,
+  TaskRowNote,
+  TaskTitle,
+} from "@cota/ui/components/task-list";
+import { TaskStatus } from "@cota/ui/components/task-status";
+import { TodoMeter } from "@cota/ui/components/todo-meter";
 import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import {
-  type Activity,
   activities,
-  isWaiting,
   type Progress,
+  type Status,
   type Tally,
 } from "#shared/domain/board.ts";
 import { ago } from "#shared/domain/quantities.ts";
@@ -25,7 +33,7 @@ import { activityCounted, activityWord, statusWord } from "./words.ts";
 
 const longest = 160;
 
-const readyWord = "Ready to set done";
+export const readyWord = "Ready to set done";
 
 /** A session's title, the first line of its first prompt without one, or that it has neither. */
 export const sessionHeading = (session: BoardSession) => {
@@ -67,6 +75,12 @@ export const todosText = (tally: Tally) => {
     : `${own} · ${theirs} in subtasks`;
 };
 
+/** A task's todos and its subtasks' together, for its meter. */
+const allTodos = (tally: Tally): Progress => ({
+  ticked: tally.todos.ticked + tally.subtaskTodos.ticked,
+  all: tally.todos.all + tally.subtaskTodos.all,
+});
+
 /** The first start and the last end of some sessions' requests, or nothing when they have none. */
 export const datesOf = (sessions: ReadonlyArray<BoardSession>) =>
   sessions.length === 0
@@ -76,72 +90,55 @@ export const datesOf = (sessions: ReadonlyArray<BoardSession>) =>
         end: Math.max(...sessions.map(({ endedAt }) => millis(endedAt))),
       };
 
-export function TasksHead(props: { readonly first: string }) {
+/** A task's status as its mark, named in words for assistive technology. */
+export function StatusMark(props: { readonly status: Status }) {
+  return <TaskStatus status={props.status} label={statusWord[props.status]} />;
+}
+
+/** A status's mark beside its word, which names it. */
+export function StatusBeside(props: { readonly status: Status }) {
+  return <TaskStatus status={props.status} />;
+}
+
+const pullRequest = /\/pull\/\d+/;
+
+/** What a task links to, as chips: a pull request with its mark, anything else with a link's. */
+export function LinkChips(props: { readonly links: BoardSubtask["links"] }) {
   return (
-    <TableHeader from="md">
-      <TableRow>
-        <TableHead scope="col">{props.first}</TableHead>
-        <TableHead scope="col" from="md">
-          Status
-        </TableHead>
-        <TableHead scope="col" numeric from="lg">
-          Todos
-        </TableHead>
-        <TableHead scope="col" from="xl">
-          Sessions
-        </TableHead>
-        <TableHead scope="col" numeric from="md">
-          Last request
-        </TableHead>
-      </TableRow>
-    </TableHeader>
+    <For each={props.links} keyed={(link) => link.id}>
+      {(link) => (
+        <LinkChip
+          href={link().url}
+          target="_blank"
+          rel="noreferrer"
+          title={link().url}
+          icon={
+            pullRequest.test(link().url) ? <GitPullRequest /> : <LinkIcon />
+          }
+        >
+          {link().label !== "" ? link().label : link().shown}
+        </LinkChip>
+      )}
+    </For>
   );
 }
 
-/** A task's or subtask's number, title, links, and below the panel's middle width what its other columns say. */
-function TitleCell(props: {
-  readonly item: BoardSubtask;
-  readonly subtask: boolean;
-  readonly summary: string;
+/** A tally's sessions as a dot and a number for each activity, those waiting on the owner first. */
+export function ActivityCounts(props: {
+  readonly sessions: Tally["sessions"];
 }) {
   return (
-    <TableCell class="w-full max-w-0">
-      <span
-        class={`flex min-w-0 items-center gap-2 ${props.subtask ? "pl-6" : ""}`}
-      >
-        <Show when={props.subtask}>
-          <span class="flex shrink-0 text-text-3">
-            <CornerDownRight aria-hidden="true" class="size-3.5" />
-          </span>
-        </Show>
-        <span class="shrink-0 text-text-3 tabular-nums">
-          #{props.item.number}
-        </span>
-        <TableLabel
-          render={(rendered) => (
-            <Link
-              {...rendered}
-              to="/board/$task"
-              params={{ task: String(props.item.number) }}
-            />
-          )}
-        >
-          {props.item.title}
-        </TableLabel>
-        <For each={props.item.links}>
-          {(link) => (
-            <span class="hidden shrink-0 text-sm text-text-3 @2xl/panel:inline">
-              {link.shown}
-            </span>
-          )}
-        </For>
-      </span>
-      <TableSecondary
-        class={`@2xl/panel:hidden ${props.subtask ? "ml-6" : ""}`}
-      >
-        {props.summary}
-      </TableSecondary>
-    </TableCell>
+    <span class="flex items-center gap-3">
+      <For each={activities.filter((activity) => props.sessions[activity] > 0)}>
+        {(activity) => (
+          <ActivityCount
+            activity={activity}
+            count={props.sessions[activity]}
+            label={`${counted(props.sessions[activity])} ${activityCounted[activity]}`}
+          />
+        )}
+      </For>
+    </span>
   );
 }
 
@@ -150,18 +147,20 @@ function LastRequest(props: {
   readonly now: number;
 }) {
   return (
-    <Show when={props.dates} fallback={<span class="text-text-3">None</span>}>
-      {(dates) => (
-        <span title={stretch(dates().start, dates().end, props.now)}>
-          {ago(props.now - dates().end)}
-        </span>
-      )}
-    </Show>
+    <span class="w-16 text-right whitespace-nowrap">
+      <Show when={props.dates} fallback={<span class="text-text-3">—</span>}>
+        {(dates) => (
+          <span title={stretch(dates().start, dates().end, props.now)}>
+            {ago(props.now - dates().end)}
+          </span>
+        )}
+      </Show>
+    </span>
   );
 }
 
-/** One row of the board: a task, or a subtask under its task, with what is counted of it. */
-export function TaskRow(props: {
+/** One task or subtask on the board: its mark, number, title and links, then its sessions, todos and last request. */
+export function TaskItemRow(props: {
   readonly item: BoardSubtask;
   readonly subtask: boolean;
   readonly tally: Tally;
@@ -171,11 +170,11 @@ export function TaskRow(props: {
   readonly ready?: boolean;
 }) {
   const todos = () => todosText(props.tally);
+  const meter = () => allTodos(props.tally);
   const dates = () => datesOf(props.sessions);
   const summary = () =>
     [
       statusWord[props.item.status],
-      props.ready ? readyWord : null,
       todos() === null ? null : `todos ${todos()}`,
       sessionsText(props.tally.sessions),
       ...(() => {
@@ -186,42 +185,91 @@ export function TaskRow(props: {
       .filter((part) => part !== null)
       .join(" · ");
   return (
-    <TableRow>
-      <TitleCell
-        item={props.item}
-        subtask={props.subtask}
-        summary={summary()}
-      />
-      <TableCell from="md" class="whitespace-nowrap">
-        {statusWord[props.item.status]}
+    <TaskRow
+      under={props.subtask}
+      aside={
+        <>
+          <ActivityCounts sessions={props.tally.sessions} />
+          <span class="flex w-28 justify-end" title={todos() ?? undefined}>
+            <Show
+              when={meter().all > 0}
+              fallback={<span class="text-text-3">No todos</span>}
+            >
+              <TodoMeter
+                ticked={meter().ticked}
+                all={meter().all}
+                label="Todos ticked"
+              />
+            </Show>
+          </span>
+          <LastRequest dates={dates()} now={props.now} />
+        </>
+      }
+    >
+      <TaskRowLine>
+        <StatusMark status={props.item.status} />
+        <TaskNumber>#{props.item.number}</TaskNumber>
+        <TaskTitle
+          quiet={props.item.status === "dropped"}
+          render={(rendered) => (
+            <Link
+              {...rendered}
+              to="/board/$task"
+              params={{ task: String(props.item.number) }}
+            />
+          )}
+        >
+          {props.item.title}
+        </TaskTitle>
         <Show when={props.ready}>
-          <TableSecondary>{readyWord}</TableSecondary>
+          <ReadyFlag>
+            <Check aria-hidden="true" class="size-3" />
+            {readyWord}
+          </ReadyFlag>
         </Show>
-      </TableCell>
-      <TableCell numeric from="lg">
-        {todos() ?? <span class="text-text-3">None</span>}
-      </TableCell>
-      <TableCell from="xl" class="whitespace-nowrap">
-        {sessionsText(props.tally.sessions)}
-      </TableCell>
-      <TableCell numeric from="md">
-        <LastRequest dates={dates()} now={props.now} />
-      </TableCell>
-    </TableRow>
+        <span class="hidden min-w-0 items-center gap-1.5 @3xl/panel:flex">
+          <LinkChips links={props.item.links} />
+        </span>
+      </TaskRowLine>
+      <TaskRowNote class="@2xl/panel:hidden">{summary()}</TaskRowNote>
+    </TaskRow>
   );
 }
 
-/** Where a session ran: its first client, machine and project. */
+const clientLogos: ReadonlyMap<string, Logo> = new Map([
+  ["claude-code", "claude"],
+  ["codex", "openai"],
+  ["opencode", "opencode"],
+]);
+
+const dot = () => (
+  <span aria-hidden="true" class="text-border-strong">
+    ·
+  </span>
+);
+
+/** Where a session ran: its first client with its logo, machine and project. */
 function Where(props: { readonly session: BoardSession }) {
   return (
     <>
       <Show when={props.session.clients[0]}>
-        {(client) => <Name kind="client" value={client()} />}
+        {(client) => (
+          <span class="flex items-center gap-1.5">
+            <Show when={clientLogos.get(client())}>
+              {(logo) => (
+                <span class="flex size-3.5 shrink-0 text-text-2">
+                  <ProviderLogo logo={logo()} />
+                </span>
+              )}
+            </Show>
+            <Name kind="client" value={client()} />
+          </span>
+        )}
       </Show>
       <Show when={props.session.machines[0]}>
         {(machine) => (
           <>
-            {" on "}
+            {dot()}
             <Name kind="machine" value={machine()} />
           </>
         )}
@@ -229,8 +277,10 @@ function Where(props: { readonly session: BoardSession }) {
       <Show when={props.session.projects[0]}>
         {(project) => (
           <>
-            {" in "}
-            <Name kind="project" value={project()} />
+            {dot()}
+            <span class="font-mono text-xs">
+              <Name kind="project" value={project()} />
+            </span>
           </>
         )}
       </Show>
@@ -238,115 +288,79 @@ function Where(props: { readonly session: BoardSession }) {
   );
 }
 
-const activityOf = (session: BoardSession): Activity => session.activity;
-
-/** A session's row under its task, or in a list of its own: what it is doing, its title, where it ran and when it last asked. */
+/** A session's row, under its task or in a list of its own: its title, where it ran, what it is doing and when it last asked. */
 export function SessionRow(props: {
   readonly session: BoardSession;
   readonly under: boolean;
   readonly now: number;
 }) {
   const ended = () => millis(props.session.endedAt);
-  const waiting = () => isWaiting(activityOf(props.session));
+  const badge = () => (
+    <ActivityBadge activity={props.session.activity}>
+      {activityWord[props.session.activity]}
+    </ActivityBadge>
+  );
+  const time = () => (
+    <span
+      class="w-16 text-right whitespace-nowrap"
+      title={when(ended(), props.now)}
+    >
+      {ago(props.now - ended())}
+    </span>
+  );
   return (
-    <TableRow>
-      <TableCell class="w-full max-w-0">
-        <span
-          class={`flex min-w-0 items-center gap-2 ${props.under ? "pl-6" : ""}`}
+    <TaskRow
+      under={props.under}
+      aside={
+        <>
+          {badge()}
+          {time()}
+        </>
+      }
+    >
+      <TaskRowLine>
+        <TaskTitle
+          render={(rendered) => (
+            <Link
+              {...rendered}
+              to="/sessions/$session"
+              params={{ session: props.session.id }}
+            />
+          )}
         >
-          <Show when={props.under}>
-            <span class="flex shrink-0 text-text-3">
-              <CornerDownRight aria-hidden="true" class="size-3.5" />
-            </span>
-          </Show>
-          <span
-            class={`shrink-0 whitespace-nowrap @2xl/panel:hidden ${waiting() ? "font-medium text-text" : ""}`}
-          >
-            {activityWord[activityOf(props.session)]}
-          </span>
-          <TableLabel
-            render={(rendered) => (
-              <Link
-                {...rendered}
-                to="/sessions/$session"
-                params={{ session: props.session.id }}
-              />
-            )}
-          >
-            {sessionHeading(props.session)}
-          </TableLabel>
-        </span>
-        <TableSecondary class={props.under ? "ml-6" : undefined}>
+          {sessionHeading(props.session)}
+        </TaskTitle>
+      </TaskRowLine>
+      <TaskRowNote>
+        <span class="flex min-w-0 flex-wrap items-center gap-x-1.5">
           <Where session={props.session} />
-        </TableSecondary>
-      </TableCell>
-      <TableCell from="md" class="whitespace-nowrap">
-        <span class={waiting() ? "font-medium text-text" : undefined}>
-          {activityWord[activityOf(props.session)]}
         </span>
-      </TableCell>
-      <TableCell numeric from="md">
-        <span title={when(ended(), props.now)}>{ago(props.now - ended())}</span>
-      </TableCell>
-    </TableRow>
-  );
-}
-
-export function SessionsHead(props: {
-  readonly first: string;
-  readonly second: string;
-}) {
-  return (
-    <TableHeader from="md">
-      <TableRow>
-        <TableHead scope="col">{props.first}</TableHead>
-        <TableHead scope="col" from="md">
-          {props.second}
-        </TableHead>
-        <TableHead scope="col" numeric from="md">
-          Last request
-        </TableHead>
-      </TableRow>
-    </TableHeader>
-  );
-}
-
-/** A task's row in the waiting view, over its sessions that wait on the owner. */
-export function WaitingTaskRow(props: { readonly task: BoardSubtask }) {
-  return (
-    <TableRow>
-      <TitleCell
-        item={props.task}
-        subtask={false}
-        summary={statusWord[props.task.status]}
-      />
-      <TableCell from="md" class="whitespace-nowrap">
-        {statusWord[props.task.status]}
-      </TableCell>
-      <TableCell numeric from="md" />
-    </TableRow>
+        <span class="flex items-center gap-2 @2xl/panel:hidden">
+          {badge()}
+          <span>{ago(props.now - ended())}</span>
+        </span>
+      </TaskRowNote>
+    </TaskRow>
   );
 }
 
 /** A row held while the board loads, shaped like a task's. */
 export function TaskSkeleton() {
   return (
-    <TableRow aria-hidden="true">
-      <TableCell class="w-full max-w-0">
+    <TaskRow
+      aria-hidden="true"
+      aside={
+        <>
+          <Skeleton class="w-16" />
+          <Skeleton class="w-20" />
+          <Skeleton class="w-12" />
+        </>
+      }
+    >
+      <TaskRowLine>
+        <Skeleton class="size-3.5" />
         <Skeleton class="h-3.5 w-3/5" />
-      </TableCell>
-      <TableCell from="md">
-        <Skeleton class="w-16" />
-      </TableCell>
-      <TableCell numeric from="lg">
-        <Skeleton class="ml-auto w-10" />
-      </TableCell>
-      <TableCell from="xl">
-        <Skeleton class="w-24" />
-      </TableCell>
-      <TableCell numeric from="md">
-        <Skeleton class="ml-auto w-12" />
-      </TableCell>
-    </TableRow>
+      </TaskRowLine>
+    </TaskRow>
   );
 }

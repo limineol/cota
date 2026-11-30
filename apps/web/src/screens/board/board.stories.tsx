@@ -7,18 +7,22 @@ import {
   loadingBoard,
   nothingWaiting,
 } from "#stories/board.ts";
-import { locationShown, page } from "#stories/page.tsx";
+import { page } from "#stories/page.tsx";
 
 const meta = { title: "Screens/Board" } satisfies Meta;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const rowTexts = (table: HTMLElement) =>
-  within(table)
-    .getAllByRole("row")
-    .slice(1)
+const rowTexts = (region: HTMLElement) =>
+  within(region)
+    .getAllByRole("listitem")
     .map((row) => row.textContent ?? "");
+
+const headings = (region: HTMLElement) =>
+  within(region)
+    .getAllByRole("heading", { level: 2 })
+    .map((heading) => heading.textContent ?? "");
 
 export const WaitingOnYou: Story = {
   ...page("/board", boardOfSix),
@@ -26,19 +30,21 @@ export const WaitingOnYou: Story = {
     await expect(
       await canvas.findByText("4 tasks open, 2 waiting on you"),
     ).toBeVisible();
-    const waiting = canvas.getByRole("table", { name: "Waiting on you" });
+    const waiting = canvas.getByRole("region", { name: "Waiting on you" });
+    const tasks = headings(waiting);
+    await expect(tasks).toHaveLength(2);
+    await expect(tasks[0]).toMatch(/#12Retry failed webhooks$/);
+    await expect(tasks[1]).toMatch(/#4Resize images off the request path$/);
     const rows = rowTexts(waiting);
-    await expect(rows).toHaveLength(5);
-    await expect(rows[0]).toMatch(/^#12Retry failed webhooks/);
-    await expect(rows[1]).toMatch(/Asked you.*Retry the webhook sender/);
-    await expect(rows[2]).toMatch(/Stalled.*Back off when the receiver/);
-    await expect(rows[3]).toMatch(/^#4Resize images/);
-    await expect(rows[4]).toMatch(/Asked you.*Resize uploads in a worker/);
-    const unfiled = canvas.getByRole("table", { name: "Filed nowhere" });
+    await expect(rows).toHaveLength(3);
+    await expect(rows[0]).toMatch(/^Retry the webhook sender.*Asked you/);
+    await expect(rows[1]).toMatch(/^Back off when the receiver.*Stalled/);
+    await expect(rows[2]).toMatch(/^Resize uploads in a worker.*Asked you/);
+    const unfiled = canvas.getByRole("region", { name: "Filed nowhere" });
     const nowhere = rowTexts(unfiled);
     await expect(nowhere).toHaveLength(2);
-    await expect(nowhere[0]).toMatch(/Asked you.*staging deploy/);
-    await expect(nowhere[1]).toMatch(/Stalled.*Rename the billing tables/);
+    await expect(nowhere[0]).toMatch(/staging deploy.*Asked you/);
+    await expect(nowhere[1]).toMatch(/Rename the billing tables.*Stalled/);
     await expect(
       within(waiting).getByRole("link", { name: "Retry failed webhooks" }),
     ).toHaveAttribute("href", "/board/12");
@@ -48,9 +54,15 @@ export const WaitingOnYou: Story = {
 export const AllTasks: Story = {
   ...page("/board?view=all", boardOfSix),
   play: async ({ canvas }) => {
-    const tasks = await canvas.findByRole("table", { name: "Tasks" });
+    const tasks = await canvas.findByRole("region", { name: "Every task" });
+    await expect(headings(tasks)).toEqual([
+      "In progress",
+      "To do",
+      "Done",
+      "Dropped",
+    ]);
     const rows = rowTexts(tasks);
-    await expect(rows.map((row) => row.match(/^#(\d+)/)?.[1])).toEqual([
+    await expect(rows.map((row) => row.match(/#(\d+)/)?.[1])).toEqual([
       "12",
       "13",
       "15",
@@ -66,32 +78,6 @@ export const AllTasks: Story = {
     await expect(rows[2]).toMatch(/Ready to set done/);
     await expect(rows[0]).not.toMatch(/Ready to set done/);
     await expect(canvas.getByText("6 tasks, 4 open")).toBeVisible();
-  },
-};
-
-export const DoneInPlace: Story = {
-  ...page("/board?view=all", boardOfSix),
-  play: async ({ canvas, userEvent }) => {
-    await canvas.findByRole("table", { name: "Tasks" });
-    await userEvent.click(
-      canvas.getByRole("switch", { name: "Done and dropped in place" }),
-    );
-    await expect(locationShown().search).toEqual({
-      view: "all",
-      closed: "in-place",
-    });
-    const rows = rowTexts(canvas.getByRole("table", { name: "Tasks" }));
-    await expect(rows.map((row) => row.match(/^#(\d+)/)?.[1])).toEqual([
-      "2",
-      "12",
-      "13",
-      "15",
-      "16",
-      "17",
-      "4",
-      "7",
-      "9",
-    ]);
   },
 };
 

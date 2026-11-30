@@ -20,8 +20,8 @@ export const ATask: Story = {
       "href",
       "https://github.com/acme/api/pull/88",
     );
-    const sessions = canvas.getByRole("table", { name: "Sessions" });
-    await expect(within(sessions).getAllByRole("row")).toHaveLength(4);
+    const sessions = canvas.getByRole("list", { name: "Sessions" });
+    await expect(within(sessions).getAllByRole("listitem")).toHaveLength(3);
     await expect(
       await canvas.findByText(/ticked “Cap the retries”/),
     ).toBeVisible();
@@ -76,9 +76,13 @@ export const OffersDone: Story = {
 export const ASubtask: Story = {
   ...page("/board/13", boardOfSix),
   play: async ({ canvas }) => {
-    await expect(
-      await canvas.findByRole("link", { name: "#12 Retry failed webhooks" }),
-    ).toHaveAttribute("href", "/board/12");
+    const parents = await canvas.findAllByRole("link", {
+      name: "#12 Retry failed webhooks",
+    });
+    for (const parent of parents) {
+      await expect(parent).toHaveAttribute("href", "/board/12");
+    }
+    await expect(canvas.getByText("A subtask of")).toBeVisible();
   },
 };
 

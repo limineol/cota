@@ -2,9 +2,9 @@ import { describe, expect, it } from "@effect/vitest";
 import { Arbitrary, Schema } from "effect";
 import {
   type Activity,
+  grouped,
   type Item,
   offersDone,
-  ordered,
   type Status,
   type TaskItem,
   tallyOf,
@@ -109,6 +109,14 @@ const activitiesOf = Arbitrary.array(
   }),
 );
 
+/** The order of the board's groups, as the dashboard spec says, apart from the code under test. */
+const boardStatuses: ReadonlyArray<Status> = [
+  "in-progress",
+  "todo",
+  "done",
+  "dropped",
+];
+
 /** Done and dropped, as the tasks spec says, apart from the code under test. */
 const isClosed = (status: Status) => status === "done" || status === "dropped";
 
@@ -118,21 +126,22 @@ const sorted = (values: ReadonlyArray<string>) =>
 
 describe("the board", () => {
   it.prop(
-    "V48: tasks are in rank order, the done and dropped after the rest unless shown in place, each task's subtasks in rank order",
-    [tasksOf, Arbitrary.schema(Schema.Boolean)],
-    ([tasks, inPlace]) => {
-      const shown = ordered(tasks, inPlace);
-      expect(sorted(ranks(shown))).toEqual(sorted(ranks(tasks)));
-      const open = shown.filter((task) => !isClosed(task.status));
-      const closed = shown.filter((task) => isClosed(task.status));
-      if (inPlace) {
-        expect(ranks(shown)).toEqual(sorted(ranks(tasks)));
-      } else {
-        expect(ranks(shown)).toEqual([
-          ...sorted(ranks(open)),
-          ...sorted(ranks(closed)),
-        ]);
+    "V48: the board groups the tasks by status, in progress, to do, done, dropped, with no group empty, each in rank order with its subtasks in rank order",
+    [tasksOf],
+    ([tasks]) => {
+      const groups = grouped(tasks);
+      expect(groups.map(({ status }) => status)).toEqual(
+        boardStatuses.filter((status) =>
+          tasks.some((task) => task.status === status),
+        ),
+      );
+      for (const group of groups) {
+        expect(ranks(group.tasks)).toEqual(
+          sorted(ranks(tasks.filter((task) => task.status === group.status))),
+        );
       }
+      const shown = groups.flatMap((group) => group.tasks);
+      expect(sorted(ranks(shown))).toEqual(sorted(ranks(tasks)));
       for (const task of shown) {
         const given = tasks.find(({ number }) => number === task.number);
         expect(ranks(task.subtasks)).toEqual(

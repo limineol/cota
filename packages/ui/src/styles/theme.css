@@ -30,6 +30,9 @@
   --color-danger: var(--danger);
   --color-warn: var(--warn);
   --color-ok: var(--ok);
+  --color-progress: var(--progress);
+  --color-done: var(--done);
+  --color-asked: var(--asked);
   --color-hue: var(--hue);
   --color-hue-track: color-mix(in srgb, var(--hue) 16%, var(--surface-2));
 

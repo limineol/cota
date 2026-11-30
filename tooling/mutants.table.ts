@@ -1043,7 +1043,7 @@ const refusalOnItsRow =
 const poolsThatFit =
   "V46: a select offers every pool of the configuration that speaks the client's protocol and no other, in the configuration's order, and the pool chosen beside them when it is not among them";
 const boardOrder =
-  "V48: tasks are in rank order, the done and dropped after the rest unless shown in place, each task's subtasks in rank order";
+  "V48: the board groups the tasks by status, in progress, to do, done, dropped, with no group empty, each in rank order with its subtasks in rank order";
 const waitingView =
   "V49: the waiting view holds exactly the tasks with a session of their own or a subtask's asked you or stalled, in rank order, each with those sessions, asked you first";
 const taskCounted =
@@ -6458,20 +6458,36 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     killedBy: poolsInOrder,
   },
   {
-    name: "the done and dropped stay in their place",
+    name: "to do is grouped before in progress",
     law: "V48",
     file: board,
-    find: "  if (closedInPlace) return ranked;",
-    replace: "  return ranked;",
+    find: '  "in-progress",\n  "todo",\n  "done",',
+    replace: '  "todo",\n  "in-progress",\n  "done",',
+    killedBy: boardOrder,
+  },
+  {
+    name: "a status with no task has an empty group",
+    law: "V48",
+    file: board,
+    find: "return of.length === 0 ? [] : [{ status, tasks: of }];",
+    replace: "return [{ status, tasks: of }];",
+    killedBy: boardOrder,
+  },
+  {
+    name: "every task is put in every group",
+    law: "V48",
+    file: board,
+    find: ".filter((task) => task.status === status)",
+    replace: ".filter(() => true)",
     killedBy: boardOrder,
   },
   {
     name: "dropped tasks are not closed",
-    law: "V48",
+    law: "V51",
     file: board,
     find: 'status === "done" || status === "dropped"',
     replace: 'status === "done"',
-    killedBy: boardOrder,
+    killedBy: doneOffered,
   },
   {
     name: "tasks are in the reverse of rank order",
@@ -6514,11 +6530,12 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     killedBy: waitingView,
   },
   {
-    name: "the waiting view moves closed tasks last",
+    name: "the waiting view follows the board's groups",
     law: "V49",
     file: board,
-    find: "ordered<S, T>(tasks, true)",
-    replace: "ordered<S, T>(tasks, false)",
+    find: "ordered<S, T>(tasks).flatMap((task) => {",
+    replace:
+      "grouped<S, T>(tasks).flatMap((group) => group.tasks).flatMap((task) => {",
     killedBy: waitingView,
   },
   {

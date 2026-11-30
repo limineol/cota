@@ -37,24 +37,37 @@ export const isWaiting = (activity: Activity) =>
 const byRank = <I extends Item>(a: I, b: I) =>
   a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0;
 
-/**
- * The tasks as the board lists them (V48): in rank order, each with its
- * subtasks in rank order, the done and dropped ones after the rest unless
- * they are shown in place.
- */
+/** The statuses in the order the board groups them: the work under way first, the closed last. */
+export const statusOrder: ReadonlyArray<Status> = [
+  "in-progress",
+  "todo",
+  "done",
+  "dropped",
+];
+
+/** Tasks in rank order, each with its subtasks in rank order. */
 export const ordered = <S extends Item, T extends TaskItem<S>>(
   tasks: ReadonlyArray<T>,
-  closedInPlace: boolean,
-): ReadonlyArray<T> => {
-  const ranked = [...tasks]
+): ReadonlyArray<T> =>
+  [...tasks]
     .sort(byRank)
     .map((task) => ({ ...task, subtasks: [...task.subtasks].sort(byRank) }));
-  if (closedInPlace) return ranked;
-  return [
-    ...ranked.filter((task) => !isClosed(task.status)),
-    ...ranked.filter((task) => isClosed(task.status)),
-  ];
-};
+
+/**
+ * The board's groups (V48): one for each status a task has, in progress,
+ * to do, done and dropped in that order, each holding its tasks in rank
+ * order, each task with its subtasks in rank order.
+ */
+export const grouped = <S extends Item, T extends TaskItem<S>>(
+  tasks: ReadonlyArray<T>,
+): ReadonlyArray<{
+  readonly status: Status;
+  readonly tasks: ReadonlyArray<T>;
+}> =>
+  statusOrder.flatMap((status) => {
+    const of = ordered<S, T>(tasks).filter((task) => task.status === status);
+    return of.length === 0 ? [] : [{ status, tasks: of }];
+  });
 
 /** A task's sessions: its own, then each subtask's in the order given. */
 export const sessionsOf = (task: TaskItem) => [
@@ -75,7 +88,7 @@ export const waitingOn = <S extends Item, T extends TaskItem<S>>(
   readonly task: T;
   readonly waiting: ReadonlyArray<string>;
 }> =>
-  ordered<S, T>(tasks, true).flatMap((task) => {
+  ordered<S, T>(tasks).flatMap((task) => {
     const sessions = sessionsOf(task);
     const waiting = (["asked", "stalled"] as const).flatMap((activity) =>
       sessions.filter((session) => activityOf(session) === activity),

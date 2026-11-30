@@ -16,6 +16,10 @@
   --warn: #8f5300;
   --ok: #1a7346;
 
+  --progress: #b07a00;
+  --done: #6f52d9;
+  --asked: #1a5ec8;
+
   --pool-1: #c75a14;
   --pool-2: #2f7bd6;
   --pool-3: #14855e;
@@ -52,6 +56,10 @@
   --danger: #f26d6a;
   --warn: #e3a54a;
   --ok: #4cc38a;
+
+  --progress: #e0ad35;
+  --done: #8f8cf5;
+  --asked: #4d9cf7;
 
   --pool-1: #d95926;
   --pool-2: #3987e5;

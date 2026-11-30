@@ -1,9 +1,9 @@
+import { ActivityDot } from "@cota/ui/components/activity";
 import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
 import {
   ListPanel,
   ListPanelBody,
   ListPanelFoot,
-  ListPanelHead,
 } from "@cota/ui/components/list-panel";
 import {
   Page,
@@ -13,21 +13,30 @@ import {
 } from "@cota/ui/components/page";
 import { Segmented } from "@cota/ui/components/segmented";
 import { Skeleton } from "@cota/ui/components/skeleton";
-import { SwitchField } from "@cota/ui/components/switch";
-import { Table, TableBody } from "@cota/ui/components/table";
-import { useNavigate, useSearch } from "@tanstack/solid-router";
+import { Stat, StatLabel, StatNote, StatValue } from "@cota/ui/components/stat";
+import {
+  TaskGroup,
+  TaskGroupHead,
+  TaskList,
+  TaskNumber,
+  TaskRows,
+  TaskTitle,
+} from "@cota/ui/components/task-list";
+import { TodoMeter } from "@cota/ui/components/todo-meter";
+import { Link, useNavigate, useSearch } from "@tanstack/solid-router";
 import { createMemo, For, Match, Repeat, Show, Switch } from "solid-js";
 import {
+  grouped,
   isClosed,
   offersDone,
-  ordered,
+  type Status,
   sessionsOf,
   tallyOf,
   waitingOn,
 } from "#shared/domain/board.ts";
 import { NowProvider, useNow } from "#shared/now.tsx";
 import { Problem } from "#shared/problem.tsx";
-import { plural } from "#shared/words.ts";
+import { counted, plural } from "#shared/words.ts";
 import {
   type BoardAnswer,
   type BoardSession,
@@ -36,14 +45,15 @@ import {
   useBoard,
 } from "./queries.ts";
 import {
+  LinkChips,
   SessionRow,
-  SessionsHead,
-  TaskRow,
+  StatusBeside,
+  StatusMark,
+  TaskItemRow,
   TaskSkeleton,
-  TasksHead,
-  WaitingTaskRow,
 } from "./rows.tsx";
 import type { BoardSearch } from "./search.ts";
+import { statusWord } from "./words.ts";
 
 type View = "waiting" | "all";
 
@@ -71,6 +81,8 @@ const sessionsBy = (answer: BoardAnswer) => {
   return { byId, activityOf, of };
 };
 
+type Sessions = ReturnType<typeof sessionsBy>;
+
 export function Board() {
   return (
     <NowProvider>
@@ -86,17 +98,13 @@ function BoardPage() {
   const board = useBoard();
 
   const view = (): View => search().view ?? "waiting";
-  const inPlace = () => search().closed === "in-place";
-  const choose = (change: (previous: BoardSearch) => BoardSearch) =>
-    navigate({ search: change, replace: true, resetScroll: false });
   const chooseView = (next: View) =>
-    choose(({ view: _view, ...rest }) =>
-      next === "waiting" ? rest : { ...rest, view: next },
-    );
-  const chooseInPlace = (on: boolean) =>
-    choose(({ closed: _closed, ...rest }) =>
-      on ? { ...rest, closed: "in-place" } : rest,
-    );
+    navigate({
+      search: (previous: BoardSearch) =>
+        next === "waiting" ? {} : { ...previous, view: next },
+      replace: true,
+      resetScroll: false,
+    });
 
   const sessions = createMemo(() =>
     board.data === undefined ? undefined : sessionsBy(board.data),
@@ -107,10 +115,10 @@ function BoardPage() {
     if (answer === undefined || by === undefined) return [];
     return waitingOn<BoardSubtask, BoardTask>(answer.tasks, by.activityOf);
   });
-  const tasks = createMemo(() =>
+  const groups = createMemo(() =>
     board.data === undefined
       ? []
-      : ordered<BoardSubtask, BoardTask>(board.data.tasks, inPlace()),
+      : grouped<BoardSubtask, BoardTask>(board.data.tasks),
   );
   const open = () =>
     (board.data?.tasks ?? []).filter((task) => !isClosed(task.status)).length;
@@ -144,6 +152,18 @@ function BoardPage() {
         />
       </PageHeader>
 
+      <Show when={board.data}>
+        {(answer) => (
+          <Show when={answer().tasks.length > 0}>
+            <Figures
+              answer={answer()}
+              waiting={waiting()}
+              sessions={sessions()}
+            />
+          </Show>
+        )}
+      </Show>
+
       <Switch>
         <Match when={failed()}>
           <ListPanel aria-label="The board">
@@ -159,50 +179,60 @@ function BoardPage() {
         </Match>
         <Match when={board.data === undefined}>
           <ListPanel aria-label="The board">
-            <ListPanelBody>
-              <Table aria-label="Tasks loading">
-                <TasksHead first="Task" />
-                <TableBody>
+            <TaskList aria-label="Tasks loading">
+              <TaskGroup>
+                <TaskGroupHead>
+                  <Skeleton class="w-24" />
+                </TaskGroupHead>
+                <TaskRows>
                   <Repeat count={skeletonRows}>{() => <TaskSkeleton />}</Repeat>
-                </TableBody>
-              </Table>
-            </ListPanelBody>
+                </TaskRows>
+              </TaskGroup>
+            </TaskList>
           </ListPanel>
         </Match>
         <Match when={view() === "waiting" ? board.data : undefined}>
           {(answer) => (
-            <WaitingView answer={answer()} waiting={waiting()} now={now()} />
+            <WaitingView
+              answer={answer()}
+              waiting={waiting()}
+              sessions={sessions()}
+              now={now()}
+            />
           )}
         </Match>
         <Match when={view() === "all"}>
           <ListPanel aria-label="Every task">
-            <ListPanelHead>
-              <SwitchField checked={inPlace()} onCheckedChange={chooseInPlace}>
-                Done and dropped in place
-              </SwitchField>
-            </ListPanelHead>
-            <ListPanelBody>
-              <Show when={tasks().length > 0} fallback={<NoTasks />}>
-                <Table aria-label="Tasks">
-                  <TasksHead first="Task" />
-                  <For each={tasks()} keyed={(task) => task.number}>
-                    {(task) => (
-                      <TableBody>
-                        <TaskWithSubtasks
-                          task={task()}
-                          now={now()}
-                          sessions={sessions()}
-                        />
-                      </TableBody>
-                    )}
-                  </For>
-                </Table>
-              </Show>
-            </ListPanelBody>
-            <Show when={tasks().length > 0}>
+            <Show when={groups().length > 0} fallback={<NoTasks />}>
+              <TaskList>
+                <For each={groups()} keyed={(group) => group.status}>
+                  {(group) => (
+                    <TaskGroup aria-labelledby={`group-${group().status}`}>
+                      <TaskGroupHead
+                        headingId={`group-${group().status}`}
+                        count={counted(group().tasks.length)}
+                      >
+                        <StatusBeside status={group().status} />
+                        {statusWord[group().status]}
+                      </TaskGroupHead>
+                      <TaskRows>
+                        <For each={group().tasks} keyed={(task) => task.number}>
+                          {(task) => (
+                            <TaskWithSubtasks
+                              task={task()}
+                              now={now()}
+                              sessions={sessions()}
+                            />
+                          )}
+                        </For>
+                      </TaskRows>
+                    </TaskGroup>
+                  )}
+                </For>
+              </TaskList>
               <ListPanelFoot>
                 <span>
-                  {plural(tasks().length, "task")}, {open()} open
+                  {plural(board.data?.tasks.length ?? 0, "task")}, {open()} open
                 </span>
               </ListPanelFoot>
             </Show>
@@ -210,6 +240,105 @@ function BoardPage() {
         </Match>
       </Switch>
     </Page>
+  );
+}
+
+/** The board in four figures: what waits on the owner, then the tasks of each status. */
+function Figures(props: {
+  readonly answer: BoardAnswer;
+  readonly waiting: ReturnType<typeof waitingOn<BoardSubtask, BoardTask>>;
+  readonly sessions: Sessions | undefined;
+}) {
+  const of = (status: Status) =>
+    props.answer.tasks.filter((task) => task.status === status).length;
+  const waitingSessions = () =>
+    props.waiting.reduce((sum, { waiting }) => sum + waiting.length, 0) +
+    props.answer.unfiled.length;
+  const ready = () => props.answer.tasks.filter(offersDone).length;
+  const todos = () => {
+    const all = props.answer.tasks
+      .filter((task) => task.status === "in-progress")
+      .flatMap((task) => [
+        ...task.todos,
+        ...task.subtasks.flatMap((subtask) => subtask.todos),
+      ]);
+    return {
+      ticked: all.filter(({ ticked }) => ticked).length,
+      all: all.length,
+    };
+  };
+  return (
+    <div class="mb-6 grid grid-cols-2 gap-2.5 @3xl:grid-cols-4">
+      <Stat
+        variant="tile"
+        render={(rendered) => <Link {...rendered} to="/board" />}
+      >
+        <StatLabel>
+          <ActivityDot activity="asked" />
+          Waiting on you
+        </StatLabel>
+        <StatValue>{counted(props.waiting.length)}</StatValue>
+        <StatNote>
+          {waitingSessions() === 0
+            ? "No session asked you or stalled"
+            : `${plural(waitingSessions(), "session")} asked you or stalled`}
+        </StatNote>
+      </Stat>
+      <Stat
+        variant="tile"
+        render={(rendered) => (
+          <Link {...rendered} to="/board" search={{ view: "all" }} />
+        )}
+      >
+        <StatLabel>
+          <StatusBeside status="in-progress" />
+          In progress
+        </StatLabel>
+        <StatValue>{counted(of("in-progress"))}</StatValue>
+        <StatNote>
+          <Show
+            when={todos().all > 0}
+            fallback={ready() > 0 ? `${ready()} ready to set done` : "No todos"}
+          >
+            <TodoMeter
+              ticked={todos().ticked}
+              all={todos().all}
+              label="Their todos ticked"
+            />
+          </Show>
+        </StatNote>
+      </Stat>
+      <Stat
+        variant="tile"
+        render={(rendered) => (
+          <Link {...rendered} to="/board" search={{ view: "all" }} />
+        )}
+      >
+        <StatLabel>
+          <StatusBeside status="todo" />
+          To do
+        </StatLabel>
+        <StatValue>{counted(of("todo"))}</StatValue>
+        <StatNote>Not started</StatNote>
+      </Stat>
+      <Stat
+        variant="tile"
+        render={(rendered) => (
+          <Link {...rendered} to="/board" search={{ view: "all" }} />
+        )}
+      >
+        <StatLabel>
+          <StatusBeside status="done" />
+          Done
+        </StatLabel>
+        <StatValue>{counted(of("done"))}</StatValue>
+        <StatNote>
+          {of("dropped") === 0
+            ? "None dropped"
+            : `${counted(of("dropped"))} dropped`}
+        </StatNote>
+      </Stat>
+    </div>
   );
 }
 
@@ -227,13 +356,13 @@ function NoTasks() {
 function TaskWithSubtasks(props: {
   readonly task: BoardTask;
   readonly now: number;
-  readonly sessions: ReturnType<typeof sessionsBy> | undefined;
+  readonly sessions: Sessions | undefined;
 }) {
   const activityOf = (id: string) => props.sessions?.activityOf(id);
   const of = (ids: ReadonlyArray<string>) => props.sessions?.of(ids) ?? [];
   return (
     <>
-      <TaskRow
+      <TaskItemRow
         item={props.task}
         subtask={false}
         tally={tallyOf(props.task, activityOf)}
@@ -243,7 +372,7 @@ function TaskWithSubtasks(props: {
       />
       <For each={props.task.subtasks} keyed={(subtask) => subtask.number}>
         {(subtask) => (
-          <TaskRow
+          <TaskItemRow
             item={subtask()}
             subtask
             tally={tallyOf({ ...subtask(), subtasks: [] }, activityOf)}
@@ -259,55 +388,58 @@ function TaskWithSubtasks(props: {
 function WaitingView(props: {
   readonly answer: BoardAnswer;
   readonly waiting: ReturnType<typeof waitingOn<BoardSubtask, BoardTask>>;
+  readonly sessions: Sessions | undefined;
   readonly now: number;
 }) {
-  const byId = createMemo(() => sessionsBy(props.answer));
+  const of = (ids: ReadonlyArray<string>) => props.sessions?.of(ids) ?? [];
   return (
     <div class="flex flex-col gap-6">
-      <ListPanel aria-label="Tasks waiting on you">
-        <ListPanelBody>
-          <Show
-            when={props.waiting.length > 0}
-            fallback={
-              props.answer.tasks.length === 0 ? (
-                <NoTasks />
-              ) : (
-                <Empty>
-                  <EmptyTitle>No task waits on you.</EmptyTitle>
-                  <EmptyDescription>
-                    No session filed under a task has asked you or stalled.
-                  </EmptyDescription>
-                </Empty>
-              )
-            }
-          >
-            <Table aria-label="Waiting on you">
-              <SessionsHead first="Task" second="Status" />
-              <For each={props.waiting} keyed={({ task }) => task.number}>
-                {(entry) => (
-                  <TableBody>
-                    <WaitingTask
-                      task={entry().task}
-                      waiting={byId().of(entry().waiting)}
-                      now={props.now}
-                    />
-                  </TableBody>
-                )}
-              </For>
-            </Table>
-          </Show>
-        </ListPanelBody>
+      <ListPanel aria-label="Waiting on you">
+        <Show
+          when={props.waiting.length > 0}
+          fallback={
+            props.answer.tasks.length === 0 ? (
+              <NoTasks />
+            ) : (
+              <Empty>
+                <EmptyTitle>No task waits on you.</EmptyTitle>
+                <EmptyDescription>
+                  No session filed under a task has asked you or stalled.
+                </EmptyDescription>
+              </Empty>
+            )
+          }
+        >
+          <TaskList>
+            <For each={props.waiting} keyed={({ task }) => task.number}>
+              {(entry) => (
+                <WaitingTask
+                  task={entry().task}
+                  waiting={of(entry().waiting)}
+                  now={props.now}
+                />
+              )}
+            </For>
+          </TaskList>
+        </Show>
       </ListPanel>
 
       <Show when={props.answer.unfiled.length > 0}>
         <ListPanel aria-label="Sessions filed nowhere">
-          <ListPanelHead>
-            <h2 class="text-sm font-medium text-text">Filed nowhere</h2>
-          </ListPanelHead>
-          <ListPanelBody>
-            <Table aria-label="Filed nowhere">
-              <SessionsHead first="Session" second="Activity" />
-              <TableBody>
+          <TaskList>
+            <TaskGroup aria-labelledby="filed-nowhere">
+              <TaskGroupHead
+                headingId="filed-nowhere"
+                count={counted(props.answer.unfiled.length)}
+                end={
+                  <span class="hidden text-text-3 @2xl/panel:inline">
+                    Sessions on no task that asked you or stalled today
+                  </span>
+                }
+              >
+                Filed nowhere
+              </TaskGroupHead>
+              <TaskRows>
                 <For
                   each={props.answer.unfiled}
                   keyed={(session) => session.id}
@@ -320,27 +452,74 @@ function WaitingView(props: {
                     />
                   )}
                 </For>
-              </TableBody>
-            </Table>
-          </ListPanelBody>
+              </TaskRows>
+            </TaskGroup>
+          </TaskList>
         </ListPanel>
       </Show>
     </div>
   );
 }
 
-/** A task in the waiting view: its row, then each of its sessions that waits on the owner. */
+/** A task in the waiting view: its band, then each of its sessions that waits on the owner. */
 function WaitingTask(props: {
   readonly task: BoardTask;
   readonly waiting: ReadonlyArray<BoardSession>;
   readonly now: number;
 }) {
+  const id = () => `waiting-${props.task.number}`;
+  const todos = () => {
+    const all = [
+      ...props.task.todos,
+      ...props.task.subtasks.flatMap((subtask) => subtask.todos),
+    ];
+    return {
+      ticked: all.filter(({ ticked }) => ticked).length,
+      all: all.length,
+    };
+  };
   return (
-    <>
-      <WaitingTaskRow task={props.task} />
-      <For each={props.waiting} keyed={(session) => session.id}>
-        {(session) => <SessionRow session={session()} under now={props.now} />}
-      </For>
-    </>
+    <TaskGroup aria-labelledby={id()}>
+      <TaskGroupHead
+        headingId={id()}
+        end={
+          <>
+            <span class="hidden items-center gap-1.5 @3xl/panel:flex">
+              <LinkChips links={props.task.links} />
+            </span>
+            <Show when={todos().all > 0}>
+              <span class="hidden @2xl/panel:flex">
+                <TodoMeter
+                  ticked={todos().ticked}
+                  all={todos().all}
+                  label="Todos ticked"
+                />
+              </span>
+            </Show>
+          </>
+        }
+      >
+        <StatusMark status={props.task.status} />
+        <TaskNumber>#{props.task.number}</TaskNumber>
+        <TaskTitle
+          render={(rendered) => (
+            <Link
+              {...rendered}
+              to="/board/$task"
+              params={{ task: String(props.task.number) }}
+            />
+          )}
+        >
+          {props.task.title}
+        </TaskTitle>
+      </TaskGroupHead>
+      <TaskRows>
+        <For each={props.waiting} keyed={(session) => session.id}>
+          {(session) => (
+            <SessionRow session={session()} under now={props.now} />
+          )}
+        </For>
+      </TaskRows>
+    </TaskGroup>
   );
 }

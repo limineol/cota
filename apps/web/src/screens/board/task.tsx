@@ -1,24 +1,53 @@
+import { ActivityBadge } from "@cota/ui/components/activity";
 import { BackLink } from "@cota/ui/components/back-link";
 import { Button, buttonVariants } from "@cota/ui/components/button";
+import {
+  Detail,
+  DetailAside,
+  DetailMain,
+  DetailPanel,
+  Properties,
+  Property,
+} from "@cota/ui/components/detail";
 import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
-import { Check } from "@cota/ui/components/icons";
-import { ListPanel, ListPanelBody } from "@cota/ui/components/list-panel";
+import {
+  ArrowUpDown,
+  Check,
+  CirclePlus,
+  FileText,
+  Link as LinkIcon,
+  ListChecks,
+  MessagesSquare,
+  Pencil,
+  Trash2,
+} from "@cota/ui/components/icons";
 import {
   Page,
   PageDescription,
   PageHeader,
   PageTitle,
-  Section,
-  SectionDescription,
-  SectionHeader,
-  SectionTitle,
 } from "@cota/ui/components/page";
 import { Skeleton } from "@cota/ui/components/skeleton";
-import { Table, TableBody } from "@cota/ui/components/table";
+import { TaskNumber, TaskRows } from "@cota/ui/components/task-list";
+import { TaskStatus } from "@cota/ui/components/task-status";
+import {
+  Timeline,
+  TimelineItem,
+  TimelineMeta,
+} from "@cota/ui/components/timeline";
+import { TodoMeter } from "@cota/ui/components/todo-meter";
+import type { JSX } from "@solidjs/web";
 import { Link, useParams } from "@tanstack/solid-router";
 import { createMemo, For, Show } from "solid-js";
 import { useApiMutation } from "#shared/api.ts";
-import { offersDone, sessionsOf, tallyOf } from "#shared/domain/board.ts";
+import {
+  activities,
+  isClosed,
+  offersDone,
+  sessionsOf,
+  tallyOf,
+} from "#shared/domain/board.ts";
+import { ago } from "#shared/domain/quantities.ts";
 import { Name } from "#shared/names.tsx";
 import { NowProvider, useNow } from "#shared/now.tsx";
 import { Problem, problemOf } from "#shared/problem.tsx";
@@ -35,12 +64,13 @@ import {
 } from "./queries.ts";
 import {
   datesOf,
+  LinkChips,
   SessionRow,
-  SessionsHead,
-  TaskRow,
-  TasksHead,
+  StatusBeside,
+  StatusMark,
+  TaskItemRow,
 } from "./rows.tsx";
-import { didOf, statusWord } from "./words.ts";
+import { activityCounted, didOf, statusWord } from "./words.ts";
 
 /** A task or subtask found on the board, with the task it is under when it is a subtask. */
 interface Found {
@@ -118,9 +148,16 @@ function Loading() {
   return (
     <div role="status" aria-busy="true" aria-label="The task is loading">
       <Skeleton class="mb-3 h-8 w-2/3" />
-      <Skeleton class="mb-10 w-1/3" />
-      <Skeleton class="mb-10 h-24 w-full" />
-      <Skeleton class="h-48 w-full" />
+      <Skeleton class="mb-8 w-1/3" />
+      <Detail>
+        <DetailMain>
+          <Skeleton class="h-24 w-full" />
+          <Skeleton class="h-48 w-full" />
+        </DetailMain>
+        <DetailAside>
+          <Skeleton class="h-56 w-full" />
+        </DetailAside>
+      </Detail>
     </div>
   );
 }
@@ -157,13 +194,30 @@ function Shown(props: { readonly found: Found; readonly answer: BoardAnswer }) {
       ),
   );
   const activityOf = (id: string) => byId().get(id)?.activity;
-  const sessions = () =>
-    sessionsOf(item()).flatMap((id) => {
+  const sessionsIn = (ids: ReadonlyArray<string>) =>
+    ids.flatMap((id) => {
       const session = byId().get(id);
       return session === undefined ? [] : [session];
     });
-  const unread = () => new Set(sessionsOf(item())).size - sessions().length;
+  const sessions = () => sessionsIn(sessionsOf(item()));
+  const filed = () => new Set(sessionsOf(item())).size;
+  const unread = () => filed() - sessions().length;
   const dates = () => datesOf(sessions());
+  const tally = () => tallyOf(item(), activityOf);
+  const todos = () => ({
+    ticked: item().todos.filter(({ ticked }) => ticked).length,
+    all: item().todos.length,
+  });
+  const allTodos = () => ({
+    ticked: tally().todos.ticked + tally().subtaskTodos.ticked,
+    all: tally().todos.all + tally().subtaskTodos.all,
+  });
+  const subtasksClosed = () =>
+    item().subtasks.filter((subtask) => isClosed(subtask.status)).length;
+  const hasSubtasks = () =>
+    props.found.parent === null && item().subtasks.length > 0;
+  const busy = () =>
+    activities.filter((activity) => tally().sessions[activity] > 0);
 
   const setDone = useApiMutation(
     (number: number) => (client) =>
@@ -187,14 +241,23 @@ function Shown(props: { readonly found: Found; readonly answer: BoardAnswer }) {
       })(),
     ].join(" · ");
 
+  const sessionsCount = () =>
+    (hasSubtasks()
+      ? `${counted(filed())}, its own and its subtasks'`
+      : counted(filed())) +
+    (unread() > 0
+      ? `; ${plural(unread(), "session")} with no request in the log`
+      : "");
+
   return (
     <>
       <PageHeader>
         <div class="min-w-0">
           <Show when={props.found.parent}>
             {(parent) => (
-              <p class="mb-1 text-sm text-text-3">
-                A subtask of{" "}
+              <p class="mb-1.5 flex items-center gap-1.5 text-sm text-text-3">
+                A subtask of
+                <StatusMark status={parent().status} />
                 <Link
                   to="/board/$task"
                   params={{ task: String(parent().number) }}
@@ -205,186 +268,237 @@ function Shown(props: { readonly found: Found; readonly answer: BoardAnswer }) {
               </p>
             )}
           </Show>
-          <PageTitle>{item().title}</PageTitle>
+          <div class="flex items-center gap-3">
+            <TaskStatus
+              status={item().status}
+              label={statusWord[item().status]}
+              size="lg"
+            />
+            <PageTitle>{item().title}</PageTitle>
+          </div>
           <PageDescription>{description()}</PageDescription>
         </div>
-        <Show when={offersDone(item())}>
-          <div class="flex flex-col items-end gap-1">
-            <Button
-              size="sm"
-              disabled={setDone.isPending}
-              onClick={() => setDone.mutate(item().number)}
-            >
-              <Check aria-hidden="true" /> Set done
-            </Button>
-            <span class="text-xs text-text-3">
-              {setDone.isError
-                ? problemOf(setDone.error)
-                : "Every todo is ticked and every subtask closed."}
-            </span>
-          </div>
-        </Show>
       </PageHeader>
 
-      <Section aria-labelledby="notes">
-        <SectionHeader>
-          <SectionTitle id="notes">Notes</SectionTitle>
-        </SectionHeader>
-        <Show
-          when={item().notes !== "" ? item().notes : undefined}
-          fallback={<p class="text-sm text-text-3">No notes.</p>}
-        >
-          {(notes) => (
-            <p class="max-w-prose text-sm whitespace-pre-wrap text-text-2">
-              {notes()}
-            </p>
-          )}
-        </Show>
-      </Section>
-
-      <Section aria-labelledby="todos">
-        <SectionHeader>
-          <div>
-            <SectionTitle id="todos">Todos</SectionTitle>
-            <SectionDescription>
-              {item().todos.length === 0
-                ? "None"
-                : `${counted(item().todos.filter(({ ticked }) => ticked).length)} of ${counted(item().todos.length)} ticked`}
-            </SectionDescription>
-          </div>
-        </SectionHeader>
-        <Show when={item().todos.length > 0}>
-          <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
-            <For each={item().todos} keyed={(todo) => todo.id}>
-              {(todo) => (
-                <li class="flex items-start gap-2 text-sm">
-                  <span
-                    class={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-block border ${todo().ticked ? "border-text bg-text text-on-text" : "border-text-3"}`}
-                  >
-                    <Show when={todo().ticked}>
-                      <Check aria-hidden="true" class="size-3" />
-                    </Show>
-                  </span>
-                  <span class={todo().ticked ? "text-text-3" : "text-text"}>
-                    <span class="sr-only">
-                      {todo().ticked ? "Ticked: " : "Not ticked: "}
+      <Detail>
+        <DetailAside>
+          <Show when={offersDone(item())}>
+            <div class="flex flex-col gap-1.5">
+              <Button
+                disabled={setDone.isPending}
+                onClick={() => setDone.mutate(item().number)}
+              >
+                <Check aria-hidden="true" /> Set done
+              </Button>
+              <span class="text-xs text-text-3">
+                {setDone.isError
+                  ? problemOf(setDone.error)
+                  : "Every todo is ticked and every subtask closed."}
+              </span>
+            </div>
+          </Show>
+          <DetailPanel heading="Properties" headingId="properties">
+            <Properties>
+              <Property name="Status">
+                <StatusBeside status={item().status} />
+                {statusWord[item().status]}
+              </Property>
+              <Property name="Todos">
+                <Show
+                  when={allTodos().all > 0}
+                  fallback={<span class="text-text-3">None</span>}
+                >
+                  <TodoMeter
+                    ticked={allTodos().ticked}
+                    all={allTodos().all}
+                    label="Todos ticked, with its subtasks'"
+                  />
+                </Show>
+              </Property>
+              <Show when={hasSubtasks()}>
+                <Property name="Subtasks">
+                  {counted(subtasksClosed())} of{" "}
+                  {counted(item().subtasks.length)} closed
+                </Property>
+              </Show>
+              <Property name="Sessions">
+                <Show
+                  when={busy().length > 0}
+                  fallback={<span class="text-text-3">None</span>}
+                >
+                  <For each={busy()}>
+                    {(activity) => (
+                      <ActivityBadge activity={activity}>
+                        {counted(tally().sessions[activity])}{" "}
+                        {activityCounted[activity]}
+                      </ActivityBadge>
+                    )}
+                  </For>
+                </Show>
+              </Property>
+              <Property name="Last request">
+                <Show
+                  when={dates()}
+                  fallback={<span class="text-text-3">None</span>}
+                >
+                  {(shown) => (
+                    <span title={when(shown().end, now())}>
+                      {ago(now() - shown().end)}
                     </span>
-                    {todo().text}
-                  </span>
-                </li>
+                  )}
+                </Show>
+              </Property>
+              <Property name="Worked on">
+                <Show
+                  when={dates()}
+                  fallback={<span class="text-text-3">Not yet</span>}
+                >
+                  {(shown) => stretch(shown().start, shown().end, now())}
+                </Show>
+              </Property>
+              <Show when={props.found.parent}>
+                {(parent) => (
+                  <Property name="Under">
+                    <Link
+                      to="/board/$task"
+                      params={{ task: String(parent().number) }}
+                      class="min-w-0 truncate underline decoration-text-3 underline-offset-3 hover:decoration-text"
+                    >
+                      #{parent().number} {parent().title}
+                    </Link>
+                  </Property>
+                )}
+              </Show>
+              <Property name="Links">
+                <Show
+                  when={item().links.length > 0}
+                  fallback={<span class="text-text-3">None</span>}
+                >
+                  <LinkChips links={item().links} />
+                </Show>
+              </Property>
+            </Properties>
+          </DetailPanel>
+        </DetailAside>
+
+        <DetailMain>
+          <DetailPanel heading="Notes" headingId="notes">
+            <Show
+              when={item().notes !== "" ? item().notes : undefined}
+              fallback={<p class="text-sm text-text-3">No notes.</p>}
+            >
+              {(notes) => (
+                <p class="max-w-prose text-lg whitespace-pre-wrap text-text">
+                  {notes()}
+                </p>
               )}
-            </For>
-          </ul>
-        </Show>
-      </Section>
+            </Show>
+          </DetailPanel>
 
-      <Show when={props.found.parent === null && item().subtasks.length > 0}>
-        <Section aria-labelledby="subtasks">
-          <SectionHeader>
-            <SectionTitle id="subtasks">Subtasks</SectionTitle>
-          </SectionHeader>
-          <ListPanel>
-            <ListPanelBody>
-              <Table aria-label="Subtasks">
-                <TasksHead first="Subtask" />
-                <TableBody>
-                  <For
-                    each={item().subtasks}
-                    keyed={(subtask) => subtask.number}
-                  >
-                    {(subtask) => (
-                      <TaskRow
-                        item={subtask()}
-                        subtask={false}
-                        tally={tallyOf(
-                          { ...subtask(), subtasks: [] },
-                          activityOf,
-                        )}
-                        sessions={subtask().sessions.flatMap((id) => {
-                          const session = byId().get(id);
-                          return session === undefined ? [] : [session];
-                        })}
-                        now={now()}
-                      />
-                    )}
-                  </For>
-                </TableBody>
-              </Table>
-            </ListPanelBody>
-          </ListPanel>
-        </Section>
-      </Show>
+          <DetailPanel
+            heading="Todos"
+            headingId="todos"
+            count={
+              item().todos.length === 0
+                ? "None"
+                : `${counted(todos().ticked)} of ${counted(todos().all)} ticked`
+            }
+            end={
+              <Show when={todos().all > 0}>
+                <TodoMeter
+                  ticked={todos().ticked}
+                  all={todos().all}
+                  label="Todos ticked"
+                  size="md"
+                />
+              </Show>
+            }
+          >
+            <Show
+              when={item().todos.length > 0}
+              fallback={<p class="text-sm text-text-3">No todos.</p>}
+            >
+              <ul class="m-0 flex list-none flex-col gap-2 p-0">
+                <For each={item().todos} keyed={(todo) => todo.id}>
+                  {(todo) => (
+                    <li class="flex items-start gap-2.5 text-base">
+                      <span
+                        class={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-control border ${todo().ticked ? "border-done bg-done text-surface" : "border-border-strong bg-surface"}`}
+                      >
+                        <Show when={todo().ticked}>
+                          <Check aria-hidden="true" class="size-3" />
+                        </Show>
+                      </span>
+                      <span
+                        class={
+                          todo().ticked
+                            ? "text-text-3 line-through decoration-text-3"
+                            : "text-text"
+                        }
+                      >
+                        <span class="sr-only">
+                          {todo().ticked ? "Ticked: " : "Not ticked: "}
+                        </span>
+                        {todo().text}
+                      </span>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </Show>
+          </DetailPanel>
 
-      <Section aria-labelledby="links">
-        <SectionHeader>
-          <SectionTitle id="links">Links</SectionTitle>
-        </SectionHeader>
-        <Show
-          when={item().links.length > 0}
-          fallback={<p class="text-sm text-text-3">No links.</p>}
-        >
-          <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
-            <For each={item().links} keyed={(link) => link.id}>
-              {(link) => (
-                <li class="min-w-0 truncate text-sm">
-                  <a
-                    href={link().url}
-                    target="_blank"
-                    rel="noreferrer"
-                    class="text-text underline decoration-text-3 underline-offset-3 hover:decoration-text"
-                  >
-                    {link().label !== "" ? link().label : link().shown}
-                  </a>
-                  <span class="ml-2 text-text-3">{link().url}</span>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Show>
-      </Section>
+          <Show when={hasSubtasks()}>
+            <DetailPanel
+              heading="Subtasks"
+              headingId="subtasks"
+              count={`${counted(subtasksClosed())} of ${counted(item().subtasks.length)} closed`}
+              flush
+            >
+              <TaskRows aria-labelledby="subtasks">
+                <For each={item().subtasks} keyed={(subtask) => subtask.number}>
+                  {(subtask) => (
+                    <TaskItemRow
+                      item={subtask()}
+                      subtask={false}
+                      tally={tallyOf(
+                        { ...subtask(), subtasks: [] },
+                        activityOf,
+                      )}
+                      sessions={sessionsIn(subtask().sessions)}
+                      now={now()}
+                    />
+                  )}
+                </For>
+              </TaskRows>
+            </DetailPanel>
+          </Show>
 
-      <Section aria-labelledby="sessions">
-        <SectionHeader>
-          <div>
-            <SectionTitle id="sessions">Sessions</SectionTitle>
-            <SectionDescription>
-              {props.found.parent === null && item().subtasks.length > 0
-                ? "Its own and its subtasks'"
-                : plural(new Set(sessionsOf(item())).size, "session")}
-              {unread() > 0
-                ? `; ${plural(unread(), "session")} with no request in the log`
-                : ""}
-            </SectionDescription>
-          </div>
-        </SectionHeader>
-        <Show
-          when={sessions().length > 0}
-          fallback={
-            <p class="text-sm text-text-3">No session is filed here.</p>
-          }
-        >
-          <ListPanel>
-            <ListPanelBody>
-              <Table aria-label="Sessions">
-                <SessionsHead first="Session" second="Activity" />
-                <TableBody>
-                  <For each={sessions()} keyed={(session) => session.id}>
-                    {(session) => (
-                      <SessionRow
-                        session={session()}
-                        under={false}
-                        now={now()}
-                      />
-                    )}
-                  </For>
-                </TableBody>
-              </Table>
-            </ListPanelBody>
-          </ListPanel>
-        </Show>
-      </Section>
+          <DetailPanel
+            heading="Sessions"
+            headingId="sessions"
+            count={sessionsCount()}
+            flush={sessions().length > 0}
+          >
+            <Show
+              when={sessions().length > 0}
+              fallback={
+                <p class="text-sm text-text-3">No session is filed here.</p>
+              }
+            >
+              <TaskRows aria-labelledby="sessions">
+                <For each={sessions()} keyed={(session) => session.id}>
+                  {(session) => (
+                    <SessionRow session={session()} under={false} now={now()} />
+                  )}
+                </For>
+              </TaskRows>
+            </Show>
+          </DetailPanel>
 
-      <History task={item().number} now={now()} />
+          <History task={item().number} now={now()} />
+        </DetailMain>
+      </Detail>
     </>
   );
 }
@@ -392,6 +506,32 @@ function Shown(props: { readonly found: Found; readonly answer: BoardAnswer }) {
 /** The session a filing change files or takes off. */
 const filedOf = (change: TaskChange) =>
   change.what === "filing" ? change.filing : null;
+
+const iconOf = (change: TaskChange): JSX.Element => {
+  switch (change.what) {
+    case "task":
+      return change.after === null ? <Trash2 /> : <CirclePlus />;
+    case "title":
+      return <Pencil />;
+    case "notes":
+      return <FileText />;
+    case "rank":
+      return <ArrowUpDown />;
+    case "status":
+      return <StatusMark status={change.after} />;
+    case "todo":
+      return change.after?.ticked === true &&
+        change.before?.ticked === false ? (
+        <Check />
+      ) : (
+        <ListChecks />
+      );
+    case "link":
+      return <LinkIcon />;
+    case "filing":
+      return <MessagesSquare />;
+  }
+};
 
 function Who(props: { readonly change: TaskChange }) {
   return (
@@ -401,18 +541,17 @@ function Who(props: { readonly change: TaskChange }) {
   );
 }
 
+const metaLink =
+  "underline decoration-text-3 underline-offset-3 hover:text-text";
+
 function History(props: { readonly task: number; readonly now: number }) {
   const history = useHistory(() => props.task);
   return (
-    <Section aria-labelledby="history">
-      <SectionHeader>
-        <div>
-          <SectionTitle id="history">History</SectionTitle>
-          <SectionDescription>
-            Every change to it and its subtasks, newest first
-          </SectionDescription>
-        </div>
-      </SectionHeader>
+    <DetailPanel
+      heading="History"
+      headingId="history"
+      count="Every change to it and its subtasks, newest first"
+    >
       <Show when={history.isError}>
         <Problem
           title="The hub could not read the history."
@@ -424,7 +563,7 @@ function History(props: { readonly task: number; readonly now: number }) {
         when={history.data}
         fallback={
           history.isError ? null : (
-            <div aria-hidden="true" class="flex flex-col gap-2">
+            <div aria-hidden="true" class="flex flex-col gap-3">
               <Skeleton class="w-2/3" />
               <Skeleton class="w-1/2" />
               <Skeleton class="w-3/5" />
@@ -434,59 +573,60 @@ function History(props: { readonly task: number; readonly now: number }) {
       >
         {(answer) => (
           <>
-            <ol class="m-0 flex list-none flex-col gap-2.5 p-0">
+            <Timeline aria-label="Changes">
               <For each={answer().changes} keyed={(change) => change.id}>
                 {(change) => (
-                  <li class="text-sm">
-                    <p class="text-text-2">
+                  <TimelineItem icon={iconOf(change())}>
+                    <p class="m-0">
                       <Show when={change().of !== props.task}>
-                        <span class="text-text-3">#{change().of}: </span>
+                        <TaskNumber class="mr-1.5">#{change().of}</TaskNumber>
                       </Show>
                       <Who change={change()} /> {didOf(change())}
                     </p>
-                    <p class="mt-0.5 text-xs text-text-3">
-                      {when(millis(change().at), props.now)}
+                    <TimelineMeta>
+                      <span title={when(millis(change().at), props.now)}>
+                        {ago(props.now - millis(change().at))}
+                      </span>
                       <Show when={change().machine}>
                         {(machine) => (
-                          <>
-                            {" · on "}
-                            <Name kind="machine" value={machine()} />
-                          </>
+                          <span>
+                            · on <Name kind="machine" value={machine()} />
+                          </span>
                         )}
                       </Show>
                       <Show when={change().session}>
                         {(session) => (
-                          <>
-                            {" · "}
+                          <span>
+                            ·{" "}
                             <Link
                               to="/sessions/$session"
                               params={{ session: session() }}
-                              class="underline decoration-text-3 underline-offset-3 hover:text-text"
+                              class={metaLink}
                             >
                               in its session
                             </Link>
-                          </>
+                          </span>
                         )}
                       </Show>
                       <Show when={filedOf(change())}>
                         {(filed) => (
-                          <>
-                            {" · "}
+                          <span>
+                            ·{" "}
                             <Link
                               to="/sessions/$session"
                               params={{ session: filed() }}
-                              class="underline decoration-text-3 underline-offset-3 hover:text-text"
+                              class={metaLink}
                             >
                               the session
                             </Link>
-                          </>
+                          </span>
                         )}
                       </Show>
-                    </p>
-                  </li>
+                    </TimelineMeta>
+                  </TimelineItem>
                 )}
               </For>
-            </ol>
+            </Timeline>
             <Show when={answer().changes.length === 0}>
               <p class="text-sm text-text-3">No change is kept.</p>
             </Show>
@@ -499,6 +639,6 @@ function History(props: { readonly task: number; readonly now: number }) {
           </>
         )}
       </Show>
-    </Section>
+    </DetailPanel>
   );
 }
