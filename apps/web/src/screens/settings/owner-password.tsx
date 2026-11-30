@@ -380,7 +380,6 @@ function PasswordForm(props: {
             type="password"
             autocomplete="current-password"
             required
-            value={current()}
             onInput={(event) => setCurrent(event.currentTarget.value)}
             aria-invalid={currentProblem() !== null ? "true" : "false"}
             aria-describedby={
@@ -406,7 +405,6 @@ function PasswordForm(props: {
           type="password"
           autocomplete="new-password"
           required
-          value={password()}
           onInput={(event) => setPassword(event.currentTarget.value)}
           aria-invalid={tried() && !chosen().fits ? "true" : "false"}
           aria-describedby={`${ids}-rule`}

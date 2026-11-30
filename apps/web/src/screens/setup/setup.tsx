@@ -250,7 +250,6 @@ function SetupForm() {
               autocapitalize="characters"
               spellcheck="false"
               required
-              value={code().written}
               onInput={(event) => {
                 const field = event.currentTarget;
                 const written = setupCodeOf(field.value).written;
@@ -278,7 +277,6 @@ function SetupForm() {
               type="password"
               autocomplete="new-password"
               required
-              value={password()}
               onInput={(event) => setPassword(event.currentTarget.value)}
               aria-invalid={tried() && !chosen().fits ? "true" : "false"}
               aria-describedby="owner-password-rule"

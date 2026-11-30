@@ -259,7 +259,6 @@ function PasswordForm() {
           autocomplete="current-password"
           required
           maxlength={1024}
-          value={password()}
           onInput={(event) => setPassword(event.currentTarget.value)}
           aria-invalid={wrong() ? "true" : "false"}
           aria-describedby={
