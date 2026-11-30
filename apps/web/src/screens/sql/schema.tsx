@@ -10,7 +10,7 @@ import {
 } from "@cota/ui/components/schema-tree";
 import { SearchField } from "@cota/ui/components/search-field";
 import { Predicate } from "effect";
-import { useState } from "react";
+import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { tokens } from "#shared/domain/quantities.ts";
 import { counted } from "#shared/words.ts";
 import { type SchemaTable as Table, useSchema } from "./queries.ts";
@@ -66,31 +66,55 @@ const found = (tables: ReadonlyArray<Table>, needle: string) => {
  * The request log's tables beside the editor: each opens to its columns, and
  * a click on a name hands it to `onInsert`. It reads and fails on its own.
  */
-export function Schema({
-  open,
-  onInsert,
-}: {
+export function Schema(props: {
   readonly open: boolean;
   readonly onInsert: (name: string) => void;
 }) {
   const schema = useSchema();
-  const [filter, setFilter] = useState("");
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const needle = filter.trim().toLowerCase();
-  const shown =
-    schema.data === undefined ? [] : found(schema.data.tables, needle);
+  const [filter, setFilter] = createSignal("");
+  const [opened, setOpened] = createSignal<ReadonlySet<string>>(new Set());
+  const shown = createMemo(() =>
+    schema.data === undefined
+      ? []
+      : found(schema.data.tables, filter().trim().toLowerCase()),
+  );
+  const toggle = (name: string) => {
+    const changed = new Set(opened());
+    if (changed.has(name)) changed.delete(name);
+    else changed.add(name);
+    setOpened(changed);
+  };
 
-  const body = () => {
-    if (schema.isPending) return <SchemaSkeleton />;
-    if (schema.isError) {
-      return (
-        <>
+  return (
+    <SchemaRail
+      open={props.open}
+      id="sql-schema"
+      aria-labelledby="sql-schema-title"
+    >
+      <SchemaHead>
+        <h2 id="sql-schema-title">Schema</h2>
+        <Show when={schema.data}>
+          {(data) => <span>{data().database}</span>}
+        </Show>
+      </SchemaHead>
+      <SearchField
+        aria-label="Filter tables and columns"
+        placeholder="Filter tables and columns"
+        value={filter()}
+        onInput={(event) => setFilter(event.currentTarget.value)}
+        onSubmit={() => undefined}
+      />
+      <Switch>
+        <Match when={schema.isPending}>
+          <SchemaSkeleton />
+        </Match>
+        <Match when={schema.isError}>
           <SchemaNote>
             {Predicate.isTagged(schema.error, "SqlUnavailableProblem")
               ? "SQL is unavailable on this hub, so its tables cannot be read."
               : "The hub could not read the tables. The editor still runs SQL."}
           </SchemaNote>
-          <div className="px-1.5">
+          <div class="px-1.5">
             <Button
               variant="outline"
               size="sm"
@@ -99,70 +123,53 @@ export function Schema({
               Try again
             </Button>
           </div>
-        </>
-      );
-    }
-    if (schema.data.tables.length === 0) {
-      return <SchemaNote>The database has no tables yet.</SchemaNote>;
-    }
-    if (shown.length === 0) {
-      return (
-        <SchemaNote>
-          No table or column has “{filter.trim()}” in its name.
-        </SchemaNote>
-      );
-    }
-    return (
-      <SchemaTables aria-label="Tables">
-        {shown.map(({ table, opened: byFilter }) => (
-          <SchemaTable
-            key={table.name}
-            name={table.name}
-            figure={figureOf(table)}
-            about={
-              <>
-                <p>{aboutOf(table)}</p>
-                {table.comment === "" ? null : <p>{table.comment}</p>}
-              </>
-            }
-            open={byFilter !== opened.has(table.name)}
-            onOpenChange={() => {
-              const changed = new Set(opened);
-              if (changed.has(table.name)) changed.delete(table.name);
-              else changed.add(table.name);
-              setOpened(changed);
-            }}
-            onInsert={() => onInsert(table.name)}
-          >
-            {table.columns.map((column) => (
-              <SchemaColumn
-                key={column.name}
-                name={column.name}
-                type={column.type}
-                comment={column.comment}
-                onInsert={() => onInsert(column.name)}
-              />
-            ))}
-          </SchemaTable>
-        ))}
-      </SchemaTables>
-    );
-  };
-
-  return (
-    <SchemaRail open={open} id="sql-schema" aria-labelledby="sql-schema-title">
-      <SchemaHead>
-        <h2 id="sql-schema-title">Schema</h2>
-        {schema.data === undefined ? null : <span>{schema.data.database}</span>}
-      </SchemaHead>
-      <SearchField
-        aria-label="Filter tables and columns"
-        placeholder="Filter tables and columns"
-        value={filter}
-        onChange={(event) => setFilter(event.target.value)}
-        onSubmit={() => undefined}
-      />
-      {body()}
+        </Match>
+        <Match when={schema.data?.tables.length === 0}>
+          <SchemaNote>The database has no tables yet.</SchemaNote>
+        </Match>
+        <Match when={shown().length === 0}>
+          <SchemaNote>
+            No table or column has “{filter().trim()}” in its name.
+          </SchemaNote>
+        </Match>
+        <Match when={true}>
+          <SchemaTables aria-label="Tables">
+            <For each={shown()} keyed={(each) => each.table.name}>
+              {(each) => (
+                <SchemaTable
+                  name={each().table.name}
+                  figure={figureOf(each().table)}
+                  about={
+                    <>
+                      <p>{aboutOf(each().table)}</p>
+                      <Show when={each().table.comment !== ""}>
+                        <p>{each().table.comment}</p>
+                      </Show>
+                    </>
+                  }
+                  open={each().opened !== opened().has(each().table.name)}
+                  onOpenChange={() => toggle(each().table.name)}
+                  onInsert={() => props.onInsert(each().table.name)}
+                >
+                  <For
+                    each={each().table.columns}
+                    keyed={(column) => column.name}
+                  >
+                    {(column) => (
+                      <SchemaColumn
+                        name={column().name}
+                        type={column().type}
+                        comment={column().comment}
+                        onInsert={() => props.onInsert(column().name)}
+                      />
+                    )}
+                  </For>
+                </SchemaTable>
+              )}
+            </For>
+          </SchemaTables>
+        </Match>
+      </Switch>
     </SchemaRail>
   );
 }

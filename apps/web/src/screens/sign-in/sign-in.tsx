@@ -12,27 +12,29 @@ import {
   CardHeader,
   CardTitle,
 } from "@cota/ui/components/card";
-import { Input } from "@cota/ui/components/input";
-import { Label } from "@cota/ui/components/label";
-import { Mark } from "@cota/ui/components/mark";
-import { Note } from "@cota/ui/components/note";
-import { OrRule } from "@cota/ui/components/or-rule";
-import { Navigate } from "@tanstack/react-router";
-import { Effect } from "effect";
-import { HttpApiClient } from "effect/http-api";
 import {
   CircleAlert,
   Clock as ClockIcon,
   KeyRound,
   RotateCw,
-} from "lucide-react";
+} from "@cota/ui/components/icons";
+import { Input } from "@cota/ui/components/input";
+import { Label } from "@cota/ui/components/label";
+import { Mark } from "@cota/ui/components/mark";
+import { Note } from "@cota/ui/components/note";
+import { OrRule } from "@cota/ui/components/or-rule";
+import type { JSX } from "@solidjs/web";
+import { Navigate } from "@tanstack/solid-router";
+import { Effect } from "effect";
+import { HttpApiClient } from "effect/http-api";
 import {
-  type FormEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+  createMemo,
+  createSignal,
+  Match,
+  onSettled,
+  Show,
+  Switch,
+} from "solid-js";
 import { type Client, useApiMutation } from "#shared/api.ts";
 import { span } from "#shared/domain/quantities.ts";
 import { doorOf } from "#shared/domain/ways-in.ts";
@@ -126,24 +128,23 @@ const signInWithPasskey =
 const elsewhere =
   "a browser offers passkeys only over https at a host name, or on localhost";
 
-function Unanswered({ action }: { readonly action: string }) {
+function Unanswered(props: { readonly action: string }) {
   return (
     <>
       <AlertTitle>The hub did not answer.</AlertTitle>
       <AlertDescription>
-        Check that it is running and reachable from this browser, then {action}.
+        Check that it is running and reachable from this browser, then{" "}
+        {props.action}.
       </AlertDescription>
     </>
   );
 }
 
-function Problem({
-  outcome,
-}: {
-  readonly outcome:
-    | Exclude<Outcome, { _tag: "SignedIn" | "AskAgain" }>
-    | "unanswered";
-}) {
+type Problem =
+  | Exclude<Outcome, { _tag: "SignedIn" | "AskAgain" }>
+  | "unanswered";
+
+const problemOf = (outcome: Problem) => {
   if (outcome === "unanswered") {
     return (
       <Alert id="sign-in-problem" variant="danger">
@@ -186,86 +187,116 @@ function Problem({
         </Alert>
       );
   }
-}
+};
 
 function PasswordForm() {
-  const field = useRef<HTMLInputElement>(null);
-  const [password, setPassword] = useState("");
+  let field: HTMLInputElement | undefined;
+  const [password, setPassword] = createSignal("");
   const attempt = useApiMutation(signIn, async (outcome, queries) => {
     if (outcome._tag === "SignedIn") await readMeAgain(queries);
     if (outcome._tag === "AskAgain") await askWaysInAgain(queries);
   });
-  const outcome = attempt.isError ? "unanswered" : attempt.data;
-  const until =
-    outcome !== undefined &&
-    outcome !== "unanswered" &&
-    outcome._tag === "Paused"
-      ? outcome.until
+  const outcome = () => (attempt.isError ? "unanswered" : attempt.data);
+  const until = () => {
+    const settled = outcome();
+    return settled !== undefined &&
+      settled !== "unanswered" &&
+      settled._tag === "Paused"
+      ? settled.until
       : undefined;
-  const now = useNowWhile(until !== undefined);
-  const paused = until !== undefined && until > now;
-  const problem =
-    outcome === undefined ||
-    (until !== undefined && !paused) ||
-    (outcome !== "unanswered" &&
-      (outcome._tag === "SignedIn" || outcome._tag === "AskAgain"))
+  };
+  const now = useNowWhile(() => until() !== undefined);
+  const paused = () => {
+    const end = until();
+    return end !== undefined && end > now();
+  };
+  const problem = createMemo((): Problem | undefined => {
+    const settled = outcome();
+    return settled === undefined ||
+      (until() !== undefined && !paused()) ||
+      (settled !== "unanswered" &&
+        (settled._tag === "SignedIn" || settled._tag === "AskAgain"))
       ? undefined
-      : outcome;
+      : settled;
+  });
+  const wrong = () => {
+    const shown = problem();
+    return (
+      shown !== undefined &&
+      shown !== "unanswered" &&
+      shown._tag === "WrongPassword"
+    );
+  };
 
-  useEffect(() => field.current?.focus(), []);
+  onSettled(() => field?.focus());
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    if (attempt.isPending || paused) return;
-    attempt.mutate(password, {
-      onSettled: (settled) => {
-        if (settled?._tag === "SignedIn") return;
-        field.current?.focus();
-        field.current?.select();
+    if (attempt.isPending || paused()) return;
+    const refocus = () => {
+      field?.focus();
+      field?.select();
+    };
+    attempt.mutate(password(), {
+      onSuccess: (settled) => {
+        if (settled._tag !== "SignedIn") refocus();
       },
+      onError: refocus,
     });
   };
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={submit}>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="owner-password">Owner password</Label>
+    <form class="flex flex-col gap-4" onSubmit={submit}>
+      <div class="flex flex-col gap-1.5">
+        <Label for="owner-password">Owner password</Label>
         <Input
-          ref={field}
+          ref={(element) => {
+            field = element;
+          }}
           id="owner-password"
           name="password"
           type="password"
-          autoComplete="current-password"
+          autocomplete="current-password"
           required
-          maxLength={1024}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          aria-invalid={
-            problem !== undefined &&
-            problem !== "unanswered" &&
-            problem._tag === "WrongPassword"
+          maxlength={1024}
+          value={password()}
+          onInput={(event) => setPassword(event.currentTarget.value)}
+          aria-invalid={wrong() ? "true" : "false"}
+          aria-describedby={
+            problem() === undefined ? undefined : "sign-in-problem"
           }
-          {...(problem === undefined
-            ? {}
-            : { "aria-describedby": "sign-in-problem" })}
         />
       </div>
-      {problem === undefined ? null : <Problem outcome={problem} />}
-      <Button type="submit" disabled={attempt.isPending || paused}>
+      <Show when={problem()} keyed>
+        {(shown) => problemOf(shown)}
+      </Show>
+      <Button type="submit" disabled={attempt.isPending || paused()}>
         {attempt.isPending
           ? "Signing in…"
-          : paused
-            ? `Sign in again in ${span(until - now)}`
+          : paused()
+            ? `Sign in again in ${span((until() ?? now()) - now())}`
             : "Sign in"}
       </Button>
     </form>
   );
 }
 
-function PasskeySignIn({
-  primary,
-  password,
-}: {
+function TryAgain(props: { readonly onClick: () => void }) {
+  return (
+    <AlertAction>
+      <Button
+        variant="outline"
+        size="sm"
+        type="button"
+        onClick={() => props.onClick()}
+      >
+        <RotateCw data-icon="inline-start" /> Try again
+      </Button>
+    </AlertAction>
+  );
+}
+
+function PasskeySignIn(props: {
   readonly primary: boolean;
   readonly password: boolean;
 }) {
@@ -277,74 +308,25 @@ function PasskeySignIn({
       if (outcome._tag === "AskAgain") await askWaysInAgain(queries);
     },
   );
-  const outcome = attempt.isError ? "unanswered" : attempt.data;
+  const settled = () => (attempt.isError ? undefined : attempt.data);
+  const failed = () => {
+    const outcome = settled();
+    return outcome?._tag === "Failed" ? outcome : undefined;
+  };
+  const refused = () => {
+    const outcome = settled();
+    return outcome?._tag === "Refused" ? outcome : undefined;
+  };
   const again = () => attempt.mutate(undefined);
-  const tryAgain = (
-    <AlertAction>
-      <Button variant="outline" size="sm" type="button" onClick={again}>
-        <RotateCw data-icon="inline-start" /> Try again
-      </Button>
-    </AlertAction>
-  );
 
-  if (outcome === "unanswered") {
-    return (
-      <Alert variant="danger">
-        <CircleAlert />
-        <Unanswered action="try again" />
-        {tryAgain}
-      </Alert>
-    );
-  }
-  switch (outcome?._tag) {
-    case "NotAccepted":
-      return (
-        <Alert variant="danger">
-          <CircleAlert />
-          <AlertTitle>The passkey was not accepted.</AlertTitle>
-          <AlertDescription>
-            {password
-              ? "Try it again, or sign in with the owner password."
-              : "Try it again with a passkey made for this hub at this address."}
-          </AlertDescription>
-          {tryAgain}
-        </Alert>
-      );
-    case "Failed":
-      return (
-        <Alert variant="danger">
-          <CircleAlert />
-          <AlertTitle>The browser did not sign in with a passkey.</AlertTitle>
-          <AlertDescription>{outcome.message}</AlertDescription>
-          {tryAgain}
-        </Alert>
-      );
-    case "Refused":
-      return (
-        <Alert variant="danger">
-          <CircleAlert />
-          <AlertTitle>The hub could not sign in the owner.</AlertTitle>
-          <AlertDescription>
-            {outcome.title} Try again; if it keeps failing, the hub's log says
-            why.
-          </AlertDescription>
-          {tryAgain}
-        </Alert>
-      );
-    case "NotHere":
-      return (
-        <Note>
-          This address cannot have a passkey: {elsewhere}, and this page is at{" "}
-          {browser.address}.
-        </Note>
-      );
-    default:
-      return (
-        <div className="flex flex-col gap-2">
+  return (
+    <Switch
+      fallback={
+        <div class="flex flex-col gap-2">
           <Button
             type="button"
-            variant={primary ? "default" : "outline"}
-            disabled={attempt.isPending || outcome?._tag === "SignedIn"}
+            variant={props.primary ? "default" : "outline"}
+            disabled={attempt.isPending || settled()?._tag === "SignedIn"}
             onClick={again}
           >
             <KeyRound data-icon="inline-start" />
@@ -352,27 +334,74 @@ function PasskeySignIn({
               ? "Waiting for the browser…"
               : "Sign in with a passkey"}
           </Button>
-          {outcome?._tag === "Cancelled" ? (
+          <Show when={settled()?._tag === "Cancelled"}>
             <Note role="status">
               No passkey was given: the browser's prompt was closed.
             </Note>
-          ) : null}
+          </Show>
         </div>
-      );
-  }
+      }
+    >
+      <Match when={attempt.isError}>
+        <Alert variant="danger">
+          <CircleAlert />
+          <Unanswered action="try again" />
+          <TryAgain onClick={again} />
+        </Alert>
+      </Match>
+      <Match when={settled()?._tag === "NotAccepted"}>
+        <Alert variant="danger">
+          <CircleAlert />
+          <AlertTitle>The passkey was not accepted.</AlertTitle>
+          <AlertDescription>
+            {props.password
+              ? "Try it again, or sign in with the owner password."
+              : "Try it again with a passkey made for this hub at this address."}
+          </AlertDescription>
+          <TryAgain onClick={again} />
+        </Alert>
+      </Match>
+      <Match when={failed()}>
+        {(outcome) => (
+          <Alert variant="danger">
+            <CircleAlert />
+            <AlertTitle>The browser did not sign in with a passkey.</AlertTitle>
+            <AlertDescription>{outcome().message}</AlertDescription>
+            <TryAgain onClick={again} />
+          </Alert>
+        )}
+      </Match>
+      <Match when={refused()}>
+        {(outcome) => (
+          <Alert variant="danger">
+            <CircleAlert />
+            <AlertTitle>The hub could not sign in the owner.</AlertTitle>
+            <AlertDescription>
+              {outcome().title} Try again; if it keeps failing, the hub's log
+              says why.
+            </AlertDescription>
+            <TryAgain onClick={again} />
+          </Alert>
+        )}
+      </Match>
+      <Match when={settled()?._tag === "NotHere"}>
+        <Note>
+          This address cannot have a passkey: {elsewhere}, and this page is at{" "}
+          {browser.address}.
+        </Note>
+      </Match>
+    </Switch>
+  );
 }
 
-function Door({ children }: { readonly children: ReactNode }) {
+function Door(props: { readonly children: JSX.Element }) {
   return (
-    <main className="grid min-h-dvh place-items-center p-4">
-      <Card className="w-full max-w-sm">
-        <div className="flex items-center gap-3">
+    <main class="grid min-h-dvh place-items-center p-4">
+      <Card class="w-full max-w-sm">
+        <div class="flex items-center gap-3">
           <Mark size="lg" />
           <CardHeader>
-            <CardTitle
-              // biome-ignore lint/a11y/useHeadingContent: CardTitle gives the heading its children
-              render={<h1 />}
-            >
+            <CardTitle render={(heading) => <h1 {...heading} />}>
               Cota
             </CardTitle>
             <CardDescription>
@@ -380,7 +409,7 @@ function Door({ children }: { readonly children: ReactNode }) {
             </CardDescription>
           </CardHeader>
         </div>
-        {children}
+        {props.children}
       </Card>
     </main>
   );
@@ -394,47 +423,66 @@ function Door({ children }: { readonly children: ReactNode }) {
 export function SignIn() {
   const ways = useWaysIn();
   const browser = usePasskeys();
-  if (ways.data === undefined) {
-    if (!ways.isError) return null;
-    return (
-      <Door>
-        <Alert variant="danger">
-          <CircleAlert />
-          <Unanswered action="try again" />
-          <AlertAction>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={ways.isFetching}
-              onClick={() => ways.refetch()}
-            >
-              <RotateCw data-icon="inline-start" /> Try again
-            </Button>
-          </AlertAction>
-        </Alert>
-      </Door>
-    );
-  }
-  const door = doorOf(ways.data, browser.offered);
-  if (door._tag === "SetUp") return <Navigate to="/setup" replace />;
+  const door = () =>
+    ways.data === undefined ? undefined : doorOf(ways.data, browser.offered);
+  const open = () => {
+    const shown = door();
+    return shown?._tag === "Open" ? shown : undefined;
+  };
   return (
-    <Door>
-      {door.password ? <PasswordForm /> : null}
-      {door.password && door.passkey ? <OrRule /> : null}
-      {door.passkey ? (
-        <PasskeySignIn primary={!door.password} password={door.password} />
-      ) : null}
-      {door.passkeyElsewhere ? (
-        <Alert>
-          <KeyRound />
-          <AlertTitle>This hub is signed in to with a passkey only.</AlertTitle>
-          <AlertDescription>
-            This browser cannot use one here: {elsewhere}, and this page is at{" "}
-            {browser.address}. Open the dashboard at the address the passkey was
-            made at.
-          </AlertDescription>
-        </Alert>
-      ) : null}
-    </Door>
+    <Switch>
+      <Match when={ways.data === undefined && ways.isError}>
+        <Door>
+          <Alert variant="danger">
+            <CircleAlert />
+            <Unanswered action="try again" />
+            <AlertAction>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={ways.isFetching}
+                onClick={() => ways.refetch()}
+              >
+                <RotateCw data-icon="inline-start" /> Try again
+              </Button>
+            </AlertAction>
+          </Alert>
+        </Door>
+      </Match>
+      <Match when={door()?._tag === "SetUp"}>
+        <Navigate to="/setup" replace />
+      </Match>
+      <Match when={open()}>
+        {(shown) => (
+          <Door>
+            <Show when={shown().password}>
+              <PasswordForm />
+            </Show>
+            <Show when={shown().password && shown().passkey}>
+              <OrRule />
+            </Show>
+            <Show when={shown().passkey}>
+              <PasskeySignIn
+                primary={!shown().password}
+                password={shown().password}
+              />
+            </Show>
+            <Show when={shown().passkeyElsewhere}>
+              <Alert>
+                <KeyRound />
+                <AlertTitle>
+                  This hub is signed in to with a passkey only.
+                </AlertTitle>
+                <AlertDescription>
+                  This browser cannot use one here: {elsewhere}, and this page
+                  is at {browser.address}. Open the dashboard at the address the
+                  passkey was made at.
+                </AlertDescription>
+              </Alert>
+            </Show>
+          </Door>
+        )}
+      </Match>
+    </Switch>
   );
 }

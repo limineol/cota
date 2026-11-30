@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   asked,
   never,
