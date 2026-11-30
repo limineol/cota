@@ -721,7 +721,7 @@ const SessionRequestRow = Schema.Struct({
   protocol: StoredProtocol,
   purpose: Schema.String,
   outcome: Request.Outcome,
-  duration_ms: Count,
+  duration_ms: Schema.Int,
   stop_reason: Schema.String,
   prompt_size: Schema.NullOr(Count),
   headers: Schema.Record(Schema.String, Schema.String),
