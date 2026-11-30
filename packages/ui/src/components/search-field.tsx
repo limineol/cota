@@ -22,7 +22,7 @@ function SearchField(
       data-slot="search-field"
       role="search"
       class={cn(
-        "relative flex h-8 min-w-0 items-center rounded-control border border-border-strong bg-surface transition-state hover:border-text-3 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-text",
+        "relative flex h-8 min-w-0 items-center rounded-control border border-border-strong bg-surface transition-state hover:border-text-3 has-[input[type=search]:focus-visible]:outline-2 has-[input[type=search]:focus-visible]:outline-offset-2 has-[input[type=search]:focus-visible]:outline-text",
         props.class,
       )}
       onSubmit={(event) => {

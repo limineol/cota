@@ -62,7 +62,7 @@ function FilterMenu(props: {
             props.children
           ) : (
             <Menu.Group>
-              <Menu.GroupLabel class="px-2 pt-1 pb-1.5 text-xs text-text-3">
+              <Menu.GroupLabel class="block px-2 pt-1 pb-1.5 text-xs text-text-3">
                 {props.note}
               </Menu.GroupLabel>
               {props.children}

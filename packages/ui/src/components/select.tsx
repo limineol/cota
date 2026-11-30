@@ -54,6 +54,7 @@ function Select<T extends string | null>(props: {
     props.options.find((option) => option.value === props.value);
   return (
     <SelectPrimitive<SelectOption<T>>
+      class="contents"
       options={[...props.options]}
       optionValue={(option) =>
         option.value === null ? "null" : `=${option.value}`
@@ -70,7 +71,9 @@ function Select<T extends string | null>(props: {
         <span class="truncate text-text-3">{props.placeholder}</span>
       }
       placement="bottom-end"
+      sameWidth={false}
       gutter={4}
+      overflowPadding={5}
       itemComponent={(item) => (
         <SelectPrimitive.Item
           item={item.item}

@@ -75,7 +75,7 @@ function MenuGroup(props: {
 }) {
   return (
     <MenuPrimitive.Group data-slot="menu-group" class={props.class}>
-      <MenuPrimitive.GroupLabel class="px-2 pt-1 pb-1.5 text-sm text-pretty text-text-3">
+      <MenuPrimitive.GroupLabel class="block px-2 pt-1 pb-1.5 text-sm text-pretty text-text-3">
         {props.label}
       </MenuPrimitive.GroupLabel>
       {props.children}

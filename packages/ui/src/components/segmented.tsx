@@ -42,6 +42,14 @@ function Segmented<T extends string>(props: {
         const option = props.options.find((each) => each.value === next);
         if (option !== undefined) props.onValueChange(option.value);
       }}
+      onFocusIn={(event) => {
+        if (!(event.target instanceof HTMLInputElement)) return;
+        /* Focus lands on Kobalte's visually hidden radio, so the option it belongs to is brought into view, as focusing the option itself would. */
+        event.target.parentElement?.scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+        });
+      }}
       class={cn(
         "inline-flex max-w-full gap-0.5 rounded-panel border border-border bg-surface p-0.5",
         vertical() && "flex-col",
@@ -82,17 +90,22 @@ function Segmented<T extends string>(props: {
               <Tooltip>
                 <TooltipTrigger
                   render={(rendered) => (
-                    // biome-ignore lint/a11y/noLabelWithoutControl: Kobalte's ItemInput inside it is the radio; the tooltip opens on the label's own focus, so the radio's focus is passed on to it
+                    // biome-ignore lint/a11y/noLabelWithoutControl: Kobalte's ItemInput inside it is the radio; the tooltip opens on the label's own focus, so the radio's keyboard focus is passed on to it, as a tooltip opens on focus only from the keyboard
                     <label
                       {...rendered}
                       class="flex size-full cursor-pointer items-center justify-center"
-                      onFocusIn={(event) =>
-                        event.currentTarget.dispatchEvent(
-                          new FocusEvent("focus", {
-                            relatedTarget: event.relatedTarget,
-                          }),
-                        )
-                      }
+                      onFocusIn={(event) => {
+                        if (
+                          event.target instanceof Element &&
+                          event.target.matches(":focus-visible")
+                        ) {
+                          event.currentTarget.dispatchEvent(
+                            new FocusEvent("focus", {
+                              relatedTarget: event.relatedTarget,
+                            }),
+                          );
+                        }
+                      }}
                       onFocusOut={(event) =>
                         event.currentTarget.dispatchEvent(
                           new FocusEvent("blur", {
