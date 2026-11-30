@@ -202,7 +202,7 @@ function SignInsList(props: { readonly owner: boolean }) {
         <ListPanelFoot>
           <span>
             <Show when={ordered()}>
-              {(signIns) => plural(signIns().length, "sign-in")}
+              {(signIns) => <>{plural(signIns().length, "sign-in")}</>}
             </Show>
           </span>
           <Note>A sign-in lasts 30 days from when it was made.</Note>

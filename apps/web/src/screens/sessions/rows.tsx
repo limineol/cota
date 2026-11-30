@@ -230,7 +230,7 @@ export function SessionItem(props: {
         <TableCell from="lg" class="max-w-44">
           <span class="flex min-w-0 items-center gap-1.5">
             <Show when={props.row.pools[0]}>
-              {(pool) => props.markOf(pool())}
+              {(pool) => <>{props.markOf(pool())}</>}
             </Show>
             <TableLabel>
               <FirstOf kind="pool" values={props.row.pools} />

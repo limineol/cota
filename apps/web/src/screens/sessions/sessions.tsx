@@ -484,7 +484,9 @@ function SessionsPage() {
               <Empty role="alert">
                 <EmptyTitle>The hub cannot run this search.</EmptyTitle>
                 <EmptyDescription>
-                  <Show when={q()}>{(asked) => unreadable(asked())}</Show>
+                  <Show when={q()}>
+                    {(asked) => <>{unreadable(asked())}</>}
+                  </Show>
                 </EmptyDescription>
               </Empty>
             </Match>
