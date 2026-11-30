@@ -1,6 +1,6 @@
 import { Clock, Effect, Schema } from "effect";
 import type { HttpClientResponse } from "effect/http";
-import { useLayoutEffect, useState } from "react";
+import { type Accessor, createEffect, createSignal } from "solid-js";
 
 const RetryAfter = Schema.NumberFromString.check(
   Schema.isInt(),
@@ -26,13 +26,13 @@ const timeOfDay = new Intl.DateTimeFormat(undefined, {
 export const untilText = (until: number) => timeOfDay.format(until);
 
 /** The time now, read each second while `ticking`, as while a pause runs out. */
-export const useNowWhile = (ticking: boolean) => {
-  const [now, setNow] = useState(Date.now);
-  useLayoutEffect(() => {
-    if (!ticking) return;
+export const useNowWhile = (ticking: Accessor<boolean>) => {
+  const [now, setNow] = createSignal(Date.now());
+  createEffect(ticking, (running) => {
+    if (!running) return;
     setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [ticking]);
+  });
   return now;
 };

@@ -411,8 +411,8 @@ The interface is monochrome: `text` on `surface`, and the selected state is `tex
 **Bad:** an accent that means nothing.
 
 ```tsx
-<Button className="bg-pool-2 text-on-text">Try again</Button>
-<a className="text-pool-2" href="/sessions">3 active sessions</a>
+<Button class="bg-pool-2 text-on-text">Try again</Button>
+<a class="text-pool-2" href="/sessions">3 active sessions</a>
 ```
 
 **Good:** the button is ink, and the hue belongs to the pool beside it.
@@ -451,7 +451,7 @@ Red means something failed or a window is full. Amber means a window is near its
 **Bad:** every fall is red and every rise green.
 
 ```tsx
-<StatDelta direction="down" className="text-danger">↓12%</StatDelta>
+<StatDelta direction="down" class="text-danger">↓12%</StatDelta>
 ```
 
 **Good:** only errors say that more is worse.
@@ -469,8 +469,8 @@ A quantity is drawn as blocks that can be counted: a quota window is twenty bloc
 **Bad:** a bar whose length has to be believed.
 
 ```tsx
-<div className="h-2 rounded-full bg-surface-3">
-  <div className="h-2 rounded-full bg-pool-1" style={{ width: `${used}%` }} />
+<div class="h-2 rounded-full bg-surface-3">
+  <div class="h-2 rounded-full bg-pool-1" style={{ width: `${used}%` }} />
 </div>
 ```
 
@@ -567,13 +567,13 @@ A screen imports a component, chooses its variant and size, and adds layout clas
 **Bad:** a card restyled where it is used.
 
 ```tsx
-<Card className="rounded-xl bg-surface-2 p-6 text-lg">…</Card>
+<Card class="rounded-xl bg-surface-2 p-6 text-lg">…</Card>
 ```
 
 **Good:** the variant, and its place in the grid.
 
 ```tsx
-<Card size="compact" className="col-span-2">…</Card>
+<Card size="compact" class="col-span-2">…</Card>
 ```
 
 ### `tokens-by-role`
@@ -582,9 +582,9 @@ A screen imports a component, chooses its variant and size, and adds layout clas
 
 A colour is a token named for its role, with a value in each theme. There is no `dark:` class anywhere: what must differ between the themes is a token that differs. A new token is added to `tokens.css`, to this file's front matter, and to a pair the test can check.
 
-**Bad:** `className="bg-[#1a1a1e] text-zinc-400 dark:text-zinc-500"`
+**Bad:** `class="bg-[#1a1a1e] text-zinc-400 dark:text-zinc-500"`
 
-**Good:** `className="bg-surface-2 text-text-3"`
+**Good:** `class="bg-surface-2 text-text-3"`
 
 ### `one-panel-deep`
 
@@ -596,8 +596,8 @@ There is one way to set something apart: a panel on `surface` with a `border`. A
 
 ```tsx
 <Card>
-  <Card className="shadow-md">Today</Card>
-  <Card className="shadow-md">Since Nov 2</Card>
+  <Card class="shadow-md">Today</Card>
+  <Card class="shadow-md">Since Nov 2</Card>
 </Card>
 ```
 
@@ -622,9 +622,9 @@ A list is one `list-panel`: its search and filters in the head, a `table` in the
 **Bad:** a list of cards, each laying out its own figures with their units, beside a rail of filters in a second panel.
 
 ```tsx
-<div className="flex gap-6">
+<div class="flex gap-6">
   <Card>{facets}</Card>
-  <div className="flex flex-col gap-2">
+  <div class="flex flex-col gap-2">
     {rows.map((row) => (
       <Card key={row.id}>
         {row.title} · {tokens(row.tokens)} tokens · {cost(row.cost)}
@@ -719,7 +719,7 @@ if (rows.length === 0) return <p>No data</p>;
 
 What a screen was asked to show (the pool, the range, a filter, a tab) is in the URL, with defaults left out, so a link shows the same thing and back goes back. Choosing is a link, not a click handler. Only decoration (grid or list, the collapsed sidebar, the theme) is kept in the browser.
 
-**Bad:** `const [pool, setPool] = useState<string | null>(null);`
+**Bad:** `const [pool, setPool] = createSignal<string | null>(null);`
 
 **Good:** `<Link to="/" search={(search) => ({ ...search, pool: pool.id })}>`
 
@@ -739,7 +739,7 @@ One word for one thing, the one `CONTEXT.md` gives: a pool, a quota window, a qu
 
 Geist for the interface, and Geist Mono only for what is typed or copied: code, ids, model ids, SQL. The sizes are the theme's eight: 11 (axes), 12 (labels), 13 (the base), 14 (prose), 17 (a section), 22 (a figure), 26 (the page) and 34 (a fleet figure). Weight separates a figure from its unit before size does.
 
-**Bad:** `<span className="font-mono text-[15px]">65.3M tokens</span>`
+**Bad:** `<span class="font-mono text-[15px]">65.3M tokens</span>`
 
 **Good:**
 
@@ -753,7 +753,7 @@ Geist for the interface, and Geist Mono only for what is typed or copied: code, 
 
 Something moves because its state changed: a colour over 140 ms, a transform over 200 ms. Two things move without being touched, the ping of a live session and a skeleton's shimmer, and both are `motion-safe`. Nothing fades in when a page opens, and nothing lifts on hover unless it is a link.
 
-**Bad:** `<PoolCard className="animate-in fade-in transition-all hover:scale-105">`
+**Bad:** `<PoolCard class="animate-in fade-in transition-all hover:scale-105">`
 
 **Good:** `<Badge variant="live">2 active sessions</Badge>`
 
@@ -773,7 +773,7 @@ A prompt size is a level, not an amount: what a context held at one moment. Wher
 
 A request's role (main, subagent, title, utility, compaction) is written as a word, `main` in ink and the others in `text-3`; it never takes a hue, because the hues are the pools'. The same goes for how a request ended: red only for an error, and a refusal or a hang-up in words.
 
-**Bad:** `<TableCell className={roleHue[request.requestRole]}>`
+**Bad:** `<TableCell class={roleHue[request.requestRole]}>`
 
 **Good:** `<RequestRole main={request.requestRole === "main"}>{roleWords[request.requestRole]}</RequestRole>`
 

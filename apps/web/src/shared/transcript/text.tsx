@@ -10,7 +10,7 @@ import {
   ProseParagraph,
   ProseStrong,
 } from "@cota/ui/components/prose";
-import { useState } from "react";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { blocksOf, fencesOf, inlinesOf } from "#shared/domain/text.ts";
 import { counted, plural } from "#shared/words.ts";
 
@@ -34,117 +34,116 @@ export const clampOf = (text: string): string | null => {
 
 const linesIn = (text: string) => text.split("\n").length;
 
-function Inlines({ text }: { readonly text: string }) {
-  let at = 0;
-  return inlinesOf(text).map((piece) => {
-    const key = at;
-    at += piece.raw.length;
-    if (piece.kind === "code")
-      return <ProseCode key={key}>{piece.text}</ProseCode>;
-    if (piece.kind === "strong") {
-      return <ProseStrong key={key}>{piece.text}</ProseStrong>;
-    }
-    if (piece.kind === "link") {
-      return (
-        <ProseLink key={key} url={piece.url}>
-          {piece.label}
-        </ProseLink>
-      );
-    }
-    return piece.raw;
-  });
+function Inlines(props: { readonly text: string }) {
+  return (
+    <For each={inlinesOf(props.text)}>
+      {(piece) => {
+        if (piece.kind === "code") return <ProseCode>{piece.text}</ProseCode>;
+        if (piece.kind === "strong") {
+          return <ProseStrong>{piece.text}</ProseStrong>;
+        }
+        if (piece.kind === "link") {
+          return <ProseLink url={piece.url}>{piece.label}</ProseLink>;
+        }
+        return piece.raw;
+      }}
+    </For>
+  );
 }
 
-function Blocks({ prose }: { readonly prose: string }) {
-  let at = 0;
-  return blocksOf(prose).map((block) => {
-    const key = at;
-    at += block.raw.length;
-    if (block.kind === "space") return null;
-    if (block.kind === "heading") {
-      return (
-        <ProseHeading key={key}>
-          <Inlines text={block.text} />
-        </ProseHeading>
-      );
-    }
-    if (block.kind === "list") {
-      return (
-        <ProseList key={key} ordered={block.ordered}>
-          {block.items.map((item, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a list's items are its lines, in order
-            <ProseItem key={index}>
-              <Inlines text={item} />
-            </ProseItem>
-          ))}
-        </ProseList>
-      );
-    }
-    return (
-      <ProseParagraph key={key}>
-        <Inlines text={block.text} />
-      </ProseParagraph>
-    );
-  });
+function Blocks(props: { readonly prose: string }) {
+  return (
+    <For each={blocksOf(props.prose)}>
+      {(block) => {
+        if (block.kind === "space") return null;
+        if (block.kind === "heading") {
+          return (
+            <ProseHeading>
+              <Inlines text={block.text} />
+            </ProseHeading>
+          );
+        }
+        if (block.kind === "list") {
+          return (
+            <ProseList ordered={block.ordered}>
+              <For each={block.items}>
+                {(item) => (
+                  <ProseItem>
+                    <Inlines text={item} />
+                  </ProseItem>
+                )}
+              </For>
+            </ProseList>
+          );
+        }
+        return (
+          <ProseParagraph>
+            <Inlines text={block.text} />
+          </ProseParagraph>
+        );
+      }}
+    </For>
+  );
 }
 
 /** Text a model or a person wrote, as paragraphs, headings, lists and fenced code, never as HTML. */
-export function Markdown({ text }: { readonly text: string }) {
-  let at = 0;
+export function Markdown(props: { readonly text: string }) {
   return (
     <Prose>
-      {fencesOf(text).map((piece) => {
-        const key = at;
-        at += piece.raw.length;
-        return piece.kind === "code" ? (
-          <CodeBlock key={key} aria-label={piece.language || undefined}>
-            {piece.code}
-          </CodeBlock>
-        ) : (
-          <Blocks key={key} prose={piece.raw} />
-        );
-      })}
+      <For each={fencesOf(props.text)}>
+        {(piece) =>
+          piece.kind === "code" ? (
+            <CodeBlock aria-label={piece.language || undefined}>
+              {piece.code}
+            </CodeBlock>
+          ) : (
+            <Blocks prose={piece.raw} />
+          )
+        }
+      </For>
     </Prose>
   );
 }
 
 /** A long text's first lines, with "Show all" for the rest. */
-export function ClampedMarkdown({ text }: { readonly text: string }) {
-  const [all, setAll] = useState(false);
-  const clamp = clampOf(text);
-  if (clamp === null) return <Markdown text={text} />;
+export function ClampedMarkdown(props: { readonly text: string }) {
+  const [all, setAll] = createSignal(false);
+  const clamp = createMemo(() => clampOf(props.text));
   return (
-    <>
-      <Markdown text={all ? text : clamp} />
-      <ProseButton onClick={() => setAll(!all)}>
-        {all
-          ? "Show less"
-          : `Show all ${plural(linesIn(text), "line")}, ${counted(text.length)} characters`}
-      </ProseButton>
-    </>
+    <Show when={clamp()} fallback={<Markdown text={props.text} />}>
+      {(clamped) => (
+        <>
+          <Markdown text={all() ? props.text : clamped()} />
+          <ProseButton onClick={() => setAll(!all())}>
+            {all()
+              ? "Show less"
+              : `Show all ${plural(linesIn(props.text), "line")}, ${counted(props.text.length)} characters`}
+          </ProseButton>
+        </>
+      )}
+    </Show>
   );
 }
 
 /** Text as it was given, in mono, its first lines with "Show all" for the rest when it is long. */
-export function ClampedCode({
-  text,
-  quiet = false,
-}: {
+export function ClampedCode(props: {
   readonly text: string;
   readonly quiet?: boolean;
 }) {
-  const [all, setAll] = useState(false);
-  const clamp = clampOf(text);
+  const [all, setAll] = createSignal(false);
+  const clamp = createMemo(() => clampOf(props.text));
   return (
     <>
-      <CodeBlock quiet={quiet}>
-        {clamp === null || all ? text : clamp}
+      <CodeBlock quiet={props.quiet ?? false}>
+        {clamp() === null || all() ? props.text : clamp()}
       </CodeBlock>
-      {clamp === null ? null : (
-        <ProseButton onClick={() => setAll(!all)}>
-          {all ? "Show less" : `Show all ${plural(linesIn(text), "line")}`}
+      <Show when={clamp() !== null}>
+        <ProseButton onClick={() => setAll(!all())}>
+          {all()
+            ? "Show less"
+            : `Show all ${plural(linesIn(props.text), "line")}`}
         </ProseButton>
-      )}
+      </Show>
     </>
   );
 }

@@ -425,7 +425,7 @@ const webDomainProblem = (
       ? workspacePackage(specifier) === undefined
       : target.startsWith("shared/domain/");
   if (inside) return undefined;
-  return `imports "${specifier}", and the web's domain imports only itself and Effect's modules that stay inside the process: no React, no DOM, no API (ADR-0019)`;
+  return `imports "${specifier}", and the web's domain imports only itself and Effect's modules that stay inside the process: no Solid, no DOM, no API (ADR-0031)`;
 };
 
 const webProblem = (
@@ -440,13 +440,13 @@ const webProblem = (
   const imports = `imports "${specifier}"`;
   if (to === "stories") {
     if (isStoryOrTest(path)) return undefined;
-    return `${imports}, which is story support: only stories and tests import it (ADR-0019)`;
+    return `${imports}, which is story support: only stories and tests import it (ADR-0031)`;
   }
   if (from === "app" || to === "shared") return undefined;
   if (from === "shared") {
-    return `${imports}, and shared never imports the app or a screen: move what both need into shared (ADR-0019)`;
+    return `${imports}, and shared never imports the app or a screen: move what both need into shared (ADR-0031)`;
   }
-  return `${imports}, and a screen imports only itself, #shared and @cota/ui, never the app or another screen: move what both need into shared (ADR-0019)`;
+  return `${imports}, and a screen imports only itself, #shared and @cota/ui, never the app or another screen: move what both need into shared (ADR-0031)`;
 };
 
 const workspaces = await workspacesOf();

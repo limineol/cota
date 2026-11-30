@@ -1,8 +1,5 @@
-import {
-  createRootRoute,
-  Outlet,
-  useRouterState,
-} from "@tanstack/solid-router";
+import { createRootRoute, Outlet, useLocation } from "@tanstack/solid-router";
+import { Match, Switch } from "solid-js";
 import { SignIn } from "#screens/sign-in/sign-in.tsx";
 import { useMe } from "#shared/sign-in.ts";
 import { Shell } from "./shell.tsx";
@@ -10,21 +7,25 @@ import { Unanswered } from "./unanswered.tsx";
 
 function Root() {
   const me = useMe();
-  const path = useRouterState({ select: (state) => state.location.pathname });
-  if (path === "/setup") return <Outlet />;
-  if (me.data === undefined) {
-    if (me.isError) {
-      return (
-        <Unanswered retrying={me.isFetching} onRetry={() => me.refetch()} />
-      );
-    }
-    return null;
-  }
-  if (me.data === null || me.data.caller !== "owner") return <SignIn />;
+  const location = useLocation();
   return (
-    <Shell>
-      <Outlet />
-    </Shell>
+    <Switch>
+      <Match when={location().pathname === "/setup"}>
+        <Outlet />
+      </Match>
+      <Match when={me.data === undefined && me.isError}>
+        <Unanswered retrying={me.isFetching} onRetry={() => me.refetch()} />
+      </Match>
+      <Match when={me.data === undefined}>{null}</Match>
+      <Match when={me.data === null || me.data?.caller !== "owner"}>
+        <SignIn />
+      </Match>
+      <Match when={true}>
+        <Shell>
+          <Outlet />
+        </Shell>
+      </Match>
+    </Switch>
   );
 }
 
