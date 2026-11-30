@@ -2,8 +2,9 @@ import { Identifier } from "@cota/ui/components/identifier";
 import { Note } from "@cota/ui/components/note";
 import { PageDescription, PageTitle } from "@cota/ui/components/page";
 import { Tag, Tags } from "@cota/ui/components/tag";
-import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { Link } from "@tanstack/solid-router";
+import { For, Show } from "solid-js";
 import { rememberedList } from "#shared/last-list.ts";
 import { type Kind, useNameOf } from "#shared/names.tsx";
 import { onlyReported, ReportedMark } from "#shared/reported.tsx";
@@ -31,20 +32,25 @@ export const headingOf = (row: Row) => {
     : "Untitled session";
 };
 
-function Source({ row }: { readonly row: Row }) {
+function Source(props: { readonly row: Row }) {
   const nameOf = useNameOf();
-  if (row.title === null) {
-    return row.firstPrompt === null ? null : (
-      <>Untitled; the first line of its first prompt</>
-    );
-  }
-  if (row.title.source === "generated") {
-    return <>A title the client had a model write</>;
-  }
-  return row.title.machine === null ? (
-    <>A title reported by a machine</>
-  ) : (
-    <>A title reported by {nameOf("machine", row.title.machine)}</>
+  return (
+    <>
+      {(() => {
+        const title = props.row.title;
+        if (title === null) {
+          return props.row.firstPrompt === null
+            ? null
+            : "Untitled; the first line of its first prompt";
+        }
+        if (title.source === "generated") {
+          return "A title the client had a model write";
+        }
+        return title.machine === null
+          ? "A title reported by a machine"
+          : `A title reported by ${nameOf("machine", title.machine)}`;
+      })()}
+    </>
   );
 }
 
@@ -61,12 +67,13 @@ const tagged: ReadonlyArray<{
 ];
 
 /** What a reported session is, and what its client's record cannot show. */
-function FromARecord({ row }: { readonly row: Row }) {
+function FromARecord(props: { readonly row: Row }) {
   const nameOf = useNameOf();
-  const clients = row.clients.map((client) => nameOf("client", client));
+  const clients = () =>
+    props.row.clients.map((client) => nameOf("client", client));
   return (
     <Note>
-      Reported by its machine from {clients.join(" and ")}'s own record: what
+      Reported by its machine from {clients().join(" and ")}'s own record: what
       the client wrote down, not what it sent. A record has no system prompt, no
       tool definitions, no upstream status, no time to first byte and no quota
       headers.
@@ -74,54 +81,59 @@ function FromARecord({ row }: { readonly row: Row }) {
   );
 }
 
-export function Header({
-  row,
-  markOf,
-}: {
+export function Header(props: {
   readonly row: Row;
-  readonly markOf: (pool: string) => ReactNode;
+  readonly markOf: (pool: string) => JSX.Element;
 }) {
   const nameOf = useNameOf();
   const { range } = rememberedList();
-  const reported = onlyReported(row.origins);
+  const reported = () => onlyReported(props.row.origins);
+  const tags = () =>
+    tagged.flatMap(({ key, dimension, label }) =>
+      props.row[key].map((value) => ({ dimension, label, value })),
+    );
   return (
-    <header className="mb-6 flex flex-col gap-3">
+    <header class="mb-6 flex flex-col gap-3">
       <div>
-        <PageTitle>{headingOf(row)}</PageTitle>
+        <PageTitle>{headingOf(props.row)}</PageTitle>
         <PageDescription>
-          <Source row={row} />
+          <Source row={props.row} />
         </PageDescription>
       </div>
-      {reported ? (
-        <div className="flex flex-wrap items-center gap-1.5">
+      <Show when={reported()}>
+        <div class="flex flex-wrap items-center gap-1.5">
           <ReportedMark />
         </div>
-      ) : null}
-      <Identifier value={row.id} label="session id" />
+      </Show>
+      <Identifier value={props.row.id} label="session id" />
       <Tags aria-label="What the session was made with">
-        {tagged.flatMap(({ key, dimension, label }) =>
-          row[key].map((value) => (
+        <For each={tags()} keyed={(tag) => `${tag.dimension}:${tag.value}`}>
+          {(tag) => (
             <Tag
-              key={`${dimension}:${value}`}
-              dimension={label}
-              title={`The sessions of ${label.toLowerCase()} ${nameOf(dimension, value)}`}
-              render={
+              dimension={tag().label}
+              title={`The sessions of ${tag().label.toLowerCase()} ${nameOf(tag().dimension, tag().value)}`}
+              render={(rendered) => (
                 <Link
+                  {...rendered}
                   to="/sessions"
                   search={{
                     ...(range === undefined ? {} : { range }),
-                    [dimension]: [value],
+                    [tag().dimension]: [tag().value],
                   }}
                 />
-              }
+              )}
             >
-              {dimension === "pool" ? markOf(value) : null}
-              <span title={value}>{nameOf(dimension, value)}</span>
+              {tag().dimension === "pool" ? props.markOf(tag().value) : null}
+              <span title={tag().value}>
+                {nameOf(tag().dimension, tag().value)}
+              </span>
             </Tag>
-          )),
-        )}
+          )}
+        </For>
       </Tags>
-      {reported ? <FromARecord row={row} /> : null}
+      <Show when={reported()}>
+        <FromARecord row={props.row} />
+      </Show>
     </header>
   );
 }
