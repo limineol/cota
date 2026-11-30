@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Input } from "./input.tsx";
 import { Label } from "./label.tsx";
 
@@ -13,8 +13,8 @@ type Story = StoryObj<typeof meta>;
 
 export const ForAField: Story = {
   render: () => (
-    <div className="flex max-w-xs flex-col gap-1.5">
-      <Label htmlFor="pool">Pool</Label>
+    <div class="flex max-w-xs flex-col gap-1.5">
+      <Label for="pool">Pool</Label>
       <Input id="pool" defaultValue="personal" />
     </div>
   ),

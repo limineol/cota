@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Badge } from "./badge.tsx";
 
 const meta = {
@@ -29,7 +29,7 @@ export const AnError: Story = {
 
 export const Together: Story = {
   render: () => (
-    <div className="flex items-center gap-2">
+    <div class="flex items-center gap-2">
       <Badge>Pro</Badge>
       <Badge variant="live">1 active session</Badge>
       <Badge>Refused 429</Badge>

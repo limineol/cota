@@ -1,5 +1,6 @@
+import type { ComponentProps } from "@solidjs/web";
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentProps } from "react";
+import { omit } from "solid-js";
 import { cn } from "#lib/utils.ts";
 
 const badgeVariants = cva(
@@ -25,25 +26,26 @@ const badgeVariants = cva(
  * only for an error), or, as `live`, something running now, with the one
  * ambient motion the design allows.
  */
-function Badge({
-  className,
-  variant = "outline",
-  children,
-  ...props
-}: ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+function Badge(
+  props: ComponentProps<"span"> & VariantProps<typeof badgeVariants>,
+) {
+  const rest = omit(props, "class", "variant", "children");
   return (
     <span
       data-slot="badge"
-      className={cn(badgeVariants({ variant }), className)}
-      {...props}
+      class={cn(
+        badgeVariants({ variant: props.variant ?? "outline" }),
+        props.class,
+      )}
+      {...rest}
     >
-      {variant === "live" ? (
-        <span aria-hidden="true" className="relative size-1.5 shrink-0">
-          <span className="absolute inset-0 rounded-full bg-ok" />
-          <span className="absolute inset-0 rounded-full bg-ok motion-safe:animate-live" />
+      {props.variant === "live" ? (
+        <span aria-hidden="true" class="relative size-1.5 shrink-0">
+          <span class="absolute inset-0 rounded-full bg-ok" />
+          <span class="absolute inset-0 rounded-full bg-ok motion-safe:animate-live" />
         </span>
       ) : null}
-      {children}
+      {props.children}
     </span>
   );
 }

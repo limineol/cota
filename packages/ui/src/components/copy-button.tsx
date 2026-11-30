@@ -1,6 +1,6 @@
-import { Check, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { createEffect, createSignal, omit } from "solid-js";
 import { Button } from "./button.tsx";
+import { Check, Copy } from "./icons.tsx";
 
 const shownFor = 1600;
 
@@ -9,62 +9,52 @@ const shownFor = 1600;
  * moment. With `children` it is an outlined button with its words; without,
  * an icon whose name is `label`.
  */
-function CopyButton({
-  value,
-  label,
-  copied: copiedText,
-  children,
-  className,
-}: {
+function CopyButton(props: {
   value: () => string;
   label: string;
   copied: string;
   children?: string;
-  className?: string;
+  class?: string;
 }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), shownFor);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const rest = omit(props, "value", "label", "copied", "children");
+  const [copied, setCopied] = createSignal(false);
+  createEffect(
+    () => copied(),
+    (isCopied) => {
+      if (!isCopied) return;
+      const timer = setTimeout(() => setCopied(false), shownFor);
+      return () => clearTimeout(timer);
+    },
+  );
   const copy = () => {
-    navigator.clipboard?.writeText(value()).then(
+    navigator.clipboard?.writeText(props.value()).then(
       () => setCopied(true),
       () => setCopied(false),
     );
   };
-  const icon = copied ? (
-    <Check aria-hidden="true" />
-  ) : (
-    <Copy aria-hidden="true" />
-  );
+  const icon = () =>
+    copied() ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />;
   return (
     <>
-      {children === undefined ? (
+      {props.children === undefined ? (
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={label}
-          title={label}
+          aria-label={props.label}
+          title={props.label}
           onClick={copy}
-          {...(className === undefined ? {} : { className })}
+          {...rest}
         >
-          {icon}
+          {icon()}
         </Button>
       ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={copy}
-          {...(className === undefined ? {} : { className })}
-        >
-          {icon}
-          {children}
+        <Button variant="outline" size="sm" onClick={copy} {...rest}>
+          {icon()}
+          {props.children}
         </Button>
       )}
-      <span role="status" className="sr-only">
-        {copied ? copiedText : ""}
+      <span role="status" class="sr-only">
+        {copied() ? props.copied : ""}
       </span>
     </>
   );

@@ -1,7 +1,12 @@
-import { ArrowUpRight, ChevronRight } from "lucide-react";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import type { ComponentProps, JSX } from "@solidjs/web";
+import { omit, Show } from "solid-js";
+import type { Render } from "#lib/render.tsx";
 import { cn } from "#lib/utils.ts";
+import { ArrowUpRight, ChevronRight } from "./icons.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx";
+
+const shared =
+  "grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-1 text-left leading-snug font-medium text-text";
 
 /**
  * The cause's headline. With `open` given it is a button that opens and
@@ -9,63 +14,62 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx";
  * while closed; without, it is the whole message, set in line with the
  * headlines that open.
  */
-function ErrorCauseTitle({
-  open,
-  className,
-  children,
-  ...props
-}: Omit<ComponentProps<"button">, "type"> & {
-  open?: boolean;
-  children: ReactNode;
-}) {
-  const headline = (
+function ErrorCauseTitle(
+  props: Omit<ComponentProps<"button">, "type"> & {
+    open?: boolean;
+    children: JSX.Element;
+  },
+) {
+  const rest = omit(props, "open", "class", "children");
+  const headline = () => (
     <span
-      className={cn("min-w-0 break-words", open === false && "line-clamp-2")}
+      class={cn("min-w-0 break-words", props.open === false && "line-clamp-2")}
     >
-      {children}
+      {props.children}
     </span>
   );
-  const shared =
-    "grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-1 text-left leading-snug font-medium text-text";
-  if (open === undefined) {
-    return (
-      <div data-slot="error-cause-title" className={cn(shared, className)}>
-        <span />
-        {headline}
-      </div>
-    );
-  }
   return (
-    <button
-      type="button"
-      data-slot="error-cause-title"
-      aria-expanded={open}
-      className={cn(
-        shared,
-        "group/title -mx-1 cursor-pointer rounded-control px-1 decoration-text-3 underline-offset-3 transition-state outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text",
-        className,
-      )}
-      {...props}
+    <Show
+      when={props.open !== undefined}
+      fallback={
+        <div data-slot="error-cause-title" class={cn(shared, props.class)}>
+          <span />
+          {headline()}
+        </div>
+      }
     >
-      <ChevronRight
-        aria-hidden="true"
-        className="mt-0.5 size-4 text-text-3 transition-transform group-aria-expanded/title:rotate-90 motion-reduce:transition-none"
-      />
-      {headline}
-    </button>
+      <button
+        type="button"
+        data-slot="error-cause-title"
+        aria-expanded={props.open ? "true" : "false"}
+        class={cn(
+          shared,
+          "group/title -mx-1 cursor-pointer rounded-control px-1 decoration-text-3 underline-offset-3 transition-state outline-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text",
+          props.class,
+        )}
+        {...rest}
+      >
+        <ChevronRight
+          aria-hidden="true"
+          class="mt-0.5 size-4 text-text-3 transition-transform group-aria-expanded/title:rotate-90 motion-reduce:transition-none"
+        />
+        {headline()}
+      </button>
+    </Show>
   );
 }
 
 /** What the cause is, quietly, on one line that wraps: provider, model, status and error type. */
-function ErrorCauseFacts({ className, ...props }: ComponentProps<"span">) {
+function ErrorCauseFacts(props: ComponentProps<"span">) {
+  const rest = omit(props, "class");
   return (
     <span
       data-slot="error-cause-facts"
-      className={cn(
+      class={cn(
         "mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 pl-5 text-sm text-text-3",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
@@ -74,74 +78,70 @@ function ErrorCauseFacts({ className, ...props }: ComponentProps<"span">) {
  * A value of the cause that filters the list by it when pressed; `mark` goes
  * before it, and `action` says what pressing does to assistive technology.
  */
-function ErrorCauseValue({
-  mark,
-  action,
-  className,
-  children,
-  ...props
-}: Omit<ComponentProps<"button">, "type"> & {
-  mark?: ReactNode;
-  action?: string;
-}) {
+function ErrorCauseValue(
+  props: Omit<ComponentProps<"button">, "type"> & {
+    mark?: JSX.Element;
+    action?: string;
+  },
+) {
+  const rest = omit(props, "mark", "action", "class", "children");
   return (
     <button
       type="button"
       data-slot="error-cause-value"
-      className={cn(
+      class={cn(
         "inline-flex min-w-0 cursor-pointer items-center gap-1.25 rounded-control whitespace-nowrap decoration-text-3 underline-offset-3 transition-state outline-none hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     >
-      {action === undefined ? null : <span className="sr-only">{action} </span>}
-      {mark}
-      <span className="truncate">{children}</span>
+      {props.action === undefined ? null : (
+        <span class="sr-only">{props.action} </span>
+      )}
+      {props.mark}
+      <span class="truncate">{props.children}</span>
     </button>
   );
 }
 
 /** A fact that does not filter, such as the status or the error type. */
-function ErrorCauseFact({ className, ...props }: ComponentProps<"span">) {
+function ErrorCauseFact(props: ComponentProps<"span">) {
+  const rest = omit(props, "class");
   return (
     <span
       data-slot="error-cause-fact"
-      className={cn("whitespace-nowrap tabular-nums", className)}
-      {...props}
+      class={cn("whitespace-nowrap tabular-nums", props.class)}
+      {...rest}
     />
   );
 }
 
 /** The whole message, shown while the cause is open. */
-function ErrorCauseDetail({ className, ...props }: ComponentProps<"div">) {
+function ErrorCauseDetail(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="error-cause-detail"
-      className={cn("mt-1.5 min-w-0 pl-5", className)}
-      {...props}
+      class={cn("mt-1.5 min-w-0 pl-5", props.class)}
+      {...rest}
     />
   );
 }
 
 /** The way to the cause's latest request: `render` is the link, named by `label` and its tooltip. */
-function ErrorCauseLatest({
-  render,
-  label = "Latest request",
-}: {
-  render: ReactElement;
-  label?: string;
-}) {
+function ErrorCauseLatest(props: { render: Render; label?: string }) {
+  const label = () => props.label ?? "Latest request";
   return (
     <Tooltip>
       <TooltipTrigger
         data-slot="error-cause-latest"
-        aria-label={label}
-        className="-my-1 inline-flex size-7 items-center justify-center rounded-control text-text-2 transition-state outline-none hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
-        render={render}
+        aria-label={label()}
+        class="-my-1 inline-flex size-7 items-center justify-center rounded-control text-text-2 transition-state outline-none hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+        render={props.render}
       >
-        <ArrowUpRight aria-hidden="true" className="size-3.5" />
+        <ArrowUpRight aria-hidden="true" class="size-3.5" />
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>{label()}</TooltipContent>
     </Tooltip>
   );
 }

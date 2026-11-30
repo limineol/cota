@@ -1,7 +1,7 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ArrowRight, Plus, Trash2 } from "lucide-react";
 import { expect, fn } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "./button.tsx";
+import { ArrowRight, Plus, Trash2 } from "./icons.tsx";
 
 const meta = {
   title: "Components/Button",
@@ -21,7 +21,7 @@ export const Default: Story = {
 
 export const Variants: Story = {
   render: () => (
-    <div className="flex flex-wrap items-center gap-3">
+    <div class="flex flex-wrap items-center gap-3">
       <Button>Default</Button>
       <Button variant="outline">Outline</Button>
       <Button variant="ghost">Ghost</Button>
@@ -32,7 +32,7 @@ export const Variants: Story = {
 
 export const Sizes: Story = {
   render: () => (
-    <div className="flex flex-wrap items-center gap-3">
+    <div class="flex flex-wrap items-center gap-3">
       <Button size="sm">Small</Button>
       <Button>Default</Button>
       <Button size="icon-sm" variant="outline" aria-label="Add a pool">
@@ -47,7 +47,7 @@ export const Sizes: Story = {
 
 export const WithIcon: Story = {
   render: () => (
-    <div className="flex flex-wrap items-center gap-3">
+    <div class="flex flex-wrap items-center gap-3">
       <Button>
         Open the session <ArrowRight data-icon="inline-end" />
       </Button>

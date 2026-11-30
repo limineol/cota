@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Identifier } from "./identifier.tsx";
 
 const meta = {
@@ -29,7 +29,7 @@ export const ALongIdInANarrowPlace: Story = {
   },
   decorators: [
     (Story) => (
-      <div className="w-72">
+      <div class="w-72">
         <Story />
       </div>
     ),

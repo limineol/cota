@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Empty, EmptyDescription, EmptyTitle } from "./empty.tsx";
 
 const meta = {
@@ -7,7 +7,7 @@ const meta = {
   component: Empty,
   decorators: [
     (Story) => (
-      <div className="max-w-xl rounded-card border bg-surface">
+      <div class="max-w-xl rounded-card border bg-surface">
         <Story />
       </div>
     ),
