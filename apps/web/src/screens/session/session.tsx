@@ -96,6 +96,7 @@ function Missing(props: { readonly session: string }) {
         <Link
           to="/sessions"
           search={rememberedList()}
+          role="button"
           data-slot="button"
           class={buttonVariants({ variant: "outline", size: "sm" })}
         >
@@ -120,7 +121,7 @@ function SessionPage() {
   const navigate = useNavigate({ from: "/sessions/$session" });
   const detail = useSession(() => params().session);
   const pools = usePoolList();
-  const tab = () => search().tab ?? "conversation";
+  const tab = createMemo(() => search().tab ?? "conversation");
   const role = () => search().role ?? [];
   const outcome = () => search().outcome ?? [];
   const [shown, setShown] = createSignal(shownAtOnce);
