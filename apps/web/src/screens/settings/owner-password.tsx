@@ -15,7 +15,6 @@ import {
 import { Note } from "@cota/ui/components/note";
 import { Subheading } from "@cota/ui/components/page";
 import { Skeleton } from "@cota/ui/components/skeleton";
-import type { JSX } from "@solidjs/web";
 import { Effect } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { createSignal, createUniqueId, Match, Show, Switch } from "solid-js";
@@ -102,14 +101,6 @@ export function OwnerPassword(props: { readonly owner: boolean }) {
     if (outcome._tag === "Forgotten") setDone("turned-off");
   });
 
-  const head = (children: JSX.Element) => (
-    <ListPanel aria-labelledby={title}>
-      <ListPanelHead alone class="min-h-13 items-center">
-        {children}
-      </ListPanelHead>
-    </ListPanel>
-  );
-
   const heading = () => (
     <Subheading level={2} id={title}>
       Owner password
@@ -120,197 +111,191 @@ export function OwnerPassword(props: { readonly owner: boolean }) {
     kept.isError ? kept : passkeys.isError ? passkeys : undefined;
 
   const read = () =>
-    kept.data === undefined || passkeys.data === undefined
+    failed() !== undefined ||
+    kept.data === undefined ||
+    passkeys.data === undefined
       ? undefined
       : { ...kept.data, passkeys: passkeys.data.passkeys.length };
 
+  const source = () => read()?.source;
+  const removals = () => {
+    const it = read();
+    return it === undefined ? undefined : removalsOf(it.source, it.passkeys);
+  };
+  const editingNow = () => read() !== undefined && editing();
+
+  const where = () => {
+    const it = read();
+    switch (it?.source) {
+      case "configuration":
+        return "Kept in the hub's configuration. It is changed in the configuration file, and it wins over one set here.";
+      case "hub-store":
+        return it.setAt === null
+          ? "Kept in this hub."
+          : `Kept in this hub, set ${when(millis(it.setAt), Date.now())}.`;
+      case "none":
+        return "Off: the hub is signed in to with a passkey only.";
+      case undefined:
+        return null;
+    }
+  };
+
+  const finished = () => {
+    switch (done()) {
+      case "changed":
+        return "Changed. Every other sign-in was ended.";
+      case "set":
+        return "Set. Every other sign-in was ended.";
+      case "turned-off":
+        return "Turned off.";
+      case null:
+        return null;
+    }
+  };
+
+  const open = (what: "edit" | "ask") => {
+    setDone(null);
+    turnOff.reset();
+    setEditing(what === "edit");
+    setAsking(what === "ask");
+  };
+
   return (
-    <Switch>
-      <Match when={!props.owner}>
-        <ListPanel aria-labelledby={title}>
-          <ListPanelHead>{heading()}</ListPanelHead>
-          <ListPanelBody>
-            <Empty>
-              <EmptyTitle>
-                A reader key cannot see the owner password.
-              </EmptyTitle>
-              <EmptyDescription>
-                The ways in are the owner's alone: sign in as the owner to
-                change the password, turn it off or add a passkey.
-              </EmptyDescription>
-            </Empty>
-          </ListPanelBody>
-        </ListPanel>
-      </Match>
-      <Match when={failed()}>
-        {(query) =>
-          head(
-            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+    <ListPanel aria-labelledby={title}>
+      <ListPanelHead
+        alone={props.owner && !editingNow()}
+        class={props.owner ? "min-h-13 items-center" : undefined}
+      >
+        <Switch>
+          <Match when={!props.owner}>{heading()}</Match>
+          <Match when={failed()}>
+            {(query) => (
+              <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                {heading()}
+                <FieldNote tone="danger" class="mt-0">
+                  The hub could not say where the password is kept:{" "}
+                  {problemOf(query().error)}
+                </FieldNote>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="mt-2 self-start"
+                  onClick={() => query().refetch()}
+                >
+                  Try again
+                </Button>
+              </div>
+            )}
+          </Match>
+          <Match when={read() === undefined}>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5" aria-busy="true">
               {heading()}
-              <FieldNote tone="danger" class="mt-0">
-                The hub could not say where the password is kept:{" "}
-                {problemOf(query().error)}
-              </FieldNote>
-              <Button
-                variant="outline"
-                size="sm"
-                class="mt-2 self-start"
-                onClick={() => query().refetch()}
+              <Skeleton class="w-64" />
+            </div>
+          </Match>
+          <Match when={read() !== undefined}>
+            <div class="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
+              {heading()}
+              <Note>{where()}</Note>
+              <Show
+                when={removals()?.turnOff === "wants-a-passkey" && !editing()}
               >
-                Try again
-              </Button>
-            </div>,
-          )
-        }
-      </Match>
-      <Match when={read() === undefined}>
-        {head(
-          <div class="flex min-w-0 flex-1 flex-col gap-1.5" aria-busy="true">
-            {heading()}
-            <Skeleton class="w-64" />
-          </div>,
-        )}
-      </Match>
-      <Match when={read()}>
-        {(it) => {
-          const source = () => it().source;
-          const removals = () => removalsOf(source(), it().passkeys);
-
-          const where = () => {
-            switch (source()) {
-              case "configuration":
-                return "Kept in the hub's configuration. It is changed in the configuration file, and it wins over one set here.";
-              case "hub-store": {
-                const setAt = it().setAt;
-                return setAt === null
-                  ? "Kept in this hub."
-                  : `Kept in this hub, set ${when(millis(setAt), Date.now())}.`;
-              }
-              case "none":
-                return "Off: the hub is signed in to with a passkey only.";
-            }
-          };
-
-          const finished = () => {
-            switch (done()) {
-              case "changed":
-                return "Changed. Every other sign-in was ended.";
-              case "set":
-                return "Set. Every other sign-in was ended.";
-              case "turned-off":
-                return "Turned off.";
-              case null:
-                return null;
-            }
-          };
-
-          const open = (what: "edit" | "ask") => {
-            setDone(null);
-            turnOff.reset();
-            setEditing(what === "edit");
-            setAsking(what === "ask");
-          };
-
-          return (
-            <ListPanel aria-labelledby={title}>
-              <ListPanelHead alone={!editing()} class="min-h-13 items-center">
-                <div class="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
-                  {heading()}
-                  <Note>{where()}</Note>
-                  <Show
-                    when={
-                      removals().turnOff === "wants-a-passkey" && !editing()
-                    }
+                <Note>
+                  It can be turned off once a passkey is added: until then it is
+                  the only way in.
+                </Note>
+              </Show>
+            </div>
+            <Switch>
+              <Match when={editing() || asking()}>{null}</Match>
+              <Match when={source() === "none"}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => open("edit")}
+                >
+                  Set a password
+                </Button>
+              </Match>
+              <Match when={source() === "hub-store"}>
+                <span class="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => open("edit")}
                   >
-                    <Note>
-                      It can be turned off once a passkey is added: until then
-                      it is the only way in.
-                    </Note>
-                  </Show>
-                </div>
-                <Switch>
-                  <Match when={editing() || asking()}>{null}</Match>
-                  <Match when={source() === "none"}>
+                    Change
+                  </Button>
+                  <Show when={removals()?.turnOff === "offered"}>
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => open("edit")}
+                      onClick={() => open("ask")}
                     >
-                      Set a password
+                      Turn off
                     </Button>
-                  </Match>
-                  <Match when={source() === "hub-store"}>
-                    <span class="flex shrink-0 items-center gap-1.5">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => open("edit")}
-                      >
-                        Change
-                      </Button>
-                      <Show when={removals().turnOff === "offered"}>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => open("ask")}
-                        >
-                          Turn off
-                        </Button>
-                      </Show>
-                    </span>
-                  </Match>
-                </Switch>
-                <Show when={asking()}>
-                  <Confirm
-                    class="basis-full"
-                    question="Turn the owner password off? The hub forgets it and is signed in to with a passkey only, on every browser. A password can be set here again."
-                    confirm="Turn it off"
-                    cancel="Keep it"
-                    pending={turnOff.isPending}
-                    onCancel={() => setAsking(false)}
-                    onConfirm={() =>
-                      turnOff.mutate(undefined, {
-                        onSuccess: () => setAsking(false),
-                        onError: () => setAsking(false),
-                      })
-                    }
-                  />
-                </Show>
-                <Show when={turnOff.data?._tag === "LastWayIn"}>
-                  <FieldNote tone="danger" class="basis-full">
-                    Not turned off: the password is the last way in now, as a
-                    passkey was removed from another browser. The ways in are
-                    read again.
-                  </FieldNote>
-                </Show>
-                <Show when={turnOff.isError}>
-                  <FieldNote tone="danger" class="basis-full">
-                    Not turned off: {problemOf(turnOff.error)}
-                  </FieldNote>
-                </Show>
-                <Show when={finished()}>
-                  {(words) => (
-                    <FieldNote class="basis-full">{words()}</FieldNote>
-                  )}
-                </Show>
-              </ListPanelHead>
-              <Show when={editing()}>
-                <ListPanelInset>
-                  <PasswordForm
-                    asksCurrent={source() === "hub-store"}
-                    onCancel={() => setEditing(false)}
-                    onDone={(changed) => {
-                      setEditing(false);
-                      setDone(changed ? "changed" : "set");
-                    }}
-                  />
-                </ListPanelInset>
-              </Show>
-            </ListPanel>
-          );
-        }}
-      </Match>
-    </Switch>
+                  </Show>
+                </span>
+              </Match>
+            </Switch>
+            <Show when={asking()}>
+              <Confirm
+                class="basis-full"
+                question="Turn the owner password off? The hub forgets it and is signed in to with a passkey only, on every browser. A password can be set here again."
+                confirm="Turn it off"
+                cancel="Keep it"
+                pending={turnOff.isPending}
+                onCancel={() => setAsking(false)}
+                onConfirm={() =>
+                  turnOff.mutate(undefined, {
+                    onSuccess: () => setAsking(false),
+                    onError: () => setAsking(false),
+                  })
+                }
+              />
+            </Show>
+            <Show when={turnOff.data?._tag === "LastWayIn"}>
+              <FieldNote tone="danger" class="basis-full">
+                Not turned off: the password is the last way in now, as a
+                passkey was removed from another browser. The ways in are read
+                again.
+              </FieldNote>
+            </Show>
+            <Show when={turnOff.isError}>
+              <FieldNote tone="danger" class="basis-full">
+                Not turned off: {problemOf(turnOff.error)}
+              </FieldNote>
+            </Show>
+            <Show when={finished()}>
+              {(words) => <FieldNote class="basis-full">{words()}</FieldNote>}
+            </Show>
+          </Match>
+        </Switch>
+      </ListPanelHead>
+      <Show when={!props.owner}>
+        <ListPanelBody>
+          <Empty>
+            <EmptyTitle>A reader key cannot see the owner password.</EmptyTitle>
+            <EmptyDescription>
+              The ways in are the owner's alone: sign in as the owner to change
+              the password, turn it off or add a passkey.
+            </EmptyDescription>
+          </Empty>
+        </ListPanelBody>
+      </Show>
+      <Show when={props.owner && editingNow()}>
+        <ListPanelInset>
+          <PasswordForm
+            asksCurrent={source() === "hub-store"}
+            onCancel={() => setEditing(false)}
+            onDone={(changed) => {
+              setEditing(false);
+              setDone(changed ? "changed" : "set");
+            }}
+          />
+        </ListPanelInset>
+      </Show>
+    </ListPanel>
   );
 }
 

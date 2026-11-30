@@ -159,26 +159,26 @@ function PasskeysList(props: { readonly owner: boolean }) {
   const empty = () => passkeys()?.length === 0;
 
   return (
-    <Show
-      when={props.owner}
-      fallback={
-        <ListPanel aria-labelledby={title}>
-          <ListPanelHead>{heading()}</ListPanelHead>
-          <ListPanelBody>
-            <Empty>
-              <EmptyTitle>
-                A reader key cannot see the owner's passkeys.
-              </EmptyTitle>
-              <EmptyDescription>
-                Passkeys are the owner's alone: sign in as the owner to list,
-                add and remove them.
-              </EmptyDescription>
-            </Empty>
-          </ListPanelBody>
-        </ListPanel>
-      }
-    >
-      <ListPanel aria-labelledby={title}>
+    <ListPanel aria-labelledby={title}>
+      <Show
+        when={props.owner}
+        fallback={
+          <>
+            <ListPanelHead>{heading()}</ListPanelHead>
+            <ListPanelBody>
+              <Empty>
+                <EmptyTitle>
+                  A reader key cannot see the owner's passkeys.
+                </EmptyTitle>
+                <EmptyDescription>
+                  Passkeys are the owner's alone: sign in as the owner to list,
+                  add and remove them.
+                </EmptyDescription>
+              </Empty>
+            </ListPanelBody>
+          </>
+        }
+      >
         <ListPanelHead alone={empty()} class="min-h-13 items-center">
           <div class="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
             {heading()}
@@ -297,8 +297,8 @@ function PasskeysList(props: { readonly owner: boolean }) {
             </ListPanelFoot>
           )}
         </Show>
-      </ListPanel>
-    </Show>
+      </Show>
+    </ListPanel>
   );
 }
 

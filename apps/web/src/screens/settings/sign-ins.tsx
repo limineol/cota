@@ -88,30 +88,30 @@ function SignInsList(props: { readonly owner: boolean }) {
   };
 
   return (
-    <Show
-      when={props.owner}
-      fallback={
-        <ListPanel aria-labelledby={title}>
-          <ListPanelHead>
-            <Subheading level={2} id={title}>
-              Sign-ins
-            </Subheading>
-          </ListPanelHead>
-          <ListPanelBody>
-            <Empty>
-              <EmptyTitle>
-                A reader key cannot see the owner's sign-ins.
-              </EmptyTitle>
-              <EmptyDescription>
-                Sign-ins are the owner's alone: sign in with the owner password
-                to list the browsers signed in and end them.
-              </EmptyDescription>
-            </Empty>
-          </ListPanelBody>
-        </ListPanel>
-      }
-    >
-      <ListPanel aria-labelledby={title}>
+    <ListPanel aria-labelledby={title}>
+      <Show
+        when={props.owner}
+        fallback={
+          <>
+            <ListPanelHead>
+              <Subheading level={2} id={title}>
+                Sign-ins
+              </Subheading>
+            </ListPanelHead>
+            <ListPanelBody>
+              <Empty>
+                <EmptyTitle>
+                  A reader key cannot see the owner's sign-ins.
+                </EmptyTitle>
+                <EmptyDescription>
+                  Sign-ins are the owner's alone: sign in with the owner
+                  password to list the browsers signed in and end them.
+                </EmptyDescription>
+              </Empty>
+            </ListPanelBody>
+          </>
+        }
+      >
         <ListPanelHead class="min-h-13 items-center">
           <div class="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
             <Subheading level={2} id={title}>
@@ -207,8 +207,8 @@ function SignInsList(props: { readonly owner: boolean }) {
           </span>
           <Note>A sign-in lasts 30 days from when it was made.</Note>
         </ListPanelFoot>
-      </ListPanel>
-    </Show>
+      </Show>
+    </ListPanel>
   );
 }
 

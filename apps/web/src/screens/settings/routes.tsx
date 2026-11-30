@@ -524,295 +524,313 @@ function RoutesPanel(props: {
             </Table>
           </Match>
           <Match when={ready()}>
-            {(view) => (
-              <Table aria-label={`Routes of ${clientName()}`}>
-                <RoutesHead owner={props.owner} />
-                <TableBody>
-                  <For
-                    each={view().routes.map((route) => route.key)}
-                    fallback={
+            {(view) => {
+              const defaultPool = createMemo(() => view().defaultPool);
+              const defaultOptions = createMemo(() => [
+                { value: null, label: "None" },
+                ...optionsFor(defaultPool()),
+              ]);
+              return (
+                <Table aria-label={`Routes of ${clientName()}`}>
+                  <RoutesHead owner={props.owner} />
+                  <TableBody>
+                    <For
+                      each={view().routes.map((route) => route.key)}
+                      fallback={
+                        <TableRow>
+                          <TableCell colspan={columns()}>
+                            <Empty>
+                              <EmptyTitle>
+                                {clientName()} has no routes.
+                              </EmptyTitle>
+                              <EmptyDescription>
+                                A route sends the launches of every project its
+                                pattern matches, such as acme/*, to one pool.
+                                Without one, every launch of {clientName()}{" "}
+                                bills the default pool.
+                              </EmptyDescription>
+                            </Empty>
+                          </TableCell>
+                        </TableRow>
+                      }
+                    >
+                      {(key, index) => (
+                        <Show
+                          when={view().routes.find(
+                            (route) => route.key === key,
+                          )}
+                        >
+                          {(route) => {
+                            const position = () => index() + 1;
+                            const label = () => `route ${position()}`;
+                            const notes = createMemo(() =>
+                              notesOf(view(), route()),
+                            );
+                            const pool = createMemo(() => route().pool);
+                            const options = createMemo(() =>
+                              optionsFor(pool()),
+                            );
+                            return (
+                              <TableRow>
+                                <TableCell numeric class="w-8 align-top">
+                                  {props.owner ? (
+                                    <span class="mt-1.5 block">
+                                      {position()}
+                                    </span>
+                                  ) : (
+                                    position()
+                                  )}
+                                </TableCell>
+                                <TableCell class="w-full max-w-0">
+                                  <RouteFields
+                                    match={
+                                      props.owner ? (
+                                        <Input
+                                          ref={keep(`pattern:${key}`)}
+                                          aria-label={`Pattern of ${label()}`}
+                                          value={route().pattern}
+                                          placeholder="acme/*"
+                                          maxlength={longestPattern}
+                                          spellcheck={false}
+                                          autocomplete="off"
+                                          aria-invalid={
+                                            notes().some(
+                                              (note) => note.on === "pattern",
+                                            )
+                                              ? "true"
+                                              : undefined
+                                          }
+                                          onInput={(event) => {
+                                            const pattern =
+                                              event.currentTarget.value;
+                                            const now = view();
+                                            forget(key);
+                                            editTo({
+                                              ...now,
+                                              routes: now.routes.map((each) =>
+                                                each.key === key
+                                                  ? { ...each, pattern }
+                                                  : each,
+                                              ),
+                                            });
+                                          }}
+                                        />
+                                      ) : (
+                                        <TableLabel title={route().pattern}>
+                                          <code>{route().pattern}</code>
+                                        </TableLabel>
+                                      )
+                                    }
+                                    target={
+                                      props.owner ? (
+                                        <Select
+                                          label={`Pool of ${label()}`}
+                                          size="field"
+                                          class="w-full"
+                                          value={route().pool}
+                                          placeholder="Choose a pool"
+                                          invalid={notes().some(
+                                            (note) => note.on === "pool",
+                                          )}
+                                          options={options()}
+                                          onValueChange={(pool) => {
+                                            if (pool === route().pool) return;
+                                            const now = view();
+                                            forget(key);
+                                            editTo({
+                                              ...now,
+                                              routes: now.routes.map((each) =>
+                                                each.key === key
+                                                  ? { ...each, pool }
+                                                  : each,
+                                              ),
+                                            });
+                                          }}
+                                        />
+                                      ) : (
+                                        <PoolName
+                                          id={route().pool}
+                                          mark={markOf}
+                                        />
+                                      )
+                                    }
+                                  />
+                                  <For each={notes()}>
+                                    {(note) => (
+                                      <FieldNote tone="danger">
+                                        {note.text}
+                                      </FieldNote>
+                                    )}
+                                  </For>
+                                </TableCell>
+                                <Show when={props.owner}>
+                                  <TableCell class="align-top">
+                                    <span class="mt-0.5 flex items-center gap-0.5">
+                                      <IconAction
+                                        label={`Move ${label()} up`}
+                                        disabled={index() === 0}
+                                        ref={keep(`up:${key}`)}
+                                        onClick={() => {
+                                          const now = view();
+                                          const at = index();
+                                          editTo({
+                                            ...now,
+                                            routes: moveUp(now.routes, at),
+                                          });
+                                          setFocus({
+                                            key,
+                                            control: at === 1 ? "down" : "up",
+                                          });
+                                        }}
+                                      >
+                                        <ArrowUp />
+                                      </IconAction>
+                                      <IconAction
+                                        label={`Move ${label()} down`}
+                                        disabled={
+                                          index() === view().routes.length - 1
+                                        }
+                                        ref={keep(`down:${key}`)}
+                                        onClick={() => {
+                                          const now = view();
+                                          const at = index();
+                                          editTo({
+                                            ...now,
+                                            routes: moveDown(now.routes, at),
+                                          });
+                                          setFocus({
+                                            key,
+                                            control:
+                                              at === now.routes.length - 2
+                                                ? "up"
+                                                : "down",
+                                          });
+                                        }}
+                                      >
+                                        <ArrowDown />
+                                      </IconAction>
+                                      <IconAction
+                                        label={`Remove ${label()}`}
+                                        onClick={() => {
+                                          const now = view();
+                                          const at = index();
+                                          const after = now.routes[at + 1];
+                                          forget(key);
+                                          editTo({
+                                            ...now,
+                                            routes: removeAt(now.routes, at),
+                                          });
+                                          setFocus(
+                                            after === undefined
+                                              ? { key: null, control: "add" }
+                                              : {
+                                                  key: after.key,
+                                                  control: "pattern",
+                                                },
+                                          );
+                                        }}
+                                      >
+                                        <X />
+                                      </IconAction>
+                                    </span>
+                                  </TableCell>
+                                </Show>
+                              </TableRow>
+                            );
+                          }}
+                        </Show>
+                      )}
+                    </For>
+                  </TableBody>
+                  <Show when={props.owner}>
+                    <TableBody>
                       <TableRow>
-                        <TableCell colspan={columns()}>
-                          <Empty>
-                            <EmptyTitle>
-                              {clientName()} has no routes.
-                            </EmptyTitle>
-                            <EmptyDescription>
-                              A route sends the launches of every project its
-                              pattern matches, such as acme/*, to one pool.
-                              Without one, every launch of {clientName()} bills
-                              the default pool.
-                            </EmptyDescription>
-                          </Empty>
+                        <TableCell />
+                        <TableCell colspan={columns() - 1}>
+                          <Button
+                            ref={keep("add:")}
+                            variant="outline"
+                            size="sm"
+                            disabled={view().routes.length >= mostRoutes}
+                            onClick={() => {
+                              const now = view();
+                              const key =
+                                Math.max(
+                                  -1,
+                                  ...now.routes.map((route) => route.key),
+                                ) + 1;
+                              editTo({
+                                ...now,
+                                routes: added(now.routes, {
+                                  key,
+                                  pattern: "",
+                                  pool: null,
+                                }),
+                              });
+                              setFocus({ key, control: "pattern" });
+                            }}
+                          >
+                            <Plus data-icon="inline-start" />
+                            Add a route
+                          </Button>
+                          <Show when={view().routes.length >= mostRoutes}>
+                            <Note class="mt-1">
+                              A client keeps at most {counted(mostRoutes)}{" "}
+                              routes.
+                            </Note>
+                          </Show>
                         </TableCell>
                       </TableRow>
-                    }
-                  >
-                    {(key, index) => (
-                      <Show
-                        when={view().routes.find((route) => route.key === key)}
-                      >
-                        {(route) => {
-                          const position = () => index() + 1;
-                          const label = () => `route ${position()}`;
-                          const notes = createMemo(() =>
-                            notesOf(view(), route()),
-                          );
-                          return (
-                            <TableRow>
-                              <TableCell numeric class="w-8 align-top">
-                                {props.owner ? (
-                                  <span class="mt-1.5 block">{position()}</span>
-                                ) : (
-                                  position()
-                                )}
-                              </TableCell>
-                              <TableCell class="w-full max-w-0">
-                                <RouteFields
-                                  match={
-                                    props.owner ? (
-                                      <Input
-                                        ref={keep(`pattern:${key}`)}
-                                        aria-label={`Pattern of ${label()}`}
-                                        value={route().pattern}
-                                        placeholder="acme/*"
-                                        maxlength={longestPattern}
-                                        spellcheck={false}
-                                        autocomplete="off"
-                                        aria-invalid={
-                                          notes().some(
-                                            (note) => note.on === "pattern",
-                                          )
-                                            ? "true"
-                                            : undefined
-                                        }
-                                        onInput={(event) => {
-                                          const pattern =
-                                            event.currentTarget.value;
-                                          const now = view();
-                                          forget(key);
-                                          editTo({
-                                            ...now,
-                                            routes: now.routes.map((each) =>
-                                              each.key === key
-                                                ? { ...each, pattern }
-                                                : each,
-                                            ),
-                                          });
-                                        }}
-                                      />
-                                    ) : (
-                                      <TableLabel title={route().pattern}>
-                                        <code>{route().pattern}</code>
-                                      </TableLabel>
-                                    )
-                                  }
-                                  target={
-                                    props.owner ? (
-                                      <Select
-                                        label={`Pool of ${label()}`}
-                                        size="field"
-                                        class="w-full"
-                                        value={route().pool}
-                                        placeholder="Choose a pool"
-                                        invalid={notes().some(
-                                          (note) => note.on === "pool",
-                                        )}
-                                        options={optionsFor(route().pool)}
-                                        onValueChange={(pool) => {
-                                          const now = view();
-                                          forget(key);
-                                          editTo({
-                                            ...now,
-                                            routes: now.routes.map((each) =>
-                                              each.key === key
-                                                ? { ...each, pool }
-                                                : each,
-                                            ),
-                                          });
-                                        }}
-                                      />
-                                    ) : (
-                                      <PoolName
-                                        id={route().pool}
-                                        mark={markOf}
-                                      />
-                                    )
-                                  }
-                                />
-                                <For each={notes()}>
-                                  {(note) => (
-                                    <FieldNote tone="danger">
-                                      {note.text}
-                                    </FieldNote>
-                                  )}
-                                </For>
-                              </TableCell>
-                              <Show when={props.owner}>
-                                <TableCell class="align-top">
-                                  <span class="mt-0.5 flex items-center gap-0.5">
-                                    <IconAction
-                                      label={`Move ${label()} up`}
-                                      disabled={index() === 0}
-                                      ref={keep(`up:${key}`)}
-                                      onClick={() => {
-                                        const now = view();
-                                        const at = index();
-                                        editTo({
-                                          ...now,
-                                          routes: moveUp(now.routes, at),
-                                        });
-                                        setFocus({
-                                          key,
-                                          control: at === 1 ? "down" : "up",
-                                        });
-                                      }}
-                                    >
-                                      <ArrowUp />
-                                    </IconAction>
-                                    <IconAction
-                                      label={`Move ${label()} down`}
-                                      disabled={
-                                        index() === view().routes.length - 1
-                                      }
-                                      ref={keep(`down:${key}`)}
-                                      onClick={() => {
-                                        const now = view();
-                                        const at = index();
-                                        editTo({
-                                          ...now,
-                                          routes: moveDown(now.routes, at),
-                                        });
-                                        setFocus({
-                                          key,
-                                          control:
-                                            at === now.routes.length - 2
-                                              ? "up"
-                                              : "down",
-                                        });
-                                      }}
-                                    >
-                                      <ArrowDown />
-                                    </IconAction>
-                                    <IconAction
-                                      label={`Remove ${label()}`}
-                                      onClick={() => {
-                                        const now = view();
-                                        const at = index();
-                                        const after = now.routes[at + 1];
-                                        forget(key);
-                                        editTo({
-                                          ...now,
-                                          routes: removeAt(now.routes, at),
-                                        });
-                                        setFocus(
-                                          after === undefined
-                                            ? { key: null, control: "add" }
-                                            : {
-                                                key: after.key,
-                                                control: "pattern",
-                                              },
-                                        );
-                                      }}
-                                    >
-                                      <X />
-                                    </IconAction>
-                                  </span>
-                                </TableCell>
-                              </Show>
-                            </TableRow>
-                          );
-                        }}
-                      </Show>
-                    )}
-                  </For>
-                </TableBody>
-                <Show when={props.owner}>
+                    </TableBody>
+                  </Show>
                   <TableBody>
                     <TableRow>
-                      <TableCell />
-                      <TableCell colspan={columns() - 1}>
-                        <Button
-                          ref={keep("add:")}
-                          variant="outline"
-                          size="sm"
-                          disabled={view().routes.length >= mostRoutes}
-                          onClick={() => {
-                            const now = view();
-                            const key =
-                              Math.max(
-                                -1,
-                                ...now.routes.map((route) => route.key),
-                              ) + 1;
-                            editTo({
-                              ...now,
-                              routes: added(now.routes, {
-                                key,
-                                pattern: "",
-                                pool: null,
-                              }),
-                            });
-                            setFocus({ key, control: "pattern" });
-                          }}
-                        >
-                          <Plus data-icon="inline-start" />
-                          Add a route
-                        </Button>
-                        <Show when={view().routes.length >= mostRoutes}>
-                          <Note class="mt-1">
-                            A client keeps at most {counted(mostRoutes)} routes.
-                          </Note>
-                        </Show>
+                      <TableCell numeric class="w-8" />
+                      <TableCell class="w-full max-w-0">
+                        <RouteFields
+                          match={<TableLabel>Any other project</TableLabel>}
+                          target={
+                            props.owner ? (
+                              <Select
+                                label={`Default pool of ${clientName()}`}
+                                size="field"
+                                class="w-full"
+                                value={view().defaultPool}
+                                invalid={defaultNotesOf(view()).length > 0}
+                                options={defaultOptions()}
+                                onValueChange={(defaultPool) => {
+                                  if (defaultPool === view().defaultPool)
+                                    return;
+                                  forget(null);
+                                  editTo({ ...view(), defaultPool });
+                                }}
+                              />
+                            ) : view().defaultPool === null ? (
+                              <TableLabel>None: the launch stops</TableLabel>
+                            ) : (
+                              <PoolName id={view().defaultPool} mark={markOf} />
+                            )
+                          }
+                        />
+                        <Note class="mt-1">
+                          {view().defaultPool === null
+                            ? `The default pool: with None, a launch of ${clientName()} that no route matches stops.`
+                            : `The default pool: a launch of ${clientName()} that no route matches bills it.`}
+                        </Note>
+                        <For each={defaultNotesOf(view())}>
+                          {(text) => (
+                            <FieldNote tone="danger">{text}</FieldNote>
+                          )}
+                        </For>
                       </TableCell>
+                      <Show when={props.owner}>
+                        <TableCell />
+                      </Show>
                     </TableRow>
                   </TableBody>
-                </Show>
-                <TableBody>
-                  <TableRow>
-                    <TableCell numeric class="w-8" />
-                    <TableCell class="w-full max-w-0">
-                      <RouteFields
-                        match={<TableLabel>Any other project</TableLabel>}
-                        target={
-                          props.owner ? (
-                            <Select
-                              label={`Default pool of ${clientName()}`}
-                              size="field"
-                              class="w-full"
-                              value={view().defaultPool}
-                              invalid={defaultNotesOf(view()).length > 0}
-                              options={[
-                                { value: null, label: "None" },
-                                ...optionsFor(view().defaultPool),
-                              ]}
-                              onValueChange={(defaultPool) => {
-                                forget(null);
-                                editTo({ ...view(), defaultPool });
-                              }}
-                            />
-                          ) : view().defaultPool === null ? (
-                            <TableLabel>None: the launch stops</TableLabel>
-                          ) : (
-                            <PoolName id={view().defaultPool} mark={markOf} />
-                          )
-                        }
-                      />
-                      <Note class="mt-1">
-                        {view().defaultPool === null
-                          ? `The default pool: with None, a launch of ${clientName()} that no route matches stops.`
-                          : `The default pool: a launch of ${clientName()} that no route matches bills it.`}
-                      </Note>
-                      <For each={defaultNotesOf(view())}>
-                        {(text) => <FieldNote tone="danger">{text}</FieldNote>}
-                      </For>
-                    </TableCell>
-                    <Show when={props.owner}>
-                      <TableCell />
-                    </Show>
-                  </TableRow>
-                </TableBody>
-              </Table>
-            )}
+                </Table>
+              );
+            }}
           </Match>
         </Switch>
       </ListPanelBody>
