@@ -1,4 +1,4 @@
-import type { StorybookConfig } from "@storybook/react-vite";
+import type { StorybookConfig } from "storybook-solidjs-vite";
 
 const config: StorybookConfig = {
   stories: [
@@ -6,7 +6,7 @@ const config: StorybookConfig = {
     "../src/**/*.stories.tsx",
   ],
   addons: ["@storybook/addon-a11y", "@storybook/addon-vitest"],
-  framework: "@storybook/react-vite",
+  framework: "storybook-solidjs-vite",
   staticDirs: ["../public"],
   core: { disableTelemetry: true },
 };

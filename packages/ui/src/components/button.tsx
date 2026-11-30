@@ -1,5 +1,6 @@
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
+import type { ComponentProps } from "@solidjs/web";
 import { cva, type VariantProps } from "class-variance-authority";
+import { omit } from "solid-js";
 import { cn } from "#lib/utils.ts";
 
 const buttonVariants = cva(
@@ -29,17 +30,22 @@ const buttonVariants = cva(
   },
 );
 
-function Button({
-  className,
-  variant = "default",
-  size = "default",
-  ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+function Button(
+  props: ComponentProps<"button"> & VariantProps<typeof buttonVariants>,
+) {
+  const rest = omit(props, "class", "variant", "size");
   return (
-    <ButtonPrimitive
+    <button
+      type="button"
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
+      class={cn(
+        buttonVariants({
+          variant: props.variant ?? "default",
+          size: props.size ?? "default",
+          class: props.class,
+        }),
+      )}
+      {...rest}
     />
   );
 }

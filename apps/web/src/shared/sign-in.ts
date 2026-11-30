@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/query-core";
 import { Effect } from "effect";
 import { useApiQuery } from "./api.ts";
 
@@ -7,15 +7,20 @@ const waysInKey = ["sign-in", "ways-in"];
 
 /** Who is signed in, as `GET /api/me` answers, or null when nobody is. */
 export const useMe = () =>
-  useApiQuery(meKey, (client) =>
-    client["sign-in"]
-      .me()
-      .pipe(Effect.catchTag("SignInRequired", () => Effect.succeed(null))),
-  );
+  useApiQuery(() => ({
+    key: meKey,
+    call: (client) =>
+      client["sign-in"]
+        .me()
+        .pipe(Effect.catchTag("SignInRequired", () => Effect.succeed(null))),
+  }));
 
 /** How the owner signs in here, as `GET /api/sign-in` answers: anyone may ask. */
 export const useWaysIn = () =>
-  useApiQuery(waysInKey, (client) => client["sign-in"].waysIn());
+  useApiQuery(() => ({
+    key: waysInKey,
+    call: (client) => client["sign-in"].waysIn(),
+  }));
 
 /** Asks the hub again how the owner signs in, as when the ways in changed since it was asked. */
 export const askWaysInAgain = (queries: QueryClient) =>

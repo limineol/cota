@@ -1,6 +1,6 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider } from "@tanstack/react-router";
+import { RouterProvider } from "@tanstack/solid-router";
 import { ThemeProvider } from "#shared/theme.tsx";
+import { QueryClientProvider } from "#shared/query.tsx";
 import { makeQueryClient } from "./query-client.ts";
 import { makeRouter } from "./router.tsx";
 

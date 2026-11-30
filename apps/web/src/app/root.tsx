@@ -2,7 +2,7 @@ import {
   createRootRoute,
   Outlet,
   useRouterState,
-} from "@tanstack/react-router";
+} from "@tanstack/solid-router";
 import { SignIn } from "#screens/sign-in/sign-in.tsx";
 import { useMe } from "#shared/sign-in.ts";
 import { Shell } from "./shell.tsx";

@@ -2,7 +2,7 @@ import {
   createFileRoute,
   useNavigate,
   useSearch,
-} from "@tanstack/react-router";
+} from "@tanstack/solid-router";
 import { useMe } from "#shared/sign-in.ts";
 import { Names } from "./names.tsx";
 import { validateSearch } from "./search.ts";

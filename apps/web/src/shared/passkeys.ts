@@ -6,7 +6,7 @@ import {
   WebAuthnError,
 } from "@simplewebauthn/browser";
 import type { HttpApiEndpoint } from "effect/http-api";
-import { createContext, use } from "react";
+import { createContext, useContext } from "solid-js";
 import type { Client } from "./api.ts";
 
 type SignInGroup = Client["sign-in"];
@@ -171,4 +171,4 @@ const browserPasskeys = (): Passkeys => {
 /** The passkeys of this browser; stories give a stand-in, so no story needs an authenticator. */
 export const PasskeysOfTheBrowser = createContext<Passkeys>(browserPasskeys());
 
-export const usePasskeys = () => use(PasskeysOfTheBrowser);
+export const usePasskeys = () => useContext(PasskeysOfTheBrowser);

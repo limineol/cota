@@ -218,7 +218,7 @@ export interface RootRouteChildren {
   screensSessionSessionDotrouteRoute: typeof screensSessionSessionDotrouteRoute
 }
 
-declare module '@tanstack/react-router' {
+declare module '@tanstack/solid-router' {
   interface FileRoutesByPath {
     '/': {
       id: '/'

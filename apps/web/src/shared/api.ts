@@ -4,14 +4,12 @@ import {
   type QueryClient,
   type QueryKey,
   skipToken,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+} from "@tanstack/query-core";
 import { Effect, type Layer, Predicate } from "effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { createContext, use } from "react";
+import { createContext, useContext } from "solid-js";
+import { useMutation, useQuery, useQueryClient } from "./query.tsx";
 
 export type Client = HttpApiClient.ForApi<typeof Api>;
 
@@ -45,34 +43,38 @@ export const ApiCaller = createContext<Caller>(
 export const isSignInRequired = (error: unknown): boolean =>
   Predicate.isTagged(error, "SignInRequired");
 
+/** What a query of one call asks: its key, the call or `null` for nothing yet, and how it is kept. */
+export interface ApiQuery<A, E> {
+  readonly key: QueryKey;
+  readonly call: Call<A, E> | null;
+  readonly refetchInterval?: number;
+  readonly keepPrevious?: boolean;
+  readonly enabled?: boolean;
+}
+
 /**
  * A TanStack query of one call, keyed by the endpoint and its parameters, or
- * of nothing yet when the call is `null`. With `keepPrevious`, the answer to
- * the last key stays while a new key is read, marked as placeholder data.
+ * of nothing yet when the call is `null`; `asked` is read again whenever what
+ * it reads changes. With `keepPrevious`, the answer to the last key stays
+ * while a new key is read, marked as placeholder data.
  */
-export const useApiQuery = <A, E>(
-  key: QueryKey,
-  call: Call<A, E> | null,
-  options: {
-    readonly refetchInterval?: number;
-    readonly keepPrevious?: boolean;
-    readonly enabled?: boolean;
-  } = {},
-) => {
-  const caller = use(ApiCaller);
-  return useQuery({
-    queryKey: key,
-    queryFn: call === null ? skipToken : ({ signal }) => caller(call, signal),
-    ...(options.refetchInterval === undefined
-      ? {}
-      : {
-          refetchInterval: options.refetchInterval,
-          staleTime: options.refetchInterval,
-        }),
-    ...(options.keepPrevious === true
-      ? { placeholderData: keepPreviousData }
-      : {}),
-    ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
+export const useApiQuery = <A, E>(asked: () => ApiQuery<A, E>) => {
+  const caller = useContext(ApiCaller);
+  return useQuery<A, E>(() => {
+    const { key, call, refetchInterval, keepPrevious, enabled } = asked();
+    return {
+      queryKey: key,
+      queryFn:
+        call === null
+          ? skipToken
+          : ({ signal }: { readonly signal: AbortSignal }) =>
+              caller(call, signal),
+      ...(refetchInterval === undefined
+        ? {}
+        : { refetchInterval, staleTime: refetchInterval }),
+      ...(keepPrevious === true ? { placeholderData: keepPreviousData } : {}),
+      ...(enabled === undefined ? {} : { enabled }),
+    };
   });
 };
 
@@ -81,9 +83,9 @@ export const useApiMutation = <V, A, E>(
   call: (variables: V) => Call<A, E>,
   onSuccess: (answer: A, queries: QueryClient) => Promise<unknown>,
 ) => {
-  const caller = use(ApiCaller);
+  const caller = useContext(ApiCaller);
   const queries = useQueryClient();
-  return useMutation({
+  return useMutation<A, E, V>({
     mutationFn: (variables: V) => caller(call(variables)),
     onSuccess: (answer: A) => onSuccess(answer, queries),
   });

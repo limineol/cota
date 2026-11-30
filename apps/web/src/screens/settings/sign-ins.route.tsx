@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/solid-router";
 import { useMe } from "#shared/sign-in.ts";
 import { OwnerPassword } from "./owner-password.tsx";
 import { Passkeys } from "./passkeys.tsx";

@@ -1,9 +1,8 @@
 import { builtinModules } from "node:module";
-import babel from "@rolldown/plugin-babel";
+import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { index, rootRoute, route } from "@tanstack/virtual-file-routes";
-import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
 const hub = process.env.COTA_HUB_URL ?? "http://127.0.0.1:18080";
@@ -31,7 +30,7 @@ export default defineConfig({
   plugins: [
     browserOnly,
     tanstackRouter({
-      target: "react",
+      target: "solid",
       routesDirectory: "src",
       generatedRouteTree: "src/route-tree.gen.ts",
       virtualRouteConfig: rootRoute("app/root.tsx", [
@@ -53,8 +52,7 @@ export default defineConfig({
       ]),
       addExtensions: true,
     }),
-    react(),
-    babel({ presets: [reactCompilerPreset()] }),
+    solid(),
     tailwindcss(),
   ],
   server: {

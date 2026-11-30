@@ -1,4 +1,4 @@
-import { createRouter, type RouterHistory } from "@tanstack/react-router";
+import { createRouter, type RouterHistory } from "@tanstack/solid-router";
 import { routeTree } from "#route-tree.gen.ts";
 
 /** A query string's parameters, a repeated one as the list of its values and any other as its one string. */
@@ -32,7 +32,7 @@ export const makeRouter = (history?: RouterHistory) =>
     ...(history === undefined ? {} : { history }),
   });
 
-declare module "@tanstack/react-router" {
+declare module "@tanstack/solid-router" {
   interface Register {
     router: ReturnType<typeof makeRouter>;
   }

@@ -1,11 +1,12 @@
+import type { JSX } from "@solidjs/web";
 import {
   createContext,
-  type ReactNode,
-  use,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
+  createEffect,
+  createMemo,
+  createSignal,
+  onSettled,
+  useContext,
+} from "solid-js";
 
 export type Theme = "system" | "light" | "dark";
 
@@ -34,34 +35,37 @@ export const keepTheme = (theme: Theme) => {
   }
 };
 
-const followSystem = (onChange: () => void) => {
-  const query = matchMedia(darkScheme);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-};
-
-const systemIsDark = () => matchMedia(darkScheme).matches;
-
 const ThemeContext = createContext<{
-  readonly theme: Theme;
+  readonly theme: () => Theme;
   readonly choose: (theme: Theme) => void;
-}>({ theme: "system", choose: () => {} });
+}>({ theme: () => "system", choose: () => {} });
 
-export function ThemeProvider({ children }: { readonly children: ReactNode }) {
-  const [theme, setTheme] = useState(storedTheme);
-  const dark = useSyncExternalStore(followSystem, systemIsDark);
-  const isDark = theme === "dark" || (theme === "system" && dark);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
-  }, [isDark]);
+export function ThemeProvider(props: { readonly children: JSX.Element }) {
+  const [theme, setTheme] = createSignal(storedTheme());
+  const [systemDark, setSystemDark] = createSignal(
+    matchMedia(darkScheme).matches,
+  );
+  onSettled(() => {
+    const query = matchMedia(darkScheme);
+    const follow = () => setSystemDark(query.matches);
+    query.addEventListener("change", follow);
+    return () => query.removeEventListener("change", follow);
+  });
+  const isDark = createMemo(
+    () => theme() === "dark" || (theme() === "system" && systemDark()),
+  );
+  createEffect(isDark, (dark) => {
+    document.documentElement.classList.toggle("dark", dark);
+  });
 
   const choose = (next: Theme) => {
     keepTheme(next);
     setTheme(next);
   };
 
-  return <ThemeContext value={{ theme, choose }}>{children}</ThemeContext>;
+  return (
+    <ThemeContext value={{ theme, choose }}>{props.children}</ThemeContext>
+  );
 }
 
-export const useTheme = () => use(ThemeContext);
+export const useTheme = () => useContext(ThemeContext);
