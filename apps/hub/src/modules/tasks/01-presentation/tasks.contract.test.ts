@@ -1,6 +1,10 @@
 import { expect, layer } from "@effect/vitest";
 import { Effect } from "effect";
+import { TestClock } from "effect/testing";
+import * as FakeProvider from "#shared/05-tests/fake-provider.ts";
 import * as Harness from "#shared/05-tests/harness.ts";
+
+const fleet = { "x-cota-key": Harness.secrets.fleetHubKey };
 
 const reader = {
   "x-cota-key": Harness.secrets.readerHubKey,
@@ -452,6 +456,143 @@ layer(Harness.layer())("the tasks group: history", (it) => {
           [3, 2],
           [],
         ]);
+      }),
+  );
+});
+
+/** A Claude Code main request in a session, answered with a call to the tool named, at the hub's clock. */
+const claudeCode = (session: string, tool: string, stopReason = "tool_use") =>
+  Effect.gen(function* () {
+    const fake = yield* FakeProvider.FakeProvider;
+    fake.answer({
+      headers: [["content-type", "application/json"]],
+      chunks: [
+        JSON.stringify({
+          id: "msg_1",
+          type: "message",
+          role: "assistant",
+          model: "claude-opus-5-5",
+          content:
+            tool === ""
+              ? [{ type: "text", text: "Done." }]
+              : [{ type: "tool_use", id: "toolu_1", name: tool, input: {} }],
+          stop_reason: stopReason,
+          usage: { input_tokens: 10, output_tokens: 7 },
+        }),
+      ],
+    });
+    yield* Harness.send("/pools/claude/v1/messages", {
+      method: "POST",
+      headers: {
+        "x-cota-key": Harness.secrets.clientsHubKey,
+        authorization: "Bearer sk-ant-oat01-a-login-for-the-board",
+        "content-type": "application/json",
+        "x-claude-code-session-id": session,
+        "x-claude-code-request-class": "main",
+        "user-agent": "claude-cli/2.1.322 (external, cli)",
+      },
+      body: JSON.stringify({
+        model: "claude-opus-5-5",
+        max_tokens: 1000,
+        system: [{ type: "text", text: "You are Claude Code." }],
+        tools: [
+          {
+            name: "Read",
+            description: "Reads a file.",
+            input_schema: { type: "object" },
+          },
+        ],
+        messages: [{ role: "user", content: `Work on ${session}.` }],
+      }),
+    }).pipe(Effect.andThen(Harness.textOf));
+  });
+
+layer(Harness.layer())("the tasks group: the board", (it) => {
+  it.effect(
+    "answers the filed sessions that have traffic, and the unfiled ones of the last 25 hours that are asked or stalled, latest first, to a reader key",
+    () =>
+      Effect.gen(function* () {
+        yield* claudeCode("filed-long-ago", "AskUserQuestion");
+        yield* claudeCode("unfiled-long-ago", "AskUserQuestion");
+        yield* TestClock.adjust("26 hours");
+        yield* claudeCode("a-stalled", "Read");
+        yield* TestClock.adjust("15 minutes");
+        yield* claudeCode("asked-c", "AskUserQuestion");
+        yield* claudeCode("asked-b", "AskUserQuestion");
+        yield* claudeCode("filed-asked", "AskUserQuestion");
+        yield* TestClock.adjust("1 minute");
+        yield* claudeCode("your-turn", "", "end_turn");
+        yield* claudeCode("working", "Read");
+        yield* claudeCode("filed-in-subtask", "", "end_turn");
+        yield* Harness.recorded(9);
+        yield* call("PUT", "/session-titles", fleet, {
+          titles: { "filed-asked": "Name the board" },
+        });
+        yield* call("POST", "/tasks", reader, { title: "Ship the board" });
+        yield* call("POST", "/tasks", reader, { title: "Hub", task: 1 });
+        for (const [session, under] of [
+          ["filed-asked", 1],
+          ["filed-long-ago", 1],
+          ["never-recorded", 1],
+          ["filed-in-subtask", 2],
+        ] as const) {
+          yield* call("PUT", `/filings/${session}`, reader, { under });
+        }
+
+        const client = yield* Harness.api(reader);
+        const board = yield* client.tasks.board();
+        const { session: listed } = yield* client.sessions.session({
+          params: { session: "filed-asked" },
+        });
+
+        expect(
+          board.tasks.map(({ number, sessions }) => [number, sessions]),
+        ).toEqual([[1, ["filed-asked", "filed-long-ago", "never-recorded"]]]);
+        expect(
+          board.sessions.map(({ id, title, firstPrompt, activity }) => ({
+            id,
+            title,
+            firstPrompt,
+            activity,
+          })),
+        ).toEqual([
+          {
+            id: "filed-asked",
+            title: "Name the board",
+            firstPrompt: "Work on filed-asked.",
+            activity: "asked",
+          },
+          {
+            id: "filed-in-subtask",
+            title: null,
+            firstPrompt: "Work on filed-in-subtask.",
+            activity: "your-turn",
+          },
+          {
+            id: "filed-long-ago",
+            title: null,
+            firstPrompt: "Work on filed-long-ago.",
+            activity: "idle",
+          },
+        ]);
+        expect(board.sessions[0]).toEqual({
+          id: listed.id,
+          title: listed.title?.text,
+          firstPrompt: listed.firstPrompt,
+          activity: listed.activity,
+          clients: listed.clients,
+          machines: listed.machines,
+          projects: listed.projects,
+          startedAt: listed.startedAt,
+          endedAt: listed.endedAt,
+        });
+        expect(board.unfiled.map(({ id, activity }) => [id, activity])).toEqual(
+          [
+            ["asked-b", "asked"],
+            ["asked-c", "asked"],
+            ["a-stalled", "stalled"],
+          ],
+        );
       }),
   );
 });
