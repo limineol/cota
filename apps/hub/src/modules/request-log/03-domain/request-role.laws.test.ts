@@ -89,6 +89,8 @@ describe("request roles", () => {
       protocol: "anthropic-messages",
       purpose: "",
       outcome: "ok",
+      durationMs: 0,
+      stopReason: "",
       promptSize: Option.some(1_000),
       clientHeaders: {},
       conversation: Option.some({

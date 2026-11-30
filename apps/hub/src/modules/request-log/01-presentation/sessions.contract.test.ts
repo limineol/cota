@@ -66,11 +66,12 @@ const listed = Effect.gen(function* () {
   return {
     total,
     sessions: Generated.plain(
-      sessions.map(({ id, requests, title, firstPrompt }) => ({
+      sessions.map(({ id, requests, title, firstPrompt, activity }) => ({
         id,
         requests,
         title,
         firstPrompt,
+        activity,
       })),
     ),
   };
@@ -112,6 +113,7 @@ layer(Harness.layer())("the sessions group", (it) => {
               requests: 1,
               title: null,
               firstPrompt: "Name the sessions.",
+              activity: "working",
             },
             {
               id: "session-1",
@@ -123,6 +125,7 @@ layer(Harness.layer())("the sessions group", (it) => {
                 machine: "laptop",
               },
               firstPrompt: "Fix the relay's hang-up.",
+              activity: "working",
             },
           ],
         });
@@ -278,13 +281,14 @@ const turn = {
   ],
 };
 
-/** Claude Code's request in a session, answered with the given content and usage, a minute after the one before. */
+/** Claude Code's request in a session, answered with the given content, usage and stop reason, a minute after the one before. */
 const claudeCode = (
   session: string,
   requestClass: string,
   body: Record<string, unknown>,
   content: ReadonlyArray<unknown>,
   inputTokens: number,
+  stopReason = "end_turn",
 ) =>
   Effect.gen(function* () {
     const fake = yield* FakeProvider.FakeProvider;
@@ -297,7 +301,7 @@ const claudeCode = (
           role: "assistant",
           model: "claude-opus-5-5",
           content,
-          stop_reason: "end_turn",
+          stop_reason: stopReason,
           usage: { input_tokens: inputTokens, output_tokens: 7 },
         }),
       ],
@@ -329,6 +333,40 @@ const detailOf = (session: string) =>
   });
 
 layer(Harness.layer())("a session's detail", (it) => {
+  it.effect(
+    "shows a session whose latest main reply ends with a call to AskUserQuestion as asked until a day after it ended, and idle after",
+    () =>
+      Effect.gen(function* () {
+        yield* claudeCode(
+          "asking-1",
+          "main",
+          { tools, messages: [{ role: "user", content: "Pick a name." }] },
+          [
+            { type: "text", text: "Which one?" },
+            {
+              type: "tool_use",
+              id: "toolu_2",
+              name: "AskUserQuestion",
+              input: { questions: [] },
+            },
+          ],
+          1000,
+          "tool_use",
+        );
+        yield* Harness.recorded(1);
+        const activity = Effect.map(
+          detailOf("asking-1"),
+          ({ session }) => session.activity,
+        );
+
+        expect(yield* activity).toBe("asked");
+        yield* TestClock.adjust("23 hours");
+        expect(yield* activity).toBe("asked");
+        yield* TestClock.adjust("1 hour");
+        expect(yield* activity).toBe("idle");
+      }),
+  );
+
   it.effect(
     "lists a session's requests with their roles, its segments, and the transcript of its last segment's tip, model listings left out",
     () =>
@@ -442,6 +480,7 @@ layer(Harness.layer())("a session's detail", (it) => {
             machine: null,
           },
           firstPrompt: "Fix the relay.",
+          activity: "your-turn",
         });
         expect(Object(detail).requests).toEqual([
           listed(first, "main", 0, 1000, 1),

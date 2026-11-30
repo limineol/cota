@@ -627,6 +627,8 @@ export const make = (
                     protocol: request.protocol,
                     purpose: request.purpose,
                     outcome: request.outcome,
+                    durationMs: request.durationMs,
+                    stopReason: request.stopReason,
                     promptSize: Session.promptSizeOf(request.usage),
                     clientHeaders: Object.fromEntries(
                       Object.entries(request.clientHeaders).filter(([name]) =>
@@ -699,6 +701,23 @@ export const make = (
           if ([...parts].some((part) => each[part].length > 0)) {
             found.set(id, each);
           }
+        }
+        return found;
+      }),
+    lastOutputs: (asked) =>
+      answer(() => {
+        const found = new Map<Request.RequestId, Session.StoredContent>();
+        for (const { session, id } of asked) {
+          const digest = held()
+            .requestItems.find(
+              (each) => each.requestId === id && each.session === session,
+            )
+            ?.output.at(-1);
+          if (digest === undefined) continue;
+          const item = itemOf(session, digest);
+          if (item === undefined) continue;
+          const { type, role, content } = item;
+          found.set(id, { digest, type, role, content });
         }
         return found;
       }),

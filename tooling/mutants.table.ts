@@ -93,6 +93,8 @@ export type Law =
   | "T10"
   | "T11"
   | "T12"
+  | "TK7"
+  | "TK8"
   | "K1"
   | "K2"
   | "K3"
@@ -522,6 +524,13 @@ const t9 =
   "T9: storing the same reports in any order, and any of them twice, gives every session the same reported title";
 const t12 =
   "T12: a listed session's first prompt is the last user message of its first main request with a conversation, never of a title, subagent or utility request";
+const activity = `${requestLog}/03-domain/activity.ts`;
+const tk7 =
+  "TK7: a listed session's activity, and its detail's, is the first rule of Activity that holds for its requests and the clock";
+const tk7Order =
+  "TK7: a session's activity is the same for its requests given in any order";
+const tk8 =
+  "TK8: a session is asked you exactly when it is not idle and its latest main request is ok and its last tool call names an asking tool of its protocol";
 const transcriptRules = `${requestLog}/03-domain/transcript.ts`;
 const transcripts = `${requestLog}/04-infrastructure/transcripts`;
 const t10 =
@@ -3489,6 +3498,131 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     find: '                parts: ["input"],',
     replace: '                parts: ["output"],',
     killedBy: t12,
+  },
+  {
+    name: "a session whose latest request ended exactly 24 hours ago is not idle",
+    law: "TK7",
+    file: activity,
+    find: '  if (since >= Duration.toMillis(idleAfter)) return "idle";',
+    replace: '  if (since > Duration.toMillis(idleAfter)) return "idle";',
+    killedBy: tk7,
+  },
+  {
+    name: "a session whose latest request ended exactly 10 minutes ago is working",
+    law: "TK7",
+    file: activity,
+    find: '  if (since < Duration.toMillis(workingWithin)) return "working";',
+    replace:
+      '  if (since <= Duration.toMillis(workingWithin)) return "working";',
+    killedBy: tk7,
+  },
+  {
+    name: "a session's latest request is the latest to start, not to end",
+    law: "TK7",
+    file: activity,
+    find: "        latest === undefined || byEnd(each, latest) > 0 ? each : latest,",
+    replace:
+      "        latest === undefined || byStart(each, latest) > 0 ? each : latest,",
+    killedBy: tk7,
+  },
+  {
+    name: "of requests that end together, the first given is the latest",
+    law: "TK7",
+    file: activity,
+    find: "        latest === undefined || byEnd(each, latest) > 0 ? each : latest,",
+    replace:
+      "        latest === undefined || endOf(each) > endOf(latest) ? each : latest,",
+    killedBy: tk7Order,
+  },
+  {
+    name: "a Codex message of any phase ends the turn",
+    law: "TK7",
+    file: activity,
+    find: '          item.type === "message" &&\n          stringOf(parsed(item), "phase") === "final_answer",',
+    replace: '          item.type === "message",',
+    killedBy: tk7,
+  },
+  {
+    name: "any Anthropic stop reason ends the turn",
+    law: "TK7",
+    file: activity,
+    find: '      return request.stopReason === "end_turn";',
+    replace: '      return request.stopReason !== "";',
+    killedBy: tk7,
+  },
+  {
+    name: "a latest main request that failed can ask",
+    law: "TK8",
+    file: activity,
+    find: '    ({ outcome }) => outcome === "ok",',
+    replace: "    () => true,",
+    killedBy: tk8,
+  },
+  {
+    name: "a subagent's request is read as the latest main request",
+    law: "TK8",
+    file: activity,
+    find: '      .filter(({ requestRole }) => requestRole === "main")',
+    replace: "      .filter(() => true)",
+    killedBy: tk8,
+  },
+  {
+    name: "the first tool call of an Anthropic reply is read, not the last",
+    law: "TK8",
+    file: activity,
+    find: "      const last = toolUsesOf(item).at(-1);",
+    replace: "      const last = toolUsesOf(item).at(0);",
+    killedBy: tk8,
+  },
+  {
+    name: "an Anthropic block of any type naming an asking tool asks",
+    law: "TK8",
+    file: activity,
+    find: '    ? content.filter((block) => stringOf(block, "type") === "tool_use")',
+    replace: "    ? content",
+    killedBy: tk8,
+  },
+  {
+    name: "a Codex item of any type naming an asking tool asks",
+    law: "TK8",
+    file: activity,
+    find: '        item.type === "function_call" &&\n',
+    replace: "",
+    killedBy: tk8,
+  },
+  {
+    name: "ExitPlanMode is not an asking tool",
+    law: "TK8",
+    file: activity,
+    find: '    "ExitPlanMode",\n',
+    replace: "",
+    killedBy: tk8,
+  },
+  {
+    name: "an asking tool's name is compared without case",
+    law: "TK8",
+    file: activity,
+    find: '      return last !== undefined && tools.includes(stringOf(last, "name"));',
+    replace:
+      '      return last !== undefined && tools.some((tool) => tool.toLowerCase() === stringOf(last, "name").toLowerCase());',
+    killedBy: tk8,
+  },
+  {
+    name: "the sessions list reads the last output item of the first main request",
+    law: "TK7",
+    file: listSessions,
+    find: "          read.flatMap(({ row, latestMain }) =>\n            Option.toArray(latestMain)",
+    replace:
+      "          read.flatMap(({ row, firstMain }) =>\n            Option.toArray(firstMain)",
+    killedBy: tk7,
+  },
+  {
+    name: "a session's detail reads no last output item",
+    law: "TK7",
+    file: readSession,
+    find: "          Option.toArray(Activity.latestMainOf(roled)).map(({ id }) => ({",
+    replace: "          [].map(({ id }) => ({",
+    killedBy: tk7,
   },
   {
     name: "an Anthropic message whose content is empty gives no entry",

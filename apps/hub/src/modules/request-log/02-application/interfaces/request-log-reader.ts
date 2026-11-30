@@ -19,10 +19,14 @@ export type PartsOf = Readonly<
   Record<Conversation.Part, ReadonlyArray<Session.StoredContent>>
 >;
 
-/** The parts of one request of a session whose items are asked for. */
-export interface Wanted {
+/** One request, asked for under its session. */
+export interface RequestKey {
   readonly session: string;
   readonly id: Request.RequestId;
+}
+
+/** The parts of one request of a session whose items are asked for. */
+export interface Wanted extends RequestKey {
   readonly parts: ReadonlyArray<Conversation.Part>;
 }
 
@@ -173,6 +177,18 @@ export class RequestLogReader extends Context.Service<
       wanted: ReadonlyArray<Wanted>,
     ) => Effect.Effect<
       ReadonlyMap<Request.RequestId, PartsOf>,
+      RequestLogUnavailable
+    >;
+    /**
+     * The last item of each request's output part, with its content; a
+     * request asked for under a session that is not its own, one with no
+     * output, and one whose last output item its session does not have, are
+     * left out.
+     */
+    readonly lastOutputs: (
+      requests: ReadonlyArray<RequestKey>,
+    ) => Effect.Effect<
+      ReadonlyMap<Request.RequestId, Session.StoredContent>,
       RequestLogUnavailable
     >;
     /**

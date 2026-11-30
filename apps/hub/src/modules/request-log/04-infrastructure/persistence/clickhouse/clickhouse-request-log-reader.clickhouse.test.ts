@@ -248,6 +248,17 @@ const sessionsOf = (
       latestRequests: sorted(
         yield* reader.sessionRequests(sessions, Session.read, 3),
       ),
+      lastOutputs: sorted(
+        yield* reader.lastOutputs([
+          ...log.map(({ request }) => ({
+            session: request.session,
+            id: request.id,
+          })),
+          ...log
+            .slice(0, 3)
+            .map(({ request }) => ({ session: "nobody", id: request.id })),
+        ]),
+      ),
       items: sorted(
         yield* reader.items([
           ...wanted,
@@ -337,6 +348,7 @@ describe("the request log's reader in ClickHouse", () => {
         let compared = 0;
         let answered = 0;
         let found = 0;
+        let asking = 0;
         for (const log of yield* sample(Sessions.sessionLog(240), 2)) {
           yield* emptied;
           const stored = yield* writtenTwice(log);
@@ -361,6 +373,13 @@ describe("the request log's reader in ClickHouse", () => {
           );
           expect(JSON.stringify(expected.summaries)).toMatch(/"cut":[1-9]/);
           expect(expected.latestRequests).not.toEqual(expected.requests);
+          if (
+            JSON.stringify(expected.lastOutputs).includes("request_user_input")
+          )
+            asking++;
+          expect(JSON.stringify(expected.requests)).toContain(
+            '"stopReason":"end_turn"',
+          );
           expect(JSON.stringify(expected.newest)).toContain('"role":"user"');
           expect(JSON.stringify(expected.found)).toContain("s\\\\8\\tnine");
           yield* clickHouse
@@ -377,6 +396,7 @@ describe("the request log's reader in ClickHouse", () => {
         expect(compared).toBe(120);
         expect(answered).toBeGreaterThan(60);
         expect(found).toBeGreaterThan(10);
+        expect(asking).toBeGreaterThan(0);
       }).pipe(inScratch),
     120_000,
   );

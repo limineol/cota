@@ -17,6 +17,8 @@ const reported = (
       protocol: "antigravity-steps",
       purpose: at === compaction ? "compaction" : "",
       outcome: "ok",
+      durationMs: 0,
+      stopReason: "",
       promptSize: Option.some(size),
       clientHeaders: {},
       conversation: Option.none(),

@@ -12632,6 +12632,10 @@
                 "type": "null"
               }
             ]
+          },
+          "activity": {
+            "type": "string",
+            "enum": ["asked", "your-turn", "working", "stalled", "idle"]
           }
         },
         "required": [
@@ -12652,7 +12656,8 @@
           "costUsd",
           "unpricedRequests",
           "title",
-          "firstPrompt"
+          "firstPrompt",
+          "activity"
         ],
         "additionalProperties": false
       },
@@ -12856,6 +12861,10 @@
               }
             ]
           },
+          "activity": {
+            "type": "string",
+            "enum": ["asked", "your-turn", "working", "stalled", "idle"]
+          },
           "snippet": {
             "anyOf": [
               {
@@ -12886,6 +12895,7 @@
           "unpricedRequests",
           "title",
           "firstPrompt",
+          "activity",
           "snippet"
         ],
         "additionalProperties": false
