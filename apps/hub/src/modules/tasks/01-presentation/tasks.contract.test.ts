@@ -161,10 +161,19 @@ layer(Harness.layer())("the tasks group: making tasks", (it) => {
     "refuses a subtask of a subtask, a place after one of another list, and what does not exist",
     () =>
       Effect.gen(function* () {
+        const parent = numberOf(
+          yield* call("POST", "/tasks", reader, { title: "Parent" }),
+        );
+        const subtask = numberOf(
+          yield* call("POST", "/tasks", reader, {
+            title: "Child",
+            task: parent,
+          }),
+        );
         const before = yield* changesOf("");
         const answers = [
-          yield* call("POST", "/tasks", reader, { title: "x", task: 2 }),
-          yield* call("POST", "/tasks", reader, { title: "x", after: 2 }),
+          yield* call("POST", "/tasks", reader, { title: "x", task: subtask }),
+          yield* call("POST", "/tasks", reader, { title: "x", after: subtask }),
           yield* call("POST", "/tasks", reader, { title: "x", task: 99 }),
           yield* call("PATCH", "/tasks/99", reader, { title: "x" }),
           yield* call("GET", "/tasks/99", reader),
@@ -175,7 +184,9 @@ layer(Harness.layer())("the tasks group: making tasks", (it) => {
           yield* call("PUT", "/filings/session-z", reader, { under: 99 }),
           yield* call("GET", "/task-changes?task=99", reader),
           yield* call("POST", "/tasks", reader, { title: "   " }),
-          yield* call("POST", "/tasks/1/links", reader, { url: "ftp://x.y/" }),
+          yield* call("POST", `/tasks/${parent}/links`, reader, {
+            url: "ftp://x.y/",
+          }),
         ];
         expect(
           answers.map((answer) => [answer.status, typeOf(answer)]),
@@ -352,18 +363,23 @@ layer(Harness.layer())("the tasks group: filing", (it) => {
   );
 });
 
+/** Five changes by the reader key: a task, its subtask, a todo, a link and a filing. */
+const madeByReader = Effect.gen(function* () {
+  yield* call("POST", "/tasks", reader, { title: "Ship the board" });
+  yield* call("POST", "/tasks", reader, { title: "History", task: 1 });
+  yield* call("POST", "/tasks/2/todos", reader, { text: "Read it" });
+  yield* call("POST", "/tasks/1/links", reader, {
+    url: "https://github.com/acme/cota/pull/29",
+  });
+  yield* call("PUT", "/filings/session-x", reader, { under: 2 });
+});
+
 layer(Harness.layer())("the tasks group: removing", (it) => {
   it.effect(
     "TK6: a reader key gets 403 removing a task, which stays as it was; the owner removes it with its subtasks, todos, links and filings, and its history stays",
     () =>
       Effect.gen(function* () {
-        yield* call("POST", "/tasks", reader, { title: "Ship the board" });
-        yield* call("POST", "/tasks", reader, { title: "History", task: 1 });
-        yield* call("POST", "/tasks/2/todos", reader, { text: "Read it" });
-        yield* call("POST", "/tasks/1/links", reader, {
-          url: "https://github.com/acme/cota/pull/29",
-        });
-        yield* call("PUT", "/filings/session-x", reader, { under: 2 });
+        yield* madeByReader;
         const task = yield* call("GET", "/tasks/1", reader);
         const history = yield* changesOf("?task=1");
         const refused = yield* call("DELETE", "/tasks/1", reader);
@@ -406,11 +422,15 @@ layer(Harness.layer())("the tasks group: removing", (it) => {
         ]);
       }),
   );
+});
 
+layer(Harness.layer())("the tasks group: history", (it) => {
   it.effect(
     "narrows the history to one author, machine or session, and pages it newest first",
     () =>
       Effect.gen(function* () {
+        yield* madeByReader;
+        yield* call("DELETE", "/tasks/1", yield* owner);
         const ids = (changes: ReadonlyArray<Record<string, unknown>>) =>
           changes.map(({ id }) => id);
         expect([
