@@ -1,18 +1,4 @@
 import { Button } from "@cota/ui/components/button";
-import { Segmented } from "@cota/ui/components/segmented";
-import {
-  Sidebar,
-  SidebarBrand,
-  SidebarDrawer,
-  SidebarFooter,
-  SidebarItem,
-  SidebarLayout,
-  SidebarMain,
-  SidebarNav,
-  SidebarTopBar,
-  SkipLink,
-} from "@cota/ui/components/sidebar";
-import { Link } from "@tanstack/react-router";
 import {
   CircleAlert,
   LayoutGrid,
@@ -27,8 +13,23 @@ import {
   Settings,
   SquareTerminal,
   Sun,
-} from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+} from "@cota/ui/components/icons";
+import { Segmented } from "@cota/ui/components/segmented";
+import {
+  Sidebar,
+  SidebarBrand,
+  SidebarDrawer,
+  SidebarFooter,
+  SidebarItem,
+  SidebarLayout,
+  SidebarMain,
+  SidebarNav,
+  SidebarTopBar,
+  SkipLink,
+} from "@cota/ui/components/sidebar";
+import type { JSX } from "@solidjs/web";
+import { Link } from "@tanstack/solid-router";
+import { createSignal, onSettled, Show } from "solid-js";
 import { useApiMutation } from "#shared/api.ts";
 import { useDisplayNames } from "#shared/names.tsx";
 import { signedOut } from "#shared/sign-in.ts";
@@ -53,11 +54,11 @@ const keepCollapsed = (collapsed: boolean) => {
   }
 };
 
-const themes: ReadonlyArray<{
+const themes = (): ReadonlyArray<{
   readonly value: Theme;
   readonly label: string;
-  readonly icon: ReactNode;
-}> = [
+  readonly icon: JSX.Element;
+}> => [
   { value: "system", label: "System theme", icon: <Monitor /> },
   { value: "light", label: "Light theme", icon: <Sun /> },
   { value: "dark", label: "Dark theme", icon: <Moon /> },
@@ -84,7 +85,7 @@ const isTyping = (target: EventTarget | null) =>
 
 /** Opens the palette on ⌘K or Ctrl+K anywhere, and on / where nothing is typed into, and closes it on ⌘K or Ctrl+K again. */
 const usePaletteKeys = (toggle: (open?: boolean) => void) =>
-  useEffect(() => {
+  onSettled(() => {
     const onKey = (event: KeyboardEvent) => {
       const command = event.metaKey || event.ctrlKey;
       if (command && !event.altKey && !event.shiftKey && event.key === "k") {
@@ -104,14 +105,9 @@ const usePaletteKeys = (toggle: (open?: boolean) => void) =>
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggle]);
+  });
 
-function Navigation({
-  collapsed,
-  onToggle,
-  onNavigate,
-  onSearch,
-}: {
+function Navigation(props: {
   readonly collapsed: boolean;
   readonly onToggle?: () => void;
   readonly onNavigate?: () => void;
@@ -122,6 +118,7 @@ function Navigation({
     (_: undefined) => (client) => client["sign-in"].signOut(),
     async (_, queries) => signedOut(queries),
   );
+  const navigated = () => props.onNavigate?.();
   return (
     <>
       <SidebarBrand>Cota</SidebarBrand>
@@ -130,58 +127,47 @@ function Navigation({
         label="Search"
         shortcut={shortcut}
         aria-keyshortcuts="Meta+K Control+K /"
-        onClick={onSearch}
-        className="mt-3"
+        onClick={() => props.onSearch()}
+        class="mt-3"
       />
-      <SidebarNav aria-label="Primary" className="mt-1.5">
+      <SidebarNav aria-label="Primary" class="mt-1.5">
         <SidebarItem
-          render={
+          render={(rendered) => (
             <Link
+              {...rendered}
               to="/"
               activeOptions={{ exact: true }}
-              {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
+              onClick={navigated}
             />
-          }
+          )}
           icon={<LayoutGrid />}
           label="Overview"
         />
         <SidebarItem
-          render={
-            <Link
-              to="/sessions"
-              {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
-            />
-          }
+          render={(rendered) => (
+            <Link {...rendered} to="/sessions" onClick={navigated} />
+          )}
           icon={<MessagesSquare />}
           label="Sessions"
         />
         <SidebarItem
-          render={
-            <Link
-              to="/errors"
-              {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
-            />
-          }
+          render={(rendered) => (
+            <Link {...rendered} to="/errors" onClick={navigated} />
+          )}
           icon={<CircleAlert />}
           label="Errors"
         />
         <SidebarItem
-          render={
-            <Link
-              to="/sql"
-              {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
-            />
-          }
+          render={(rendered) => (
+            <Link {...rendered} to="/sql" onClick={navigated} />
+          )}
           icon={<SquareTerminal />}
           label="SQL"
         />
         <SidebarItem
-          render={
-            <Link
-              to="/settings"
-              {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
-            />
-          }
+          render={(rendered) => (
+            <Link {...rendered} to="/settings" onClick={navigated} />
+          )}
           icon={<Settings />}
           label="Settings"
         />
@@ -189,22 +175,26 @@ function Navigation({
       <SidebarFooter>
         <Segmented
           label="Theme"
-          value={theme}
-          options={themes}
+          value={theme()}
+          options={themes()}
           onValueChange={choose}
           iconOnly
-          orientation={collapsed ? "vertical" : "horizontal"}
-          className={
-            collapsed ? "mb-1.5 self-center" : "mb-1.5 ml-1 self-start"
+          orientation={props.collapsed ? "vertical" : "horizontal"}
+          class={
+            props.collapsed ? "mb-1.5 self-center" : "mb-1.5 ml-1 self-start"
           }
         />
-        {onToggle === undefined ? null : (
-          <SidebarItem
-            icon={collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
-            onClick={onToggle}
-          />
-        )}
+        <Show when={props.onToggle}>
+          {(onToggle) => (
+            <SidebarItem
+              icon={props.collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+              label={
+                props.collapsed ? "Expand the sidebar" : "Collapse the sidebar"
+              }
+              onClick={() => onToggle()()}
+            />
+          )}
+        </Show>
         <SidebarItem
           icon={<LogOut />}
           label="Sign out"
@@ -217,36 +207,34 @@ function Navigation({
 }
 
 /** The sidebar, or below 761px a top bar and a drawer, around the signed-in owner's screens. */
-export function Shell({ children }: { readonly children: ReactNode }) {
+export function Shell(props: { readonly children: JSX.Element }) {
   useDisplayNames();
-  const [collapsed, setCollapsed] = useState(storedCollapsed);
-  const [drawer, setDrawer] = useState(false);
-  const [palette, setPalette] = useState(false);
-  const [togglePalette] = useState(
-    () => (open?: boolean) => setPalette((now) => open ?? !now),
-  );
-  usePaletteKeys(togglePalette);
+  const [collapsed, setCollapsed] = createSignal(storedCollapsed());
+  const [drawer, setDrawer] = createSignal(false);
+  const [palette, setPalette] = createSignal(false);
+  usePaletteKeys((open) => setPalette((now) => open ?? !now));
   const toggle = () => {
-    keepCollapsed(!collapsed);
-    setCollapsed(!collapsed);
+    keepCollapsed(!collapsed());
+    setCollapsed(!collapsed());
   };
   return (
     <SidebarLayout>
       <SkipLink href="#main">Skip to content</SkipLink>
       <SidebarTopBar>
         <SidebarDrawer
-          open={drawer}
+          open={drawer()}
           onOpenChange={setDrawer}
           title="Navigation"
-          trigger={
+          trigger={(rendered) => (
             <Button
+              {...rendered}
               variant="ghost"
               size="icon"
               aria-label="Open the navigation"
             >
               <Menu />
             </Button>
-          }
+          )}
         >
           <Navigation
             collapsed={false}
@@ -263,21 +251,21 @@ export function Shell({ children }: { readonly children: ReactNode }) {
           size="icon"
           aria-label="Search"
           aria-keyshortcuts="Meta+K Control+K /"
-          className="ml-auto"
+          class="ml-auto"
           onClick={() => setPalette(true)}
         >
           <Search />
         </Button>
       </SidebarTopBar>
-      <Sidebar collapsed={collapsed}>
+      <Sidebar collapsed={collapsed()}>
         <Navigation
-          collapsed={collapsed}
+          collapsed={collapsed()}
           onToggle={toggle}
           onSearch={() => setPalette(true)}
         />
       </Sidebar>
-      <SidebarMain id="main">{children}</SidebarMain>
-      <CommandPalette open={palette} onOpenChange={setPalette} />
+      <SidebarMain id="main">{props.children}</SidebarMain>
+      <CommandPalette open={palette()} onOpenChange={setPalette} />
     </SidebarLayout>
   );
 }

@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   type ContextColumn,
   ContextColumns,
@@ -43,16 +43,17 @@ const layoutOf = ({
   ),
 });
 
+/** The same columns whatever fits, built when the chart asks: Solid disposes of a readout only when it is made under the chart. */
 const fixed =
-  (layout: ContextLayout): ((capacity: number) => ContextLayout) =>
+  (shape: Shape): ((capacity: number) => ContextLayout) =>
   () =>
-    layout;
+    layoutOf(shape);
 
 const meta = {
   title: "Components/ContextColumns",
   component: ContextColumns,
   args: {
-    fit: fixed(layoutOf({ segments: [48, 40, 22] })),
+    fit: fixed({ segments: [48, 40, 22] }),
     hue: 2,
     label:
       "212 requests over 3h 9m in 3 segments; the prompt peaked at 182K tokens",
@@ -62,7 +63,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="max-w-4xl rounded-card border bg-surface p-4">
+      <div class="max-w-4xl rounded-card border bg-surface p-4">
         <Story />
         <Legend>
           <ContextKey mark="column" hue={2}>
@@ -94,12 +95,12 @@ export const ThreeSegments: Story = {
 };
 
 export const Compacted: Story = {
-  args: { fit: fixed(layoutOf({ segments: [30, 30], opens: "compacted" })) },
+  args: { fit: fixed({ segments: [30, 30], opens: "compacted" }) },
 };
 
 export const TwoRequests: Story = {
   args: {
-    fit: fixed(layoutOf({ segments: [2] })),
+    fit: fixed({ segments: [2] }),
     label: "2 requests over 1m in 1 segment; the prompt peaked at 40K tokens",
     start: "09:14",
     end: "09:15",
@@ -110,6 +111,6 @@ export const SeveralPools: Story = { args: { hue: "neutral" } };
 
 export const WiderThanItsPlace: Story = {
   args: {
-    fit: fixed(layoutOf({ segments: Array.from({ length: 90 }, () => 1) })),
+    fit: fixed({ segments: Array.from({ length: 90 }, () => 1) }),
   },
 };

@@ -1,6 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { CircleAlert, Clock, RotateCw } from "lucide-react";
 import { expect, fn } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   Alert,
   AlertAction,
@@ -9,13 +8,14 @@ import {
   AlertTitle,
 } from "./alert.tsx";
 import { Button } from "./button.tsx";
+import { CircleAlert, Clock, RotateCw } from "./icons.tsx";
 
 const meta = {
   title: "Components/Alert",
   component: Alert,
   decorators: [
     (Story) => (
-      <div className="max-w-md">
+      <div class="max-w-md">
         <Story />
       </div>
     ),

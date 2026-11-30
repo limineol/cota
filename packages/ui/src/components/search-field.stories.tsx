@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { SearchField } from "./search-field.tsx";
 import { Segmented } from "./segmented.tsx";
 
@@ -9,38 +9,34 @@ const matches = [
   { value: "loose", label: "Loose" },
 ] as const;
 
-function Searching({
-  initial = "",
-  withEnd = false,
-}: {
-  initial?: string;
-  withEnd?: boolean;
-}) {
-  const [value, setValue] = useState(initial);
-  const [match, setMatch] = useState<"exact" | "loose">("exact");
-  const [searched, setSearched] = useState<string | null>(null);
+function Searching(props: { initial?: string; withEnd?: boolean }) {
+  const [value, setValue] = createSignal(() => props.initial ?? "");
+  const [match, setMatch] = createSignal<"exact" | "loose">("exact");
+  const [searched, setSearched] = createSignal<string | null>(null);
   return (
-    <div className="flex max-w-md flex-col gap-3">
+    <div class="flex max-w-md flex-col gap-3">
       <SearchField
         aria-label="Search the sessions"
         placeholder="Search prompts, replies and tool output"
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        onSubmit={() => setSearched(value)}
+        value={value()}
+        onInput={(event) => setValue(event.currentTarget.value)}
+        onSubmit={() => setSearched(value())}
         end={
-          withEnd ? (
+          props.withEnd ? (
             <Segmented
               label="How the search matches words"
               size="xs"
-              value={match}
+              value={match()}
               options={matches}
               onValueChange={setMatch}
             />
           ) : undefined
         }
       />
-      <p className="text-sm text-text-3">
-        {searched === null ? "Not searched yet" : `Searched for “${searched}”`}
+      <p class="text-sm text-text-3">
+        {searched() === null
+          ? "Not searched yet"
+          : `Searched for “${searched()}”`}
       </p>
     </div>
   );

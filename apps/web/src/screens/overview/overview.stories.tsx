@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   atTheLimit,
   eightPools,
@@ -39,8 +39,13 @@ export const AllPoolsGrid: Story = {
     await expect(
       await canvas.findByRole("heading", { level: 1, name: "Pools" }),
     ).toBeVisible();
-    const cards = await canvas.findByRole("list", { name: "Pools" });
-    await expect(await within(cards).findAllByRole("listitem")).toHaveLength(8);
+    await waitFor(() =>
+      expect(
+        within(canvas.getByRole("list", { name: "Pools" })).getAllByRole(
+          "listitem",
+        ),
+      ).toHaveLength(8),
+    );
     const projects = await canvas.findByRole("region", { name: "Projects" });
     await expect(projects).toBeVisible();
     await expect(

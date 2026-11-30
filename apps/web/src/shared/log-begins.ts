@@ -3,10 +3,10 @@ import { useApiQuery } from "#shared/api.ts";
 import { fifteenMinutes } from "#shared/range.ts";
 
 /** When the request log begins, which all time starts from; read only while all time is chosen. */
-export const useLogBegins = (enabled: boolean) =>
-  useApiQuery(
-    ["log-begins"],
-    (client) =>
+export const useLogBegins = (enabled: () => boolean) =>
+  useApiQuery(() => ({
+    key: ["log-begins"],
+    call: (client) =>
       Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
         const answer = yield* client.traffic.overview({
@@ -19,5 +19,5 @@ export const useLogBegins = (enabled: boolean) =>
           ? null
           : DateTime.toEpochMillis(answer.firstRequestAt);
       }),
-    { enabled },
-  );
+    enabled: enabled(),
+  }));

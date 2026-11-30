@@ -92,7 +92,7 @@ export const judgePrompt = (
       ? `${judged.patch.slice(0, mostPatch)}\n[The patch goes on for ${judged.patch.length - mostPatch} more characters.]`
       : judged.patch;
   return [
-    "You are judging a change a coding agent made to a React dashboard, against the rules of its design. Below are the task the agent was given, the rules, the change as a patch, and screenshots of the stories it wrote, in a light and a dark theme at 1440px and 414px wide.",
+    "You are judging a change a coding agent made to a Solid dashboard, against the rules of its design. Below are the task the agent was given, the rules, the change as a patch, and screenshots of the stories it wrote, in a light and a dark theme at 1440px and 414px wide.",
     "",
     "For every rule, answer one of:",
     "- followed: the change has something the rule covers, and it does as the rule says;",

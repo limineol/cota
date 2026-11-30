@@ -1,16 +1,16 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { SessionSnippet, SessionTitle, SnippetMark } from "./session-table.tsx";
 import { Table, TableBody, TableCell, TableLabel, TableRow } from "./table.tsx";
 
 function Titles() {
   return (
-    <div className="max-w-2xl rounded-card border bg-surface p-5">
+    <div class="max-w-2xl rounded-card border bg-surface p-5">
       <Table aria-label="Sessions">
         <TableBody linked>
           <TableRow>
             <TableCell>
-              <TableLabel render={<a href="#title" />}>
+              <TableLabel render={(props) => <a {...props} href="#title" />}>
                 <SessionTitle>
                   Fix the relay hang when a stream ends early
                 </SessionTitle>
@@ -26,7 +26,7 @@ function Titles() {
         <TableBody linked>
           <TableRow>
             <TableCell>
-              <TableLabel render={<a href="#prompt" />}>
+              <TableLabel render={(props) => <a {...props} href="#prompt" />}>
                 <SessionTitle kind="prompt">
                   bump effect to 4.1.4 everywhere and run the gates
                 </SessionTitle>
@@ -37,7 +37,7 @@ function Titles() {
         <TableBody linked>
           <TableRow>
             <TableCell>
-              <TableLabel render={<a href="#none" />}>
+              <TableLabel render={(props) => <a {...props} href="#none" />}>
                 <SessionTitle kind="none">
                   A request without a session
                 </SessionTitle>

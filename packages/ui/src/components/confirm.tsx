@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import type { JSX } from "@solidjs/web";
+import { createUniqueId, onSettled } from "solid-js";
 import { cn } from "#lib/utils.ts";
 import { Button } from "./button.tsx";
 
@@ -8,60 +9,52 @@ import { Button } from "./button.tsx";
  * a quiet one that does not. It takes the focus on its way in, on the
  * button that does nothing, and Escape is that button.
  */
-function Confirm({
-  question,
-  confirm,
-  cancel = "Cancel",
-  pending = false,
-  onConfirm,
-  onCancel,
-  className,
-}: {
-  question: ReactNode;
+function Confirm(props: {
+  question: JSX.Element;
   confirm: string;
   cancel?: string;
   pending?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
-  className?: string;
+  class?: string;
 }) {
-  const label = useId();
-  const keep = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    keep.current?.focus();
-  }, []);
+  const label = createUniqueId();
+  let keep: HTMLButtonElement | undefined;
+  onSettled(() => {
+    keep?.focus();
+  });
   return (
     <fieldset
       data-slot="confirm"
       aria-labelledby={label}
-      className={cn(
+      class={cn(
         "m-0 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-2",
-        className,
+        props.class,
       )}
       onKeyDown={(event) => {
-        if (event.key === "Escape") onCancel();
+        if (event.key === "Escape") props.onCancel();
       }}
     >
-      <p id={label} className="m-0 min-w-0 text-pretty">
-        {question}
+      <p id={label} class="m-0 min-w-0 text-pretty">
+        {props.question}
       </p>
-      <span className="flex shrink-0 items-center gap-1.5">
+      <span class="flex shrink-0 items-center gap-1.5">
         <Button
           variant="danger"
           size="sm"
-          disabled={pending}
-          onClick={onConfirm}
+          disabled={props.pending ?? false}
+          onClick={() => props.onConfirm()}
         >
-          {confirm}
+          {props.confirm}
         </Button>
         <Button
           ref={keep}
           variant="ghost"
           size="sm"
-          disabled={pending}
-          onClick={onCancel}
+          disabled={props.pending ?? false}
+          onClick={() => props.onCancel()}
         >
-          {cancel}
+          {props.cancel ?? "Cancel"}
         </Button>
       </span>
     </fieldset>

@@ -2,7 +2,7 @@ import {
   createFileRoute,
   useNavigate,
   useSearch,
-} from "@tanstack/react-router";
+} from "@tanstack/solid-router";
 import { useMe } from "#shared/sign-in.ts";
 import { Routes } from "./routes.tsx";
 import { validateRoutesSearch } from "./search.ts";
@@ -14,8 +14,8 @@ function RoutesPart() {
   return (
     <Routes
       owner={me.data?.caller === "owner"}
-      client={search.client ?? "claude-code"}
-      project={search.project ?? ""}
+      client={search().client ?? "claude-code"}
+      project={search().project ?? ""}
       onClientChange={(client) =>
         navigate({
           search: ({ client: _client, ...rest }) =>

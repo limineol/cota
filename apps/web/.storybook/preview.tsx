@@ -1,4 +1,4 @@
-import type { Decorator, Preview } from "@storybook/react-vite";
+import type { Decorator, Preview } from "storybook-solidjs-vite";
 import { keepTheme, ThemeProvider } from "#shared/theme.tsx";
 import "#styles.css";
 
@@ -6,11 +6,11 @@ const withTheme: Decorator = (Story, context) => {
   const theme = context.globals.theme === "dark" ? "dark" : "light";
   keepTheme(theme);
   return (
-    <ThemeProvider key={theme}>
+    <ThemeProvider>
       {context.tags.includes("page") ? (
         <Story />
       ) : (
-        <div className="min-h-screen bg-bg p-6 text-text">
+        <div class="min-h-screen bg-bg p-6 text-text">
           <Story />
         </div>
       )}

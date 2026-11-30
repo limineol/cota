@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { For, Repeat, Show } from "solid-js";
 import { type Tint, tintClass } from "#lib/hue.ts";
 import { cn } from "#lib/utils.ts";
 
@@ -16,64 +17,65 @@ interface MixPart {
  * with a legend of each part's label, value and share. A mix of no blocks
  * shows `empty`.
  */
-function BlockMix({
-  parts,
-  label,
-  empty,
-  className,
-}: {
+function BlockMix(props: {
   parts: ReadonlyArray<MixPart>;
   label: string;
-  empty: ReactNode;
-  className?: string;
+  empty: JSX.Element;
+  class?: string;
 }) {
-  const drawn = parts.reduce((sum, part) => sum + part.blocks, 0);
-  if (drawn === 0) {
-    return (
-      <div data-slot="block-mix" className={cn("text-text-2", className)}>
-        {empty}
-      </div>
-    );
-  }
+  const drawn = () => props.parts.reduce((sum, part) => sum + part.blocks, 0);
   return (
-    <div data-slot="block-mix" className={cn("@container", className)}>
-      <div
-        role="img"
-        aria-label={`${label}: ${parts.map((part) => `${part.label} ${part.value}, ${part.share}`).join("; ")}`}
-        className="grid max-w-[980px] grid-cols-50 gap-[3px] @max-md:grid-cols-25"
-      >
-        {parts.flatMap((part) =>
-          Array.from({ length: part.blocks }, (_, index) => (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: a part's blocks are alike, and its index is all that tells them apart
-              key={`${part.key}-${index}`}
-              className={cn(
-                "aspect-square rounded-block bg-hue",
-                tintClass[part.tint],
-              )}
-            />
-          )),
-        )}
+    <Show
+      when={drawn() > 0}
+      fallback={
+        <div data-slot="block-mix" class={cn("text-text-2", props.class)}>
+          {props.empty}
+        </div>
+      }
+    >
+      <div data-slot="block-mix" class={cn("@container", props.class)}>
+        <div
+          role="img"
+          aria-label={`${props.label}: ${props.parts.map((part) => `${part.label} ${part.value}, ${part.share}`).join("; ")}`}
+          class="grid max-w-[980px] grid-cols-50 gap-[3px] @max-md:grid-cols-25"
+        >
+          <For each={props.parts}>
+            {(part) => (
+              <Repeat count={part.blocks}>
+                {() => (
+                  <span
+                    class={cn(
+                      "aspect-square rounded-block bg-hue",
+                      tintClass[part.tint],
+                    )}
+                  />
+                )}
+              </Repeat>
+            )}
+          </For>
+        </div>
+        <ul class="mt-3 flex flex-wrap gap-x-[22px] gap-y-1.5 text-sm">
+          <For each={props.parts}>
+            {(part) => (
+              <li class="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  class={cn(
+                    "size-2 shrink-0 rounded-block bg-hue",
+                    tintClass[part.tint],
+                  )}
+                />
+                <span class="text-text-2">{part.label}</span>
+                <span class="font-medium text-text tabular-nums">
+                  {part.value}
+                </span>
+                <span class="text-text-3 tabular-nums">{part.share}</span>
+              </li>
+            )}
+          </For>
+        </ul>
       </div>
-      <ul className="mt-3 flex flex-wrap gap-x-[22px] gap-y-1.5 text-sm">
-        {parts.map((part) => (
-          <li key={part.key} className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-2 shrink-0 rounded-block bg-hue",
-                tintClass[part.tint],
-              )}
-            />
-            <span className="text-text-2">{part.label}</span>
-            <span className="font-medium text-text tabular-nums">
-              {part.value}
-            </span>
-            <span className="text-text-3 tabular-nums">{part.share}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    </Show>
   );
 }
 

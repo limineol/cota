@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-18
+last_verified: 2026-11-30
 review_by: 2027-02-15
 supersedes: []
 code:
@@ -14,7 +14,7 @@ code:
 
 # The dashboard's files
 
-The hub serves the dashboard (ADR-0019): the files `bun run web:build` writes, at the hub's own address, beside the API they read. This spec covers how the hub answers for them. What the dashboard decides for itself is `docs/specs/dashboard/spec.md`; the API is `docs/specs/api/spec.md`, the relay `docs/specs/relay/spec.md`.
+The hub serves the dashboard (ADR-0031): the files `bun run web:build` writes, at the hub's own address, beside the API they read. This spec covers how the hub answers for them. What the dashboard decides for itself is `docs/specs/dashboard/spec.md`; the API is `docs/specs/api/spec.md`, the relay `docs/specs/relay/spec.md`.
 
 It is the dashboard module (`apps/hub/src/modules/dashboard`): one route, `01-presentation/dashboard.routes.ts`, which `module.ts` gives and `hub.ts` adds beside the relay's routes and the API. The files are read with Effect's `HttpStaticServer` through the file system and HTTP platform the Bun server provides, so the module has no port of its own.
 

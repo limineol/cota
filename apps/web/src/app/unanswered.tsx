@@ -5,19 +5,16 @@ import {
   AlertTitle,
 } from "@cota/ui/components/alert";
 import { Button } from "@cota/ui/components/button";
-import { CircleAlert, RotateCw } from "lucide-react";
+import { CircleAlert, RotateCw } from "@cota/ui/components/icons";
 
 /** What shows when the hub did not answer who is signed in. */
-export function Unanswered({
-  retrying,
-  onRetry,
-}: {
+export function Unanswered(props: {
   readonly retrying: boolean;
   readonly onRetry: () => void;
 }) {
   return (
-    <main className="grid min-h-dvh place-items-center p-4">
-      <Alert variant="danger" className="max-w-md">
+    <main class="grid min-h-dvh place-items-center p-4">
+      <Alert variant="danger" class="max-w-md">
         <CircleAlert />
         <AlertTitle>The hub did not answer.</AlertTitle>
         <AlertDescription>
@@ -28,8 +25,8 @@ export function Unanswered({
           <Button
             variant="outline"
             size="sm"
-            disabled={retrying}
-            onClick={onRetry}
+            disabled={props.retrying}
+            onClick={() => props.onRetry()}
           >
             <RotateCw data-icon="inline-start" /> Try again
           </Button>

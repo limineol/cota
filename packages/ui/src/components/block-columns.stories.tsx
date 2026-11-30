@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { Tint } from "#lib/hue.ts";
 import {
   BlockColumns,
@@ -66,7 +66,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="max-w-3xl rounded-card border bg-surface p-4">
+      <div class="max-w-3xl rounded-card border bg-surface p-4">
         <Story />
       </div>
     ),
@@ -119,7 +119,7 @@ export const Narrow: Story = {
   args: { fit: (capacity) => layoutOf(Math.min(48, capacity), 3, 10) },
   decorators: [
     (Story) => (
-      <div className="w-56">
+      <div class="w-56">
         <Story />
       </div>
     ),

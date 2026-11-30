@@ -1,7 +1,7 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { LogOut } from "lucide-react";
 import { expect, waitFor, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "./button.tsx";
+import { LogOut } from "./icons.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx";
 
 const meta = {
@@ -13,10 +13,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const signOut = (side: "top" | "right") => (
-  <div className="flex h-24 items-center px-12">
+  <div class="flex h-24 items-center px-12">
     <Tooltip>
       <TooltipTrigger
-        render={<Button variant="ghost" size="icon" aria-label="Sign out" />}
+        render={(props) => (
+          <Button
+            {...props}
+            variant="ghost"
+            size="icon"
+            aria-label="Sign out"
+          />
+        )}
       >
         <LogOut />
       </TooltipTrigger>

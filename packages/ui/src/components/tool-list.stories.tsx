@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ToolItem, ToolList } from "./tool-list.tsx";
 
 const meta = {
@@ -15,7 +15,7 @@ const long =
 
 export const ThreeTools: Story = {
   render: () => (
-    <div className="@container">
+    <div class="@container">
       <ToolList>
         <ToolItem name="Bash" description={long} />
         <ToolItem name="Read" description="Reads a file from the filesystem." />

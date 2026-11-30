@@ -7,6 +7,13 @@ import {
   Kbd,
 } from "@cota/ui/components/code-editor";
 import { DataGridMessage, DataGridPanel } from "@cota/ui/components/data-grid";
+import {
+  BookOpen,
+  History,
+  LoaderCircle,
+  Play,
+  Table2,
+} from "@cota/ui/components/icons";
 import { Menu, MenuGroup, MenuItem, MenuNote } from "@cota/ui/components/menu";
 import {
   Page,
@@ -15,9 +22,16 @@ import {
   PageTitle,
 } from "@cota/ui/components/page";
 import { SchemaLayout, SchemaToggle } from "@cota/ui/components/schema-tree";
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { BookOpen, History, LoaderCircle, Play, Table2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/solid-router";
+import {
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  onSettled,
+  Show,
+  Switch,
+} from "solid-js";
 import { statementOf, tokensOf } from "#shared/domain/sql.ts";
 import { NowProvider, useNow } from "#shared/now.tsx";
 import { plural, when } from "#shared/words.ts";
@@ -41,6 +55,8 @@ type Outcome =
       readonly kind: "answered";
       readonly sql: string;
       readonly answer: RunAnswer;
+      /** Which run, counted from the first, gave it. */
+      readonly run: number;
     }
   | {
       readonly kind: "failed";
@@ -75,51 +91,60 @@ export function Sql() {
   );
 }
 
-function RunDetail({ run, now }: { readonly run: Run; readonly now: number }) {
+const runDetail = (run: Run, now: number) => {
   const at = when(run.at, now);
   if (run.answered === null) return `${at} · failed`;
   return `${at} · ${plural(run.answered.rows, "row")}${run.answered.truncated ? ", cut" : ""} · ${elapsedOf(run.answered.elapsedMs)}`;
-}
+};
 
 function SqlPage() {
   const search = useSearch({ from: "/sql" });
   const navigate = useNavigate({ from: "/sql" });
   const now = useNow();
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const [sql, setSql] = useState(() => search.q ?? readDraft() ?? firstExample);
-  const [selecting, setSelecting] = useState(false);
-  const [schemaOpen, setSchemaOpen] = useState(false);
-  const [runs, setRuns] = useState(readRuns);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  let editor: HTMLTextAreaElement | undefined;
+  const [sql, setSql] = createSignal(readDraft() ?? firstExample);
+  const [selecting, setSelecting] = createSignal(false);
+  const [schemaOpen, setSchemaOpen] = createSignal(false);
+  const [runs, setRuns] = createSignal(readRuns());
+  const [outcome, setOutcome] = createSignal<Outcome | null>(null);
+  const [startedAt, setStartedAt] = createSignal(0);
+  const [asked, setAsked] = createSignal(0);
   const run = useRun();
-  const abandon = useRef<AbortController | null>(null);
-  const pieces = useMemo(() => tokensOf(sql), [sql]);
-  const shortcut = useMemo(() => (onMac() ? "⌘↵" : "Ctrl ↵"), []);
+  let abandon: AbortController | null = null;
+  const pieces = createMemo(() => tokensOf(sql()));
+  const shortcut = onMac() ? "⌘↵" : "Ctrl ↵";
 
   const edit = (text: string) => {
     setSql(text);
     keepDraft(text);
   };
 
-  const remember = (entry: Run) =>
-    setRuns((current) => {
-      const next = withRun(current, entry);
-      keepRuns(next);
-      return next;
-    });
+  const remember = (entry: Run) => {
+    const next = withRun(runs(), entry);
+    keepRuns(next);
+    setRuns(next);
+  };
 
   const start = (statement: string, offset: number) => {
     if (statement === "") return;
-    abandon.current?.abort();
+    abandon?.abort();
     const controller = new AbortController();
-    abandon.current = controller;
+    abandon = controller;
     void navigate({ search: { q: statement }, replace: true });
     const at = Date.now();
+    const count = asked() + 1;
+    setStartedAt(at);
+    setAsked(count);
     run.mutate(
       { sql: statement, signal: controller.signal },
       {
         onSuccess: (answer) => {
-          setOutcome({ kind: "answered", sql: statement, answer });
+          setOutcome({
+            kind: "answered",
+            sql: statement,
+            answer,
+            run: count,
+          });
           remember({
             sql: statement,
             at,
@@ -140,12 +165,12 @@ function SqlPage() {
   };
 
   const runEditor = () => {
-    const field = editor.current;
-    const from = field?.selectionStart ?? 0;
-    const to = field?.selectionEnd ?? 0;
-    const statement = statementOf(sql, from, to);
-    const selected = sql.slice(Math.min(from, to), Math.max(from, to));
-    const offset = sql.indexOf(
+    const text = sql();
+    const from = editor?.selectionStart ?? 0;
+    const to = editor?.selectionEnd ?? 0;
+    const statement = statementOf(text, from, to);
+    const selected = text.slice(Math.min(from, to), Math.max(from, to));
+    const offset = text.indexOf(
       statement,
       selected.trim() === "" ? 0 : Math.min(from, to),
     );
@@ -153,26 +178,35 @@ function SqlPage() {
   };
 
   const cancel = () => {
-    abandon.current?.abort();
-    abandon.current = null;
+    abandon?.abort();
+    abandon = null;
     const statement = run.variables?.sql ?? "";
-    const after = Math.max(0, Date.now() - run.submittedAt);
+    const after = Math.max(0, Date.now() - startedAt());
     run.reset();
     setOutcome({ kind: "cancelled", sql: statement, after });
   };
 
-  const linked = useRef(false);
-  useEffect(() => {
-    if (linked.current) return;
-    linked.current = true;
-    if (search.q !== undefined) start(search.q, sql.indexOf(search.q));
+  const readSelection = () => {
+    if (editor === undefined || document.activeElement !== editor) return;
+    setSelecting(editor.selectionStart !== editor.selectionEnd);
+  };
+
+  onSettled(() => {
+    const linked = search().q;
+    if (linked !== undefined) {
+      setSql(linked);
+      start(linked, 0);
+    }
+    document.addEventListener("selectionchange", readSelection);
+    return () => {
+      document.removeEventListener("selectionchange", readSelection);
+      abandon?.abort();
+    };
   });
 
-  useEffect(() => () => abandon.current?.abort(), []);
-
   const insert = (name: string) => {
-    const field = editor.current;
-    if (field === null) return;
+    const field = editor;
+    if (field === undefined) return;
     field.setRangeText(
       nameInSql(name),
       field.selectionStart,
@@ -187,13 +221,13 @@ function SqlPage() {
     const { offset } = failed;
     if (
       offset < 0 ||
-      sql.slice(offset, offset + failed.sql.length) !== failed.sql
+      sql().slice(offset, offset + failed.sql.length) !== failed.sql
     ) {
       return null;
     }
     return (position: number) => {
-      const field = editor.current;
-      if (field === null) return;
+      const field = editor;
+      if (field === undefined) return;
       const at = offset + Math.min(position - 1, failed.sql.length);
       field.focus();
       field.setSelectionRange(at, at);
@@ -202,58 +236,27 @@ function SqlPage() {
 
   const choose = (text: string) => {
     edit(text);
-    editor.current?.focus();
+    editor?.focus();
   };
 
-  const seconds = run.isPending
-    ? Math.max(0, Math.floor((now - run.submittedAt) / 1000))
-    : 0;
-  const lines = sql.split("\n").length;
-
-  const results = () => {
-    if (outcome === null) {
-      return run.isPending ? null : (
-        <DataGridPanel>
-          <DataGridMessage>
-            <p>Run the query to see its rows here.</p>
-          </DataGridMessage>
-        </DataGridPanel>
-      );
-    }
-    switch (outcome.kind) {
-      case "answered":
-        return (
-          <Answer
-            key={outcome.sql}
-            answer={outcome.answer}
-            stale={run.isPending}
-          />
-        );
-      case "failed":
-        return (
-          <RunFailure
-            error={outcome.error}
-            sql={outcome.sql}
-            onShow={showAt(outcome)}
-            onRetry={() => start(outcome.sql, outcome.offset)}
-          />
-        );
-      case "cancelled":
-        return (
-          <DataGridPanel>
-            <DataGridMessage>
-              <p>
-                The run was cancelled after {elapsedOf(outcome.after)}. Its
-                answer, should the hub send one, is not shown.
-              </p>
-            </DataGridMessage>
-          </DataGridPanel>
-        );
-    }
+  const seconds = () =>
+    run.isPending ? Math.max(0, Math.floor((now() - startedAt()) / 1000)) : 0;
+  const lines = () => sql().split("\n").length;
+  const answered = () => {
+    const shown = outcome();
+    return shown?.kind === "answered" ? shown : undefined;
+  };
+  const failed = () => {
+    const shown = outcome();
+    return shown?.kind === "failed" ? shown : undefined;
+  };
+  const cancelled = () => {
+    const shown = outcome();
+    return shown?.kind === "cancelled" ? shown : undefined;
   };
 
   return (
-    <Page className="@container">
+    <Page class="@container">
       <PageHeader>
         <div>
           <PageTitle>SQL</PageTitle>
@@ -261,94 +264,137 @@ function SqlPage() {
             Read-only ClickHouse SQL over the request log.
           </PageDescription>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <SchemaToggle>
             <Button
               variant="outline"
               size="sm"
-              aria-expanded={schemaOpen}
+              aria-expanded={schemaOpen() ? "true" : "false"}
               aria-controls="sql-schema"
-              onClick={() => setSchemaOpen(!schemaOpen)}
+              onClick={() => setSchemaOpen(!schemaOpen())}
             >
               <Table2 aria-hidden="true" />
               Schema
             </Button>
           </SchemaToggle>
           <Menu label="Examples" icon={<BookOpen aria-hidden="true" />}>
-            {examples.map((example) => (
-              <MenuItem
-                key={example.title}
-                title={example.title}
-                detail={example.detail}
-                onClick={() => choose(example.sql)}
-              />
-            ))}
+            <For each={examples}>
+              {(example) => (
+                <MenuItem
+                  title={example.title}
+                  detail={example.detail}
+                  onClick={() => choose(example.sql)}
+                />
+              )}
+            </For>
           </Menu>
           <Menu label="History" icon={<History aria-hidden="true" />}>
             <MenuGroup label="This browser's last runs, kept here only">
-              {runs.length === 0 ? (
-                <MenuNote>Nothing has been run in this browser yet</MenuNote>
-              ) : (
-                runs.map((each) => (
+              <For
+                each={runs()}
+                fallback={
+                  <MenuNote>Nothing has been run in this browser yet</MenuNote>
+                }
+              >
+                {(each) => (
                   <MenuItem
-                    key={each.sql}
                     code
                     title={each.sql.replaceAll(/\s+/g, " ")}
-                    detail={<RunDetail run={each} now={now} />}
+                    detail={runDetail(each, now())}
                     onClick={() => choose(each.sql)}
                   />
-                ))
-              )}
+                )}
+              </For>
             </MenuGroup>
           </Menu>
         </div>
       </PageHeader>
 
       <SchemaLayout>
-        <Schema open={schemaOpen} onInsert={insert} />
-        <div className="flex min-w-0 flex-col gap-4">
+        <Schema open={schemaOpen()} onInsert={insert} />
+        <div class="flex min-w-0 flex-col gap-4">
           <CodeEditorPanel>
             <CodeEditor
-              ref={editor}
+              ref={(element) => {
+                editor = element;
+              }}
               aria-label="SQL"
-              value={sql}
-              pieces={pieces}
+              value={sql()}
+              pieces={pieces()}
               onValueChange={edit}
               onRun={runEditor}
-              onSelect={(event) =>
-                setSelecting(
-                  event.currentTarget.selectionStart !==
-                    event.currentTarget.selectionEnd,
-                )
-              }
+              onSelect={readSelection}
             />
             <CodeEditorBar>
-              {run.isPending ? (
-                <>
-                  <Button size="sm" disabled>
-                    <LoaderCircle
-                      aria-hidden="true"
-                      className="motion-safe:animate-spin"
-                    />
-                    Running… {seconds}s
+              <Show
+                when={run.isPending}
+                fallback={
+                  <Button size="sm" onClick={runEditor}>
+                    <Play aria-hidden="true" />
+                    {selecting() ? "Run selection" : "Run"}{" "}
+                    <Kbd>{shortcut}</Kbd>
                   </Button>
-                  <Button variant="outline" size="sm" onClick={cancel}>
-                    Cancel
-                  </Button>
-                </>
-              ) : (
-                <Button size="sm" onClick={runEditor}>
-                  <Play aria-hidden="true" />
-                  {selecting ? "Run selection" : "Run"} <Kbd>{shortcut}</Kbd>
+                }
+              >
+                <Button size="sm" disabled>
+                  <LoaderCircle
+                    aria-hidden="true"
+                    // oxlint-disable-next-line shadcn/no-restyle -- the run's spinner turns as lucide's did; icons.tsx has no turning variant yet
+                    class="motion-safe:animate-spin"
+                  />
+                  Running… {seconds()}s
                 </Button>
-              )}
-              <CodeEditorStatus>{plural(lines, "line")}</CodeEditorStatus>
+                <Button variant="outline" size="sm" onClick={cancel}>
+                  Cancel
+                </Button>
+              </Show>
+              <CodeEditorStatus>{plural(lines(), "line")}</CodeEditorStatus>
             </CodeEditorBar>
           </CodeEditorPanel>
-          <div aria-live="polite" className="sr-only">
+          <div aria-live="polite" class="sr-only">
             {run.isPending ? "Running the query" : ""}
           </div>
-          {results()}
+          <Switch>
+            <Match when={outcome() === null && !run.isPending}>
+              <DataGridPanel>
+                <DataGridMessage>
+                  <p>Run the query to see its rows here.</p>
+                </DataGridMessage>
+              </DataGridPanel>
+            </Match>
+            <Match when={answered()}>
+              {(shown) => (
+                <Show when={shown().sql} keyed>
+                  <Answer
+                    answer={shown().answer}
+                    stale={run.isPending && shown().run !== asked()}
+                  />
+                </Show>
+              )}
+            </Match>
+            <Match when={failed()}>
+              {(shown) => (
+                <RunFailure
+                  error={shown().error}
+                  sql={shown().sql}
+                  onShow={showAt(shown())}
+                  onRetry={() => start(shown().sql, shown().offset)}
+                />
+              )}
+            </Match>
+            <Match when={cancelled()}>
+              {(shown) => (
+                <DataGridPanel>
+                  <DataGridMessage>
+                    <p>
+                      The run was cancelled after {elapsedOf(shown().after)}.
+                      Its answer, should the hub send one, is not shown.
+                    </p>
+                  </DataGridMessage>
+                </DataGridPanel>
+              )}
+            </Match>
+          </Switch>
         </div>
       </SchemaLayout>
     </Page>

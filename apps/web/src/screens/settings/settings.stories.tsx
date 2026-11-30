@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, spyOn, waitFor, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { locationShown, page, withApi } from "#stories/page.tsx";
 import { madeAnswer, standIn } from "#stories/passkeys.ts";
 import {

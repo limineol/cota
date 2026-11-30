@@ -14,7 +14,8 @@ import {
   TableLabel,
   TableRow,
 } from "@cota/ui/components/table";
-import { type ReactElement, useState } from "react";
+import type { Render } from "@cota/ui/lib/render";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { tokens } from "#shared/domain/quantities.ts";
 import { useNameOf } from "#shared/names.tsx";
 import {
@@ -29,41 +30,39 @@ import type { Breakdown } from "./queries.ts";
 const shownFirst = 6;
 
 /** The range's traffic by project or by model, its first six rows and the rest on asking; a row's name leads to its sessions by `linkOf`. */
-export function BreakdownTable({
-  title,
-  kind,
-  breakdown,
-  during,
-  linkOf,
-}: {
+export function BreakdownTable(props: {
   readonly title: string;
   readonly kind: "project" | "model";
   readonly breakdown: Breakdown | undefined;
   readonly during: string;
-  readonly linkOf: (key: string) => ReactElement;
+  readonly linkOf: (key: string) => Render;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = createSignal(false);
   const nameOf = useNameOf();
-  const rows = breakdown?.rows ?? [];
-  const shown = expanded ? rows : rows.slice(0, shownFirst);
-  const peak = Math.max(1, ...rows.map((row) => tokensIn(row.usage)));
-  const headingId = `breakdown-${kind}`;
+  const rows = () => props.breakdown?.rows ?? [];
+  const shown = () => (expanded() ? rows() : rows().slice(0, shownFirst));
+  const peak = createMemo(() =>
+    Math.max(1, ...rows().map((row) => tokensIn(row.usage))),
+  );
+  const headingId = () => `breakdown-${props.kind}`;
   return (
-    <Card size="compact" aria-labelledby={headingId} role="region">
-      <Subheading id={headingId}>{title}</Subheading>
-      {breakdown === undefined ? (
-        <Skeleton className="h-36 w-full" />
-      ) : rows.length === 0 ? (
+    <Card size="compact" aria-labelledby={headingId()} role="region">
+      <Subheading id={headingId()}>{props.title}</Subheading>
+      {props.breakdown === undefined ? (
+        <Skeleton class="h-36 w-full" />
+      ) : rows().length === 0 ? (
         <Empty>
-          <EmptyTitle>No {kind} traffic</EmptyTitle>
-          <EmptyDescription>Nothing was logged {during}.</EmptyDescription>
+          <EmptyTitle>No {props.kind} traffic</EmptyTitle>
+          <EmptyDescription>
+            Nothing was logged {props.during}.
+          </EmptyDescription>
         </Empty>
       ) : (
-        <Table aria-labelledby={headingId}>
+        <Table aria-labelledby={headingId()}>
           <TableHeader>
             <TableRow>
               <TableHead scope="col">
-                {kind === "project" ? "Project" : "Model"}
+                {props.kind === "project" ? "Project" : "Model"}
               </TableHead>
               <TableHead scope="col" numeric>
                 Requests
@@ -80,61 +79,73 @@ export function BreakdownTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {shown.map((row) => {
-              const total = tokensIn(row.usage);
-              return (
-                <TableRow key={row.key}>
-                  <TableCell className="w-full max-w-0">
-                    <span className="flex min-w-0 items-center gap-1.75">
+            <For each={shown()}>
+              {(row) => (
+                <TableRow>
+                  <TableCell class="w-full max-w-0">
+                    <span class="flex min-w-0 items-center gap-1.75">
                       <TableLabel
                         title={row.key}
-                        {...(row.key === "" ? {} : { render: linkOf(row.key) })}
+                        render={
+                          row.key === "" ? undefined : props.linkOf(row.key)
+                        }
                       >
-                        {row.key === "" ? `No ${kind}` : nameOf(kind, row.key)}
+                        {row.key === ""
+                          ? `No ${props.kind}`
+                          : nameOf(props.kind, row.key)}
                       </TableLabel>
-                      {row.errors > 0 ? (
+                      <Show when={row.errors > 0}>
                         <TableFlag>{plural(row.errors, "error")}</TableFlag>
-                      ) : null}
+                      </Show>
                     </span>
                     <MagnitudeBar
-                      fraction={total / peak}
-                      className="mt-1.25 max-w-55"
+                      fraction={tokensIn(row.usage) / peak()}
+                      class="mt-1.25 max-w-55"
                     />
                   </TableCell>
                   <TableCell numeric>{counted(row.requests)}</TableCell>
                   <TableCell numeric wide>
                     {counted(row.sessions)}
                   </TableCell>
-                  <TableCell numeric>{tokens(total)}</TableCell>
+                  <TableCell numeric>{tokens(tokensIn(row.usage))}</TableCell>
                   <TableCell numeric wide>
                     {costText(dollarsOf(row.costUsd), row.unpricedRequests)}
                   </TableCell>
                 </TableRow>
-              );
-            })}
+              )}
+            </For>
           </TableBody>
         </Table>
       )}
-      {rows.length > shownFirst ||
-      (breakdown?.distinctKeys ?? 0) > rows.length ? (
-        <div className="flex flex-wrap items-center gap-3">
-          {rows.length > shownFirst ? (
+      <Show
+        when={
+          rows().length > shownFirst ||
+          (props.breakdown?.distinctKeys ?? 0) > rows().length
+        }
+      >
+        <div class="flex flex-wrap items-center gap-3">
+          <Show when={rows().length > shownFirst}>
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setExpanded(!expanded)}
+              onClick={() => setExpanded(!expanded())}
             >
-              {expanded ? "Show fewer" : `Show all ${counted(rows.length)}`}
+              {expanded() ? "Show fewer" : `Show all ${counted(rows().length)}`}
             </Button>
-          ) : null}
-          {breakdown !== undefined && breakdown.distinctKeys > rows.length ? (
+          </Show>
+          <Show
+            when={
+              props.breakdown !== undefined &&
+              props.breakdown.distinctKeys > rows().length
+            }
+          >
             <SectionDescription>
-              The {counted(rows.length)} with the most requests, of{" "}
-              {counted(breakdown.distinctKeys)}.
+              The {counted(rows().length)} with the most requests, of{" "}
+              {counted(props.breakdown?.distinctKeys ?? 0)}.
             </SectionDescription>
-          ) : null}
+          </Show>
         </div>
-      ) : null}
+      </Show>
     </Card>
   );
 }

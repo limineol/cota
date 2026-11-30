@@ -1,5 +1,6 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/query-core";
 import { Clock, DateTime, Effect } from "effect";
+import { createMemo } from "solid-js";
 import { type Client, useApiQuery } from "#shared/api.ts";
 import { useLogBegins } from "#shared/log-begins.ts";
 import { startOf } from "#shared/range.ts";
@@ -7,7 +8,8 @@ import { startOf } from "#shared/range.ts";
 const listPools = (client: Client) => client.pools.list();
 
 /** The pools of the configuration, with their quota logins, their hues and their marks. */
-export const usePools = () => useApiQuery(["settings", "pools"], listPools);
+export const usePools = () =>
+  useApiQuery(() => ({ key: ["settings", "pools"], call: listPools }));
 
 export type Pool = NonNullable<
   ReturnType<typeof usePools>["data"]
@@ -24,39 +26,45 @@ export const readPoolsAgain = (queries: QueryClient) =>
  * first; null while the log is empty.
  */
 export const useSeen = () => {
-  const log = useLogBegins(true);
-  const start = startOf("all", log.data);
-  const facets = useApiQuery(
-    ["settings", "facets", start?.key ?? null],
-    start === null
-      ? null
-      : (client) =>
-          Effect.gen(function* () {
-            const now = yield* Clock.currentTimeMillis;
-            return yield* client.traffic.facets({
-              query: {
-                from: DateTime.makeUnsafe(start.at(now)),
-                to: DateTime.makeUnsafe(now),
-              },
-            });
-          }),
-  );
-  if (log.isError)
+  const log = useLogBegins(() => true);
+  const start = createMemo(() => startOf("all", log.data));
+  const facets = useApiQuery(() => {
+    const from = start();
     return {
-      state: "failed",
-      error: log.error,
-      retry: () => log.refetch(),
-    } as const;
-  if (log.data === undefined) return { state: "loading" } as const;
-  if (log.data === null) return { state: "read", facets: null } as const;
-  if (facets.isError)
-    return {
-      state: "failed",
-      error: facets.error,
-      retry: () => facets.refetch(),
-    } as const;
-  if (facets.data === undefined) return { state: "loading" } as const;
-  return { state: "read", facets: facets.data } as const;
+      key: ["settings", "facets", from?.key ?? null],
+      call:
+        from === null
+          ? null
+          : (client: Client) =>
+              Effect.gen(function* () {
+                const now = yield* Clock.currentTimeMillis;
+                return yield* client.traffic.facets({
+                  query: {
+                    from: DateTime.makeUnsafe(from.at(now)),
+                    to: DateTime.makeUnsafe(now),
+                  },
+                });
+              }),
+    };
+  });
+  return createMemo(() => {
+    if (log.isError)
+      return {
+        state: "failed",
+        error: log.error,
+        retry: () => log.refetch(),
+      } as const;
+    if (log.data === undefined) return { state: "loading" } as const;
+    if (log.data === null) return { state: "read", facets: null } as const;
+    if (facets.isError)
+      return {
+        state: "failed",
+        error: facets.error,
+        retry: () => facets.refetch(),
+      } as const;
+    if (facets.data === undefined) return { state: "loading" } as const;
+    return { state: "read", facets: facets.data } as const;
+  });
 };
 
 const listSignIns = (client: Client) => client["sign-in"].signIns();
@@ -64,8 +72,11 @@ const listSignIns = (client: Client) => client["sign-in"].signIns();
 const signInsKey = ["settings", "sign-ins"];
 
 /** The owner's sign-ins, or nothing while the caller is not the owner, who alone may list them. */
-export const useSignIns = (owner: boolean) =>
-  useApiQuery(signInsKey, owner ? listSignIns : null);
+export const useSignIns = (owner: () => boolean) =>
+  useApiQuery(() => ({
+    key: signInsKey,
+    call: owner() ? listSignIns : null,
+  }));
 
 export type SignIn = NonNullable<
   ReturnType<typeof useSignIns>["data"]
@@ -76,21 +87,25 @@ export const readSignInsAgain = (queries: QueryClient) =>
 
 const ownerPasswordKey = ["settings", "owner-password"];
 
+const readOwnerPassword = (client: Client) => client["sign-in"].ownerPassword();
+
 /** Where the owner password is kept, or nothing while the caller is not the owner. */
-export const useOwnerPassword = (owner: boolean) =>
-  useApiQuery(
-    ownerPasswordKey,
-    owner ? (client: Client) => client["sign-in"].ownerPassword() : null,
-  );
+export const useOwnerPassword = (owner: () => boolean) =>
+  useApiQuery(() => ({
+    key: ownerPasswordKey,
+    call: owner() ? readOwnerPassword : null,
+  }));
 
 const passkeysKey = ["settings", "passkeys"];
 
+const listPasskeys = (client: Client) => client["sign-in"].passkeys();
+
 /** The owner's passkeys, newest first, or nothing while the caller is not the owner. */
-export const useKeptPasskeys = (owner: boolean) =>
-  useApiQuery(
-    passkeysKey,
-    owner ? (client: Client) => client["sign-in"].passkeys() : null,
-  );
+export const useKeptPasskeys = (owner: () => boolean) =>
+  useApiQuery(() => ({
+    key: passkeysKey,
+    call: owner() ? listPasskeys : null,
+  }));
 
 export type Passkey = NonNullable<
   ReturnType<typeof useKeptPasskeys>["data"]
@@ -105,9 +120,11 @@ export const readWaysInAgain = (queries: QueryClient) =>
 
 const routesKey = ["settings", "routes"];
 
+const listRoutes = (client: Client) => client.routes.list();
+
 /** Each routed client's routes and default pool, as the hub keeps them. */
 export const useRoutes = () =>
-  useApiQuery(routesKey, (client: Client) => client.routes.list());
+  useApiQuery(() => ({ key: routesKey, call: listRoutes }));
 
 export type RouteList = NonNullable<
   ReturnType<typeof useRoutes>["data"]

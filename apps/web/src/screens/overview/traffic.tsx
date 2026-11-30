@@ -6,6 +6,7 @@ import {
 } from "@cota/ui/components/block-columns";
 import { BlockMix, type MixPart } from "@cota/ui/components/block-mix";
 import { Card } from "@cota/ui/components/card";
+import { ArrowUpRight } from "@cota/ui/components/icons";
 import { Legend, LegendItem } from "@cota/ui/components/legend";
 import { Subheading } from "@cota/ui/components/page";
 import { PoolMark } from "@cota/ui/components/pool-mark";
@@ -18,8 +19,9 @@ import {
   StatNote,
   StatValue,
 } from "@cota/ui/components/stat";
-import { ArrowUpRight } from "lucide-react";
-import { type ReactElement, type ReactNode, useMemo, useState } from "react";
+import type { Render } from "@cota/ui/lib/render";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For, Repeat, Show } from "solid-js";
 import { apportion, mixBlocks } from "#shared/domain/blocks.ts";
 import { type Bucket, merge, stack } from "#shared/domain/columns.ts";
 import type { Hue } from "#shared/domain/hues.ts";
@@ -125,103 +127,105 @@ const totalsGrid =
   "grid grid-cols-2 gap-2.5 @3xl:grid-cols-3 @5xl:grid-cols-6 wide:gap-3";
 
 /** The range's six totals, each with how it changed since the window before when that window holds any of the request log; the sessions and the errors lead to their lists by `links`. */
-export function TotalsGrid({
-  overview,
-  compared,
-  links,
-}: {
+export function TotalsGrid(props: {
   readonly overview: Overview;
   readonly compared: boolean;
-  readonly links: Readonly<Record<Listed, ReactElement>>;
+  readonly links: Readonly<Record<Listed, Render>>;
 }) {
+  const linkOf = (listed: Listed | undefined) =>
+    listed === undefined ? undefined : props.links[listed];
   return (
-    <div className={totalsGrid}>
-      {figuresOf(overview.totals, overview.previousTotals).map((figure) => {
-        const change = delta(figure.current, figure.previous);
-        return (
-          <Stat
-            key={figure.label}
-            variant="tile"
-            {...(figure.listed === undefined
-              ? {}
-              : { render: links[figure.listed] })}
-          >
+    <div class={totalsGrid}>
+      <For
+        each={figuresOf(props.overview.totals, props.overview.previousTotals)}
+        keyed={(figure) => figure.label}
+      >
+        {(figure) => (
+          <Stat variant="tile" render={linkOf(figure().listed)}>
             <StatLabel>
-              {figure.label}
-              {figure.listed === undefined ? null : (
+              {figure().label}
+              <Show when={figure().listed !== undefined}>
                 <ArrowUpRight aria-hidden="true" />
-              )}
+              </Show>
             </StatLabel>
             <StatValue
               tone={
-                figure.worse === true && figure.current > 0
+                figure().worse === true && figure().current > 0
                   ? "danger"
                   : "default"
               }
             >
-              {figure.value}
-              {compared ? (
+              {figure().value}
+              <Show when={props.compared}>
                 <StatDelta
-                  direction={change.direction}
-                  worse={figure.worse === true}
-                  title={`The ${figure.label.toLowerCase()} of the window before`}
+                  direction={
+                    delta(figure().current, figure().previous).direction
+                  }
+                  worse={figure().worse === true}
+                  title={`The ${figure().label.toLowerCase()} of the window before`}
                 >
-                  {change.text}
+                  {delta(figure().current, figure().previous).text}
                 </StatDelta>
-              ) : null}
+              </Show>
             </StatValue>
-            {figure.note === undefined ? null : (
-              <StatNote>{figure.note}</StatNote>
-            )}
+            <Show when={figure().note}>
+              {(note) => <StatNote>{note()}</StatNote>}
+            </Show>
           </Stat>
-        );
-      })}
+        )}
+      </For>
     </div>
   );
 }
 
 export function TotalsSkeleton() {
   return (
-    <div aria-hidden="true" className={totalsGrid}>
-      {Array.from({ length: 6 }, (_, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have nothing else to tell them apart
-        <Stat key={index} variant="tile">
-          <Skeleton className="w-16" />
-          <Skeleton className="h-6 w-24" />
-        </Stat>
-      ))}
+    <div aria-hidden="true" class={totalsGrid}>
+      <Repeat count={6}>
+        {() => (
+          <Stat variant="tile">
+            <Skeleton class="w-16" />
+            <Skeleton class="h-6 w-24" />
+          </Stat>
+        )}
+      </Repeat>
     </div>
   );
 }
 
 /** Where the range's tokens went: cache reads, cache writes, uncached input and output, as fifty blocks. */
-export function TokenMix({
-  totals,
-  empty,
-}: {
+export function TokenMix(props: {
   readonly totals: Totals;
   readonly empty: string;
 }) {
-  const usage = totals.usage;
-  const values = [
-    usage.cacheRead,
-    usage.cacheWriteShort + usage.cacheWriteLong,
-    usage.input,
-    usage.output,
-  ];
-  const total = tokensIn(usage);
-  const blocks = apportion(values, mixBlocks);
   const labels = ["Cache read", "Cache write", "Uncached input", "Output"];
   const tints = ["ramp-1", "ramp-2", "ramp-3", "ramp-4"] as const;
-  const parts: ReadonlyArray<MixPart> = values.map((value, index) => ({
-    key: labels[index] ?? "",
-    label: labels[index] ?? "",
-    value: tokens(value),
-    share: share(total === 0 ? 0 : value / total),
-    blocks: blocks[index] ?? 0,
-    tint: tints[index] ?? "ramp-1",
-  }));
-  return <BlockMix label="Where the tokens went" parts={parts} empty={empty} />;
+  const parts = createMemo((): ReadonlyArray<MixPart> => {
+    const usage = props.totals.usage;
+    const values = [
+      usage.cacheRead,
+      usage.cacheWriteShort + usage.cacheWriteLong,
+      usage.input,
+      usage.output,
+    ];
+    const total = tokensIn(usage);
+    const blocks = apportion(values, mixBlocks);
+    return values.map((value, index) => ({
+      key: labels[index] ?? "",
+      label: labels[index] ?? "",
+      value: tokens(value),
+      share: share(total === 0 ? 0 : value / total),
+      blocks: blocks[index] ?? 0,
+      tint: tints[index] ?? "ramp-1",
+    }));
+  });
+  return (
+    <BlockMix
+      label="Where the tokens went"
+      parts={parts()}
+      empty={props.empty}
+    />
+  );
 }
 
 type Metric = "tokens" | "requests" | "cost";
@@ -294,46 +298,52 @@ const bucketsOf = (series: SeriesAnswer, metric: Metric) => {
 };
 
 /** The range's traffic as block columns, one hue per pool. */
-export function PoolColumns({
-  series,
-  hues,
-  glyphs,
-  empty,
-}: {
+export function PoolColumns(props: {
   readonly series: SeriesAnswer;
   readonly hues: ReadonlyMap<string, Hue>;
-  readonly glyphs: ReadonlyMap<string, ReactNode>;
+  readonly glyph: (pool: string) => JSX.Element;
   readonly empty: string;
 }) {
-  const [metric, setMetric] = useState<Metric>("tokens");
+  const [metric, setMetric] = createSignal<Metric>("tokens");
   const nameOf = useNameOf();
-  const days = series.to - series.from > day;
-  const buckets = useMemo(() => bucketsOf(series, metric), [series, metric]);
-  const write = writerOf(metric);
-  const entries: ReadonlyArray<Series> = series.keys.map((key) => ({
-    key: key ?? "other",
-    label: key === null ? "Other pools" : nameOf("pool", key),
-    tint: key === null ? "neutral" : (hues.get(key) ?? "neutral"),
-    mark: (
-      <PoolMark
-        hue={key === null ? "neutral" : (hues.get(key) ?? "neutral")}
-        name={key === null ? "Other" : nameOf("pool", key)}
-        glyph={key === null ? undefined : glyphs.get(key)}
-      />
-    ),
-  }));
+  const days = () => props.series.to - props.series.from > day;
+  const buckets = createMemo(() => bucketsOf(props.series, metric()));
+  const hueOf = (key: string | null): Hue =>
+    key === null ? "neutral" : (props.hues.get(key) ?? "neutral");
+  const markOf = (key: string | null) => (
+    <PoolMark
+      hue={hueOf(key)}
+      name={key === null ? "Other" : nameOf("pool", key)}
+      glyph={key === null ? undefined : props.glyph(key)}
+    />
+  );
+  const entries = createMemo(
+    (): ReadonlyArray<Series> =>
+      props.series.keys.map((key) => ({
+        key: key ?? "other",
+        label: key === null ? "Other pools" : nameOf("pool", key),
+        tint: hueOf(key),
+        mark: markOf(key),
+      })),
+  );
   const fit = (capacity: number): ColumnsLayout => {
+    const chosen = metric();
+    const write = writerOf(chosen);
     const { unit, columns } = stack(
-      merge(buckets, capacity),
-      metric === "cost" ? 0.01 : 1,
+      merge(buckets(), capacity),
+      chosen === "cost" ? 0.01 : 1,
     );
     return {
-      unit: unitText(metric, unit),
+      unit: unitText(chosen, unit),
       columns: columns.map(
         (column): BlockColumn => ({
           key: String(column.bucket.start),
-          label: stretch(column.bucket.start, column.bucket.end, series.to),
-          tick: !days
+          label: stretch(
+            column.bucket.start,
+            column.bucket.end,
+            props.series.to,
+          ),
+          tick: !days()
             ? timeOf(column.bucket.start)
             : column.bucket.end - column.bucket.start >= day
               ? dayOf(column.bucket.start)
@@ -349,76 +359,77 @@ export function PoolColumns({
   };
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <Subheading>Over time, by pool</Subheading>
         <Segmented
           label="Chart metric"
-          value={metric}
+          value={metric()}
           options={metrics}
           onValueChange={setMetric}
         />
       </div>
       <BlockColumns
-        series={entries}
+        series={entries()}
         fit={fit}
-        label={`${metrics.find((each) => each.value === metric)?.label ?? ""} over time, by pool`}
-        empty={empty}
+        label={`${metrics.find((each) => each.value === metric())?.label ?? ""} over time, by pool`}
+        empty={props.empty}
       />
-      {series.keys.length > 0 ? (
+      <Show when={props.series.keys.length > 0}>
         <Legend aria-label="Pools in this chart">
-          {series.keys.map((key) => (
-            <LegendItem key={key ?? "other"}>
-              <PoolMark
-                hue={key === null ? "neutral" : (hues.get(key) ?? "neutral")}
-                name={key === null ? "Other" : nameOf("pool", key)}
-                glyph={key === null ? undefined : glyphs.get(key)}
-              />
-              {key === null ? "Other pools" : <Name kind="pool" value={key} />}
-            </LegendItem>
-          ))}
+          <For each={props.series.keys}>
+            {(key) => (
+              <LegendItem>
+                {markOf(key)}
+                {key === null ? (
+                  "Other pools"
+                ) : (
+                  <Name kind="pool" value={key} />
+                )}
+              </LegendItem>
+            )}
+          </For>
         </Legend>
-      ) : null}
+      </Show>
     </>
   );
 }
 
-export function TrafficPanels({
-  overview,
-  series,
-  hues,
-  glyphs,
-  empty,
-}: {
+export function TrafficPanels(props: {
   readonly overview: Overview | undefined;
   readonly series: SeriesAnswer | undefined;
   readonly hues: ReadonlyMap<string, Hue>;
-  readonly glyphs: ReadonlyMap<string, ReactNode>;
+  readonly glyph: (pool: string) => JSX.Element;
   readonly empty: string;
 }) {
   return (
-    <div className="mt-3.5 flex flex-col gap-3.5">
+    <div class="mt-3.5 flex flex-col gap-3.5">
       <Card size="compact">
         <Subheading>Where the tokens went</Subheading>
-        {overview === undefined ? (
-          <Skeleton className="h-10 w-full" />
-        ) : (
-          <TokenMix totals={overview.totals} empty={empty} />
-        )}
+        <Show when={props.overview} fallback={<Skeleton class="h-10 w-full" />}>
+          {(overview) => (
+            <TokenMix totals={overview().totals} empty={props.empty} />
+          )}
+        </Show>
       </Card>
       <Card size="compact">
-        {series === undefined ? (
-          <>
-            <Subheading>Over time, by pool</Subheading>
-            <Skeleton className="h-44 w-full" />
-          </>
-        ) : (
-          <PoolColumns
-            series={series}
-            hues={hues}
-            glyphs={glyphs}
-            empty={empty}
-          />
-        )}
+        <Show
+          when={props.series}
+          fallback={
+            <>
+              <Subheading>Over time, by pool</Subheading>
+              <Skeleton class="h-44 w-full" />
+            </>
+          }
+        >
+          {(series) => (
+            <PoolColumns
+              series={series()}
+              hues={props.hues}
+              glyph={props.glyph}
+              empty={props.empty}
+            />
+          )}
+        </Show>
       </Card>
     </div>
   );

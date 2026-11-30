@@ -1,8 +1,8 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { TriangleAlert } from "lucide-react";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Badge } from "./badge.tsx";
 import { BlockMeter } from "./block-meter.tsx";
+import { TriangleAlert } from "./icons.tsx";
 import {
   PoolFocus,
   PoolFocusBody,

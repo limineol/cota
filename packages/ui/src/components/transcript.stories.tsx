@@ -1,8 +1,8 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Brain, FileText, ImageIcon, Wrench } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { createSignal, omit } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "./button.tsx";
+import { Brain, FileText, ImageIcon, Wrench } from "./icons.tsx";
 import { CodeBlock, Prose, ProseParagraph } from "./prose.tsx";
 import { Toggles } from "./toggles.tsx";
 import {
@@ -15,25 +15,19 @@ import {
   TranscriptSkeleton,
 } from "./transcript.tsx";
 
-function Row({
-  initial = false,
-  children,
-  ...props
-}: Omit<Parameters<typeof TranscriptRow>[0], "open" | "onOpenChange"> & {
-  initial?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(initial);
-  return (
-    <TranscriptRow open={open} onOpenChange={setOpen} {...props}>
-      {children}
-    </TranscriptRow>
-  );
+function Row(
+  props: Omit<Parameters<typeof TranscriptRow>[0], "open" | "onOpenChange"> & {
+    initial?: boolean;
+  },
+) {
+  const rest = omit(props, "initial");
+  const [open, setOpen] = createSignal(() => props.initial ?? false);
+  return <TranscriptRow open={open()} onOpenChange={setOpen} {...rest} />;
 }
 
-function Conversation({ openCall = false }: { openCall?: boolean }) {
+function Conversation(props: { openCall?: boolean }) {
   return (
-    <div className="flex max-w-4xl flex-col gap-4">
+    <div class="flex max-w-4xl flex-col gap-4">
       <Toggles
         label="What the transcript shows"
         pressed={["reasoning", "tools", "context"]}
@@ -106,7 +100,7 @@ function Conversation({ openCall = false }: { openCall?: boolean }) {
           </TranscriptNote>
         </Row>
         <Row
-          initial={openCall}
+          initial={props.openCall ?? false}
           icon={<Wrench />}
           label="Bash"
           preview="bun test apps/hub/src/modules/relay"
@@ -185,7 +179,7 @@ export const ACallOpen: Story = { args: { openCall: true } };
 
 export const Loading: Story = {
   render: () => (
-    <div className="max-w-4xl">
+    <div class="max-w-4xl">
       <TranscriptSkeleton />
     </div>
   ),

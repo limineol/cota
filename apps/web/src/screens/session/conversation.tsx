@@ -9,7 +9,8 @@ import {
   SegmentTitle,
 } from "@cota/ui/components/segment";
 import { TranscriptSkeleton } from "@cota/ui/components/transcript";
-import { type ReactNode, useState } from "react";
+import type { JSX } from "@solidjs/web";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { tokens } from "#shared/domain/quantities.ts";
 import { Problem } from "#shared/problem.tsx";
 import { ReportedMark } from "#shared/reported.tsx";
@@ -32,46 +33,38 @@ const nextBegan: Record<Stretch["startedBy"], string> = {
   compaction: "the next began when the client compacted the conversation",
 };
 
-function SegmentHeading({
-  segment,
-  of,
-  next,
-  now,
-  children,
-}: {
+function SegmentHeading(props: {
   readonly segment: Stretch;
   readonly of: number;
   readonly next: Stretch | undefined;
   readonly now: number;
-  readonly children?: ReactNode;
+  readonly children?: JSX.Element;
 }) {
-  const facts = [
-    stretch(millis(segment.startedAt), millis(segment.endedAt), now),
-    plural(segment.requests, "main request"),
-    segment.promptSize === null
-      ? null
-      : `its tip's prompt ${tokens(segment.promptSize)}`,
-    next === undefined ? null : nextBegan[next.startedBy],
-  ].filter((each) => each !== null && each !== "");
+  const facts = () =>
+    [
+      stretch(
+        millis(props.segment.startedAt),
+        millis(props.segment.endedAt),
+        props.now,
+      ),
+      plural(props.segment.requests, "main request"),
+      props.segment.promptSize === null
+        ? null
+        : `its tip's prompt ${tokens(props.segment.promptSize)}`,
+      props.next === undefined ? null : nextBegan[props.next.startedBy],
+    ].filter((each) => each !== null && each !== "");
   return (
     <SegmentHead>
       <SegmentTitle>
-        Segment {counted(segment.index + 1)} of {counted(of)}
+        Segment {counted(props.segment.index + 1)} of {counted(props.of)}
       </SegmentTitle>
-      <SegmentMeta>{facts.join(" · ")}</SegmentMeta>
-      {children}
+      <SegmentMeta>{facts().join(" · ")}</SegmentMeta>
+      {props.children}
     </SegmentHead>
   );
 }
 
-function EarlierSegment({
-  segment,
-  of,
-  next,
-  now,
-  hidden,
-  expansion,
-}: {
+function EarlierSegment(props: {
   readonly segment: Stretch;
   readonly of: number;
   readonly next: Stretch | undefined;
@@ -79,9 +72,12 @@ function EarlierSegment({
   readonly hidden: ReadonlySet<Hideable>;
   readonly expansion: Expansion;
 }) {
-  const [shown, setShown] = useState(false);
-  const tip = useRequest(segment.tip, shown);
-  const entries: ReadonlyArray<Entry> =
+  const [shown, setShown] = createSignal(false);
+  const tip = useRequest(
+    () => props.segment.tip,
+    () => shown(),
+  );
+  const entries = (): ReadonlyArray<Entry> =>
     tip.data === undefined
       ? []
       : [
@@ -90,119 +86,134 @@ function EarlierSegment({
           ...(tip.data.output ?? []),
         ];
   return (
-    <Segment aria-label={`Segment ${segment.index + 1} of ${of}`}>
-      <SegmentHeading segment={segment} of={of} next={next} now={now}>
-        {shown ? (
+    <Segment aria-label={`Segment ${props.segment.index + 1} of ${props.of}`}>
+      <SegmentHeading
+        segment={props.segment}
+        of={props.of}
+        next={props.next}
+        now={props.now}
+      >
+        <Show when={shown()}>
           <Button variant="ghost" size="sm" onClick={() => setShown(false)}>
             Hide
           </Button>
-        ) : null}
+        </Show>
       </SegmentHeading>
-      {!shown ? (
-        <SegmentShow onClick={() => setShown(true)}>
-          Show this segment's transcript
-          <span>read from its tip, the last request that answered</span>
-        </SegmentShow>
-      ) : tip.isError ? (
-        <Problem
-          title="The hub could not read this segment's transcript."
-          error={tip.error}
-          onRetry={() => tip.refetch()}
-        />
-      ) : tip.data === undefined ? (
-        <div role="status" aria-label="The segment's transcript is loading">
-          <TranscriptSkeleton />
-        </div>
-      ) : (
-        <TranscriptView
-          entries={entries}
-          request={segment.tip}
-          cutCharacters={tip.data.cutCharacters}
-          hidden={hidden}
-          expansion={expansion}
-        />
-      )}
+      <Switch
+        fallback={
+          <TranscriptView
+            entries={entries()}
+            request={props.segment.tip}
+            cutCharacters={tip.data?.cutCharacters ?? 0}
+            hidden={props.hidden}
+            expansion={props.expansion}
+          />
+        }
+      >
+        <Match when={!shown()}>
+          <SegmentShow onClick={() => setShown(true)}>
+            Show this segment's transcript
+            <span>read from its tip, the last request that answered</span>
+          </SegmentShow>
+        </Match>
+        <Match when={tip.isError}>
+          <Problem
+            title="The hub could not read this segment's transcript."
+            error={tip.error}
+            onRetry={() => tip.refetch()}
+          />
+        </Match>
+        <Match when={tip.data === undefined}>
+          <div role="status" aria-label="The segment's transcript is loading">
+            <TranscriptSkeleton />
+          </div>
+        </Match>
+      </Switch>
     </Segment>
   );
 }
 
-export function Conversation({
-  answer,
-  now,
-  hidden,
-  expansion,
-}: {
+export function Conversation(props: {
   readonly answer: SessionAnswer;
   readonly now: number;
   readonly hidden: ReadonlySet<Hideable>;
   readonly expansion: Expansion;
 }) {
-  const { transcript, segments } = answer;
-  const last = segments.at(-1);
-
-  if (transcript === null) {
-    return (
-      <section aria-label="Conversation" className="min-w-0">
-        <Empty>
-          <EmptyTitle>There is no stored conversation.</EmptyTitle>
-          <EmptyDescription>
-            A transcript is read from a session's main requests, and this
-            session has none that carried a conversation: its requests were
-            token counts, titles or side questions, or they failed before a
-            conversation was stored.
-          </EmptyDescription>
-        </Empty>
-      </section>
+  const segments = () => props.answer.segments;
+  const last = () => segments().at(-1);
+  const lastLabel = () => {
+    const segment = last();
+    return segment === undefined
+      ? "The conversation"
+      : `Segment ${segment.index + 1} of ${segments().length}`;
+  };
+  const tip = () =>
+    props.answer.requests.find(
+      ({ id }) => id === props.answer.transcript?.request,
     );
-  }
 
-  const tip = answer.requests.find(({ id }) => id === transcript.request);
   return (
-    <section aria-label="Conversation" className="flex min-w-0 flex-col gap-6">
-      {tip?.origin === "reported" ? (
-        <div className="flex items-baseline gap-2">
-          <ReportedMark />
-          <Note>
-            The steps as the client recorded them. After a compaction the record
-            still holds every step, so a segment's transcript shows them all,
-            though the model was sent less.
-          </Note>
-        </div>
-      ) : null}
-      {segments.slice(0, -1).map((segment, index) => (
-        <EarlierSegment
-          key={segment.index}
-          segment={segment}
-          of={segments.length}
-          next={segments[index + 1]}
-          now={now}
-          hidden={hidden}
-          expansion={expansion}
-        />
-      ))}
-      <Segment
-        aria-label={
-          last === undefined
-            ? "The conversation"
-            : `Segment ${last.index + 1} of ${segments.length}`
-        }
-      >
-        {last === undefined || segments.length === 1 ? null : (
-          <SegmentHeading
-            segment={last}
-            of={segments.length}
-            next={undefined}
-            now={now}
-          />
-        )}
-        <TranscriptView
-          entries={transcript.entries}
-          request={transcript.request}
-          cutCharacters={transcript.cutCharacters}
-          hidden={hidden}
-          expansion={expansion}
-        />
-      </Segment>
-    </section>
+    <Show
+      when={props.answer.transcript}
+      fallback={
+        <section aria-label="Conversation" class="min-w-0">
+          <Empty>
+            <EmptyTitle>There is no stored conversation.</EmptyTitle>
+            <EmptyDescription>
+              A transcript is read from a session's main requests, and this
+              session has none that carried a conversation: its requests were
+              token counts, titles or side questions, or they failed before a
+              conversation was stored.
+            </EmptyDescription>
+          </Empty>
+        </section>
+      }
+    >
+      {(transcript) => (
+        <section aria-label="Conversation" class="flex min-w-0 flex-col gap-6">
+          <Show when={tip()?.origin === "reported"}>
+            <div class="flex items-baseline gap-2">
+              <ReportedMark />
+              <Note>
+                The steps as the client recorded them. After a compaction the
+                record still holds every step, so a segment's transcript shows
+                them all, though the model was sent less.
+              </Note>
+            </div>
+          </Show>
+          <For each={segments().slice(0, -1)} keyed={(each) => each.index}>
+            {(segment, index) => (
+              <EarlierSegment
+                segment={segment()}
+                of={segments().length}
+                next={segments()[index() + 1]}
+                now={props.now}
+                hidden={props.hidden}
+                expansion={props.expansion}
+              />
+            )}
+          </For>
+          <Segment aria-label={lastLabel()}>
+            <Show when={segments().length === 1 ? undefined : last()}>
+              {(segment) => (
+                <SegmentHeading
+                  segment={segment()}
+                  of={segments().length}
+                  next={undefined}
+                  now={props.now}
+                />
+              )}
+            </Show>
+            <TranscriptView
+              entries={transcript().entries}
+              request={transcript().request}
+              cutCharacters={transcript().cutCharacters}
+              hidden={props.hidden}
+              expansion={props.expansion}
+            />
+          </Segment>
+        </section>
+      )}
+    </Show>
   );
 }

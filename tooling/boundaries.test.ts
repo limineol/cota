@@ -207,7 +207,7 @@ describe("boundaries", () => {
     ]);
   });
 
-  it("reports the web's domain importing React, a package, the rest of the app, or Effect's modules that leave the process, but not its tests", () => {
+  it("reports the web's domain importing Solid, a package, the rest of the app, or Effect's modules that leave the process, but not its tests", () => {
     const gate = runGate("boundaries.ts", {
       ...workspace,
       "package.json": JSON.stringify({
@@ -223,20 +223,20 @@ describe("boundaries", () => {
       "apps/web/src/shared/domain/meter.ts":
         'import { Option, Schema } from "effect";\nimport * as Blocks from "./blocks.ts";\nimport * as Hues from "#shared/domain/hues.ts";\n',
       "apps/web/src/shared/domain/blocks.ts":
-        'import { useMemo } from "react";\nimport { BlockMeter } from "@cota/ui/components/block-meter";\nimport { useApiQuery } from "#shared/api.ts";\nimport { HttpClient } from "effect/http";\n',
+        'import { createMemo } from "solid-js";\nimport { BlockMeter } from "@cota/ui/components/block-meter";\nimport { useApiQuery } from "#shared/api.ts";\nimport { HttpClient } from "effect/http";\n',
       "apps/web/src/shared/domain/hues.ts": "",
       "apps/web/src/shared/domain/meter.laws.test.ts":
         'import { it } from "@effect/vitest";\nimport { Arbitrary } from "effect";\nimport { useApiQuery } from "#shared/api.ts";\n',
     });
 
     const domain =
-      "the web's domain imports only itself and Effect's modules that stay inside the process: no React, no DOM, no API (ADR-0019)";
+      "the web's domain imports only itself and Effect's modules that stay inside the process: no Solid, no DOM, no API (ADR-0031)";
     expect(gate.exitCode).toBe(1);
     expect(gate.stderr.split("\n")).toEqual([
       `apps/web/src/shared/domain/blocks.ts: imports "#shared/api.ts", and ${domain}`,
       `apps/web/src/shared/domain/blocks.ts: imports "@cota/ui/components/block-meter", and ${domain}`,
       `apps/web/src/shared/domain/blocks.ts: imports "effect/http", and ${inProcess}`,
-      `apps/web/src/shared/domain/blocks.ts: imports "react", and ${inProcess}`,
+      `apps/web/src/shared/domain/blocks.ts: imports "solid-js", and ${inProcess}`,
       "",
     ]);
   });
@@ -272,12 +272,12 @@ describe("boundaries", () => {
     });
 
     const screen =
-      "a screen imports only itself, #shared and @cota/ui, never the app or another screen: move what both need into shared (ADR-0019)";
+      "a screen imports only itself, #shared and @cota/ui, never the app or another screen: move what both need into shared (ADR-0031)";
     const shared =
-      "shared never imports the app or a screen: move what both need into shared (ADR-0019)";
+      "shared never imports the app or a screen: move what both need into shared (ADR-0031)";
     expect(gate.exitCode).toBe(1);
     expect(gate.stderr.split("\n")).toEqual([
-      'apps/web/src/app/router.tsx: imports "#stories/page.tsx", which is story support: only stories and tests import it (ADR-0019)',
+      'apps/web/src/app/router.tsx: imports "#stories/page.tsx", which is story support: only stories and tests import it (ADR-0031)',
       `apps/web/src/screens/home/home.tsx: imports "#app/app.tsx", and ${screen}`,
       `apps/web/src/screens/home/home.tsx: imports "#screens/sessions/sessions.tsx", and ${screen}`,
       `apps/web/src/shared/theme.tsx: imports "#app/app.tsx", and ${shared}`,

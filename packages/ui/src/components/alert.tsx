@@ -1,5 +1,6 @@
+import type { ComponentProps } from "@solidjs/web";
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentProps } from "react";
+import { omit } from "solid-js";
 import { cn } from "#lib/utils.ts";
 
 const alertVariants = cva(
@@ -18,67 +19,70 @@ const alertVariants = cva(
 );
 
 /** A problem or a notice, announced as it appears. */
-function Alert({
-  className,
-  variant,
-  ...props
-}: ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+function Alert(
+  props: ComponentProps<"div"> & VariantProps<typeof alertVariants>,
+) {
+  const rest = omit(props, "class", "variant");
   return (
     <div
       data-slot="alert"
       role="alert"
-      className={cn(alertVariants({ variant }), className)}
-      {...props}
+      class={cn(alertVariants({ variant: props.variant }), props.class)}
+      {...rest}
     />
   );
 }
 
-function AlertTitle({ className, ...props }: ComponentProps<"div">) {
+function AlertTitle(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="alert-title"
-      className={cn(
+      class={cn(
         "font-medium text-text group-has-[>svg]/alert:col-start-2",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
-function AlertDescription({ className, ...props }: ComponentProps<"div">) {
+function AlertDescription(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="alert-description"
-      className={cn(
+      class={cn(
         "text-text-2 text-pretty group-has-[>svg]/alert:col-start-2",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
 /** What a machine said, as it said it: a message set in mono, wrapped, under the alert's own words. */
-function AlertCode({ className, ...props }: ComponentProps<"pre">) {
+function AlertCode(props: ComponentProps<"pre">) {
+  const rest = omit(props, "class");
   return (
     <pre
       data-slot="alert-code"
-      className={cn(
+      class={cn(
         "m-0 mt-1.5 max-h-60 overflow-auto font-mono text-sm leading-relaxed break-words whitespace-pre-wrap text-text group-has-[>svg]/alert:col-start-2",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
-function AlertAction({ className, ...props }: ComponentProps<"div">) {
+function AlertAction(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="alert-action"
-      className={cn("absolute top-2 right-2", className)}
-      {...props}
+      class={cn("absolute top-2 right-2", props.class)}
+      {...rest}
     />
   );
 }

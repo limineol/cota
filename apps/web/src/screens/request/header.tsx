@@ -1,5 +1,6 @@
 import { Badge } from "@cota/ui/components/badge";
-import { Button } from "@cota/ui/components/button";
+import { buttonVariants } from "@cota/ui/components/button";
+import { ExternalLink } from "@cota/ui/components/icons";
 import { Identifier } from "@cota/ui/components/identifier";
 import { Note } from "@cota/ui/components/note";
 import {
@@ -8,9 +9,9 @@ import {
   PageTitle,
 } from "@cota/ui/components/page";
 import { Tag, Tags } from "@cota/ui/components/tag";
-import { Link } from "@tanstack/react-router";
-import { ExternalLink } from "lucide-react";
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { Link } from "@tanstack/solid-router";
+import { For, Show } from "solid-js";
 import { rememberedList } from "#shared/last-list.ts";
 import { type Kind, useNameOf } from "#shared/names.tsx";
 import { ReportedMark } from "#shared/reported.tsx";
@@ -48,169 +49,173 @@ const roleWords = {
   utility: "Utility request",
 } as const;
 
-function Sent({ request }: { readonly request: RequestRecord }) {
+const segmentBadge = (segment: number | null) =>
+  segment === null ? null : <Badge>Segment {counted(segment + 1)}</Badge>;
+
+function Sent(props: { readonly request: RequestRecord }) {
   const nameOf = useNameOf();
-  const served =
-    request.servedModel !== "" && request.servedModel !== request.model
-      ? `Asked for ${request.model}, served by ${request.servedModel}; sent`
+  const served = () =>
+    props.request.servedModel !== "" &&
+    props.request.servedModel !== props.request.model
+      ? `Asked for ${props.request.model}, served by ${props.request.servedModel}; sent`
       : "Sent";
-  const client = [nameOf("client", request.client), request.clientVersion]
-    .filter((each) => each !== "")
-    .join(" ");
+  const client = () =>
+    [nameOf("client", props.request.client), props.request.clientVersion]
+      .filter((each) => each !== "")
+      .join(" ");
   return (
     <>
-      {served} by {client} on {toTheSecond(millis(request.startedAt))}
+      {served()} by {client()} on {toTheSecond(millis(props.request.startedAt))}
     </>
   );
 }
 
-function Facts({
-  request,
-  followedBy,
-}: {
+function Facts(props: {
   readonly request: RequestRecord;
   readonly followedBy: string | null;
 }) {
   const nameOf = useNameOf();
-  const facts: Array<ReactNode> = [];
-  if (imported(request)) {
-    facts.push(
-      <span key="imported">
-        Imported from a Bifrost log: its conversation is as Bifrost logged it,
-        not what the client sent.{" "}
-      </span>,
-    );
-  }
-  if (reported(request)) {
-    facts.push(
-      <span key="reported">
-        Reported by {nameOf("machine", request.machine)} from{" "}
-        {nameOf("client", request.client)}'s own record: it is what the client
-        wrote down, not what it sent. A record has no system prompt, no tool
-        definitions, no upstream status, no time to first byte and no quota
-        headers, and after a compaction it still shows every step, though the
-        model was sent less.{" "}
-      </span>,
-    );
-  }
-  if (request.divertedFrom !== null) {
-    facts.push(
-      <span key="from">
-        Diverted from {nameOf("pool", request.divertedFrom)} to{" "}
-        {nameOf("pool", request.pool)}, whose login the provider had refused.
-      </span>,
-    );
-  }
-  if (request.follows !== null) {
-    facts.push(
-      <span key="follows">
-        {" "}
-        It was sent again after{" "}
-        <Link to="/requests/$id" params={{ id: request.follows }}>
-          the refused request
-        </Link>
-        .
-      </span>,
-    );
-  }
-  if (followedBy !== null) {
-    facts.push(
-      <span key="followed">
-        {" "}
-        The provider refused it, and the hub sent it again as{" "}
-        <Link to="/requests/$id" params={{ id: followedBy }}>
-          another request
-        </Link>
-        .
-      </span>,
-    );
-  }
-  return facts.length === 0 ? null : <Note>{facts}</Note>;
+  const any = () =>
+    imported(props.request) ||
+    reported(props.request) ||
+    props.request.divertedFrom !== null ||
+    props.request.follows !== null ||
+    props.followedBy !== null;
+  return (
+    <Show when={any()}>
+      <Note>
+        <Show when={imported(props.request)}>
+          <span>
+            Imported from a Bifrost log: its conversation is as Bifrost logged
+            it, not what the client sent.{" "}
+          </span>
+        </Show>
+        <Show when={reported(props.request)}>
+          <span>
+            Reported by {nameOf("machine", props.request.machine)} from{" "}
+            {nameOf("client", props.request.client)}'s own record: it is what
+            the client wrote down, not what it sent. A record has no system
+            prompt, no tool definitions, no upstream status, no time to first
+            byte and no quota headers, and after a compaction it still shows
+            every step, though the model was sent less.{" "}
+          </span>
+        </Show>
+        <Show when={props.request.divertedFrom}>
+          {(from) => (
+            <span>
+              Diverted from {nameOf("pool", from())} to{" "}
+              {nameOf("pool", props.request.pool)}, whose login the provider had
+              refused.
+            </span>
+          )}
+        </Show>
+        <Show when={props.request.follows}>
+          {(follows) => (
+            <span>
+              {" "}
+              It was sent again after{" "}
+              <Link to="/requests/$id" params={{ id: follows() }}>
+                the refused request
+              </Link>
+              .
+            </span>
+          )}
+        </Show>
+        <Show when={props.followedBy}>
+          {(followedBy) => (
+            <span>
+              {" "}
+              The provider refused it, and the hub sent it again as{" "}
+              <Link to="/requests/$id" params={{ id: followedBy() }}>
+                another request
+              </Link>
+              .
+            </span>
+          )}
+        </Show>
+      </Note>
+    </Show>
+  );
 }
 
-export function Header({
-  answer,
-  markOf,
-}: {
+export function Header(props: {
   readonly answer: Inspected;
-  readonly markOf: (pool: string) => ReactNode;
+  readonly markOf: (pool: string) => JSX.Element;
 }) {
   const nameOf = useNameOf();
-  const { request } = answer;
+  const request = () => props.answer.request;
   const { range } = rememberedList();
-  const conversation = answer.params !== null;
+  const tags = () =>
+    tagged.flatMap(({ key, dimension, label }) => {
+      const value = request()[key];
+      return value === "" ? [] : [{ dimension, label, value }];
+    });
   return (
-    <header className="mb-8 flex flex-col gap-3">
-      <PageHeader className="mb-0">
+    <header class="mb-8 flex flex-col gap-3">
+      <PageHeader class="mb-0">
         <div>
           <PageTitle>
-            {titleOf(request, (model) => nameOf("model", model))}
+            {titleOf(request(), (model) => nameOf("model", model))}
           </PageTitle>
           <PageDescription>
-            <Sent request={request} />
+            <Sent request={request()} />
           </PageDescription>
         </div>
-        {conversation ? (
-          <div className="flex flex-col items-start gap-1 wide:items-end">
-            <Button
-              variant="outline"
-              size="sm"
-              nativeButton={false}
-              render={
-                <a
-                  href={bodyPath(request.id)}
-                  target="_blank"
-                  rel="noreferrer"
-                />
-              }
+        <Show when={props.answer.params !== null}>
+          <div class="flex flex-col items-start gap-1 wide:items-end">
+            <a
+              href={bodyPath(request().id)}
+              target="_blank"
+              rel="noreferrer"
+              data-slot="button"
+              class={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              {sentenceOf(bodyWords(request))}
+              {sentenceOf(bodyWords(request()))}
               <ExternalLink aria-hidden="true" />
-            </Button>
+            </a>
             <Note>Rebuilt from the request log; opens in a new tab</Note>
           </div>
-        ) : null}
+        </Show>
       </PageHeader>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant={request.outcome === "error" ? "danger" : "outline"}>
-          {outcomeText(request)}
+      <div class="flex flex-wrap items-center gap-1.5">
+        <Badge variant={request().outcome === "error" ? "danger" : "outline"}>
+          {outcomeText(request())}
         </Badge>
-        {answer.requestRole === null ? null : (
-          <Badge>{roleWords[answer.requestRole]}</Badge>
-        )}
-        {answer.segment === null ? null : (
-          <Badge>Segment {counted(answer.segment + 1)}</Badge>
-        )}
-        {reported(request) ? <ReportedMark /> : null}
+        <Show when={props.answer.requestRole}>
+          {(role) => <Badge>{roleWords[role()]}</Badge>}
+        </Show>
+        {segmentBadge(props.answer.segment)}
+        <Show when={reported(request())}>
+          <ReportedMark />
+        </Show>
       </div>
-      <Identifier value={request.id} label="request id" />
+      <Identifier value={request().id} label="request id" />
       <Tags aria-label="What the request was made with">
-        {tagged.flatMap(({ key, dimension, label }) => {
-          const value = request[key];
-          return value === ""
-            ? []
-            : [
-                <Tag
-                  key={dimension}
-                  dimension={label}
-                  title={`The sessions of ${label.toLowerCase()} ${nameOf(dimension, value)}`}
-                  render={
-                    <Link
-                      to="/sessions"
-                      search={{
-                        ...(range === undefined ? {} : { range }),
-                        [dimension]: [value],
-                      }}
-                    />
-                  }
-                >
-                  {dimension === "pool" ? markOf(value) : null}
-                  <span title={value}>{nameOf(dimension, value)}</span>
-                </Tag>,
-              ];
-        })}
+        <For each={tags()} keyed={(tag) => tag.dimension}>
+          {(tag) => (
+            <Tag
+              dimension={tag().label}
+              title={`The sessions of ${tag().label.toLowerCase()} ${nameOf(tag().dimension, tag().value)}`}
+              render={(rendered) => (
+                <Link
+                  {...rendered}
+                  to="/sessions"
+                  search={{
+                    ...(range === undefined ? {} : { range }),
+                    [tag().dimension]: [tag().value],
+                  }}
+                />
+              )}
+            >
+              {tag().dimension === "pool" ? props.markOf(tag().value) : null}
+              <span title={tag().value}>
+                {nameOf(tag().dimension, tag().value)}
+              </span>
+            </Tag>
+          )}
+        </For>
       </Tags>
-      <Facts request={request} followedBy={answer.followedBy} />
+      <Facts request={request()} followedBy={props.answer.followedBy} />
     </header>
   );
 }

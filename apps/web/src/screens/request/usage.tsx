@@ -10,6 +10,7 @@ import {
   TableLabel,
   TableRow,
 } from "@cota/ui/components/table";
+import { For, Show } from "solid-js";
 import { cost } from "#shared/domain/quantities.ts";
 import { counted, dollarsOf } from "#shared/words.ts";
 import type { RequestRecord } from "./queries.ts";
@@ -36,36 +37,43 @@ const classes: ReadonlyArray<{
   },
 ];
 
-function Priced({ request }: { readonly request: RequestRecord }) {
-  if (request.costUsd !== null) {
-    return (
-      <Note>
-        The hub priced it at {cost(dollarsOf(request.costUsd))} at its price
-        list's prices
-        {request.serviceTier === ""
-          ? ""
-          : `, for the ${request.serviceTier} tier`}
-        , once, when it was written to the request log.
-      </Note>
-    );
-  }
+function Priced(props: { readonly request: RequestRecord }) {
   return (
-    <Note>
-      {request.usageReported
-        ? "The hub has no price for this model, so it has no cost. It is not counted as nothing."
-        : "With no usage reported, the hub priced nothing."}
-    </Note>
+    <>
+      {(() => {
+        const costUsd = props.request.costUsd;
+        if (costUsd !== null) {
+          return (
+            <Note>
+              The hub priced it at {cost(dollarsOf(costUsd))} at its price
+              list's prices
+              {props.request.serviceTier === ""
+                ? ""
+                : `, for the ${props.request.serviceTier} tier`}
+              , once, when it was written to the request log.
+            </Note>
+          );
+        }
+        return (
+          <Note>
+            {props.request.usageReported
+              ? "The hub has no price for this model, so it has no cost. It is not counted as nothing."
+              : "With no usage reported, the hub priced nothing."}
+          </Note>
+        );
+      })()}
+    </>
   );
 }
 
-export function UsagePanel({ request }: { readonly request: RequestRecord }) {
-  const reported = request.usageReported;
-  const fromARecord = wasReported(request);
+export function UsagePanel(props: { readonly request: RequestRecord }) {
+  const reported = () => props.request.usageReported;
+  const fromARecord = () => wasReported(props.request);
   return (
-    <div className="flex min-w-0 flex-col gap-7">
+    <div class="flex min-w-0 flex-col gap-7">
       <section
         aria-labelledby="usage-classes"
-        className="flex max-w-3xl flex-col gap-2.5"
+        class="flex max-w-3xl flex-col gap-2.5"
       >
         <Subheading level={2} id="usage-classes">
           By class
@@ -78,16 +86,20 @@ export function UsagePanel({ request }: { readonly request: RequestRecord }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {classes.map(({ name, tokens }) => (
-              <TableRow key={name}>
-                <TableCell>
-                  <TableLabel>{name}</TableLabel>
-                </TableCell>
-                <TableCell numeric>
-                  {reported ? counted(tokens(request)) : "not reported"}
-                </TableCell>
-              </TableRow>
-            ))}
+            <For each={classes}>
+              {(each) => (
+                <TableRow>
+                  <TableCell>
+                    <TableLabel>{each.name}</TableLabel>
+                  </TableCell>
+                  <TableCell numeric>
+                    {reported()
+                      ? counted(each.tokens(props.request))
+                      : "not reported"}
+                  </TableCell>
+                </TableRow>
+              )}
+            </For>
             <TableRow>
               <TableCell>
                 <TableLabel>
@@ -95,37 +107,37 @@ export function UsagePanel({ request }: { readonly request: RequestRecord }) {
                 </TableLabel>
               </TableCell>
               <TableCell numeric>
-                {request.promptSize === null
+                {props.request.promptSize === null
                   ? "not reported"
-                  : counted(request.promptSize)}
+                  : counted(props.request.promptSize)}
               </TableCell>
             </TableRow>
           </TableBody>
         </Table>
-        <Priced request={request} />
+        <Priced request={props.request} />
       </section>
-      <section
-        aria-labelledby="usage-reported"
-        className="flex flex-col gap-2.5"
-      >
+      <section aria-labelledby="usage-reported" class="flex flex-col gap-2.5">
         <Subheading level={2} id="usage-reported">
-          {fromARecord
+          {fromARecord()
             ? "As the client's record holds it"
             : "As the provider reported it"}
         </Subheading>
-        {request.usage === null ? (
-          <Note>
-            {fromARecord
-              ? "The client's record had no usage for this call."
-              : `The provider reported no usage for this request${
-                  request.readingComplete
-                    ? "."
-                    : ", and its answer could not be read to the end."
-                }`}
-          </Note>
-        ) : (
-          <JsonView value={request.usage} />
-        )}
+        <Show
+          when={props.request.usage}
+          fallback={
+            <Note>
+              {fromARecord()
+                ? "The client's record had no usage for this call."
+                : `The provider reported no usage for this request${
+                    props.request.readingComplete
+                      ? "."
+                      : ", and its answer could not be read to the end."
+                  }`}
+            </Note>
+          }
+        >
+          {(usage) => <JsonView value={usage()} />}
+        </Show>
       </section>
     </div>
   );

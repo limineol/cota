@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal, For } from "solid-js";
 import { expect, fn } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   SchemaColumn,
   SchemaHead,
@@ -50,41 +50,45 @@ const tables = [
   },
 ];
 
-function Rail({ onInsert }: { onInsert: (name: string) => void }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set(["requests"]));
+function Rail(props: { onInsert: (name: string) => void }) {
+  const [open, setOpen] = createSignal<ReadonlySet<string>>(
+    new Set(["requests"]),
+  );
   return (
-    <SchemaRail open className="w-72">
+    <SchemaRail open class="w-72">
       <SchemaHead>
         <h2>Schema</h2>
         <span>cota</span>
       </SchemaHead>
       <SchemaTables aria-label="Tables">
-        {tables.map((table) => (
-          <SchemaTable
-            key={table.name}
-            name={table.name}
-            figure={table.figure}
-            about={table.about}
-            open={open.has(table.name)}
-            onOpenChange={(next) => {
-              const changed = new Set(open);
-              if (next) changed.add(table.name);
-              else changed.delete(table.name);
-              setOpen(changed);
-            }}
-            onInsert={() => onInsert(table.name)}
-          >
-            {table.columns.map((column) => (
-              <SchemaColumn
-                key={column.name}
-                name={column.name}
-                type={column.type}
-                comment={column.comment}
-                onInsert={() => onInsert(column.name)}
-              />
-            ))}
-          </SchemaTable>
-        ))}
+        <For each={tables}>
+          {(table) => (
+            <SchemaTable
+              name={table.name}
+              figure={table.figure}
+              about={table.about}
+              open={open().has(table.name)}
+              onOpenChange={(next) => {
+                const changed = new Set(open());
+                if (next) changed.add(table.name);
+                else changed.delete(table.name);
+                setOpen(changed);
+              }}
+              onInsert={() => props.onInsert(table.name)}
+            >
+              <For each={table.columns}>
+                {(column) => (
+                  <SchemaColumn
+                    name={column.name}
+                    type={column.type}
+                    comment={column.comment}
+                    onInsert={() => props.onInsert(column.name)}
+                  />
+                )}
+              </For>
+            </SchemaTable>
+          )}
+        </For>
       </SchemaTables>
     </SchemaRail>
   );
@@ -113,7 +117,7 @@ export const Tables: Story = {
 
 export const Loading: Story = {
   render: () => (
-    <SchemaRail open className="w-72">
+    <SchemaRail open class="w-72">
       <SchemaHead>
         <h2>Schema</h2>
       </SchemaHead>
@@ -124,7 +128,7 @@ export const Loading: Story = {
 
 export const NoneMatch: Story = {
   render: () => (
-    <SchemaRail open className="w-72">
+    <SchemaRail open class="w-72">
       <SchemaHead>
         <h2>Schema</h2>
         <span>cota</span>

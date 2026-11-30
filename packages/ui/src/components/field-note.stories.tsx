@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { FieldNote } from "./field-note.tsx";
 import { Input } from "./input.tsx";
 
@@ -13,7 +13,7 @@ type Story = StoryObj<typeof meta>;
 
 export const WhatHappened: Story = {
   render: () => (
-    <div className="max-w-80">
+    <div class="max-w-80">
       <Input aria-label="Display name" defaultValue="tower" />
       <FieldNote>That is its id, so your name is removed.</FieldNote>
     </div>
@@ -27,10 +27,10 @@ export const WhatHappened: Story = {
 
 export const Refused: Story = {
   render: () => (
-    <div className="max-w-80">
+    <div class="max-w-80">
       <Input
         aria-label="Display name"
-        aria-invalid
+        aria-invalid="true"
         defaultValue="A name that runs on well past the eighty characters the hub keeps for one"
       />
       <FieldNote tone="danger">

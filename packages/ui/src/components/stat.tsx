@@ -1,7 +1,7 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import type { ComponentProps, JSX } from "@solidjs/web";
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentProps } from "react";
+import { omit } from "solid-js";
+import { type Render, Rendering } from "#lib/render.tsx";
 import { cn } from "#lib/utils.ts";
 
 const statVariants = cva("flex min-w-0 flex-col", {
@@ -23,42 +23,38 @@ const statVariants = cva("flex min-w-0 flex-col", {
  * plain inside a card. Given a link by `render`, the whole figure leads where
  * its figure is listed, and shows so on hover and focus.
  */
-function Stat({
-  render,
-  className,
-  variant = "plain",
-  ...props
-}: useRender.ComponentProps<"div"> & VariantProps<typeof statVariants>) {
-  return useRender({
-    defaultTagName: "div",
-    render,
-    props: {
-      ...mergeProps<"div">(
-        {
-          className: cn(
-            statVariants({ variant }),
-            render !== undefined &&
-              "group/stat cursor-pointer transition-state outline-none hover:border-border-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text",
-            className,
-          ),
-        },
-        props,
-      ),
-      "data-slot": "stat",
-    },
-  });
+function Stat(
+  props: JSX.HTMLAttributes<HTMLElement> &
+    VariantProps<typeof statVariants> & { render?: Render | undefined },
+) {
+  const rest = omit(props, "render", "class", "variant");
+  return (
+    <Rendering
+      tag="div"
+      render={props.render}
+      class={cn(
+        statVariants({ variant: props.variant ?? "plain" }),
+        props.render !== undefined &&
+          "group/stat cursor-pointer transition-state outline-none hover:border-border-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text",
+        props.class,
+      )}
+      {...rest}
+      data-slot="stat"
+    />
+  );
 }
 
 /** The figure's name; an icon in it, such as the arrow of a figure that is a link, is set small and quiet. */
-function StatLabel({ className, ...props }: ComponentProps<"div">) {
+function StatLabel(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="stat-label"
-      className={cn(
+      class={cn(
         "flex items-center gap-1 text-sm text-text-2 group-hover/stat:text-text [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:text-text-3",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
@@ -85,30 +81,35 @@ const valueVariants = cva(
 );
 
 /** The figure itself, with its unit and delta as children beside it. */
-function StatValue({
-  className,
-  size = "md",
-  tone = "default",
-  ...props
-}: ComponentProps<"div"> & VariantProps<typeof valueVariants>) {
+function StatValue(
+  props: ComponentProps<"div"> & VariantProps<typeof valueVariants>,
+) {
+  const rest = omit(props, "class", "size", "tone");
   return (
     <div
       data-slot="stat-value"
-      className={cn(valueVariants({ size, tone }), className)}
-      {...props}
+      class={cn(
+        valueVariants({
+          size: props.size ?? "md",
+          tone: props.tone ?? "default",
+        }),
+        props.class,
+      )}
+      {...rest}
     />
   );
 }
 
-function StatUnit({ className, ...props }: ComponentProps<"span">) {
+function StatUnit(props: ComponentProps<"span">) {
+  const rest = omit(props, "class");
   return (
     <span
       data-slot="stat-unit"
-      className={cn(
+      class={cn(
         "text-sm font-normal tracking-normal text-text-3 wide:text-base",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
@@ -117,49 +118,49 @@ function StatUnit({ className, ...props }: ComponentProps<"span">) {
  * How the figure changed since the window before, as `delta` writes it: up or
  * down in `text-2`, no change in `text-3`, and in red when up is worse.
  */
-function StatDelta({
-  className,
-  direction,
-  worse = false,
-  ...props
-}: ComponentProps<"span"> & {
-  direction: "up" | "down" | "none";
-  worse?: boolean;
-}) {
+function StatDelta(
+  props: ComponentProps<"span"> & {
+    direction: "up" | "down" | "none";
+    worse?: boolean | undefined;
+  },
+) {
+  const rest = omit(props, "class", "direction", "worse");
   return (
     <span
       data-slot="stat-delta"
-      data-direction={direction}
-      className={cn(
+      data-direction={props.direction}
+      class={cn(
         "text-xs font-medium tracking-normal whitespace-nowrap text-text-2 tabular-nums data-[direction=none]:font-normal data-[direction=none]:text-text-3",
-        worse && direction === "up" && "text-danger",
-        className,
+        props.worse && props.direction === "up" && "text-danger",
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
 /** A line under the figure; its `strong` parts read as figures. */
-function StatMeta({ className, ...props }: ComponentProps<"div">) {
+function StatMeta(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="stat-meta"
-      className={cn(
+      class={cn(
         "text-sm text-text-3 tabular-nums [&_strong]:font-medium [&_strong]:text-text",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
-function StatNote({ className, ...props }: ComponentProps<"div">) {
+function StatNote(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="stat-note"
-      className={cn("text-xs text-text-3 tabular-nums", className)}
-      {...props}
+      class={cn("text-xs text-text-3 tabular-nums", props.class)}
+      {...rest}
     />
   );
 }

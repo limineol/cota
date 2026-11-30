@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { Hue } from "#lib/hue.ts";
 import { Badge } from "./badge.tsx";
 import { BlockMeter } from "./block-meter.tsx";
@@ -95,61 +96,63 @@ const severityOf = (used: number) =>
 
 const cards = (layout: "grid" | "list", allTime = false) => (
   <PoolCards layout={layout} aria-label="Pools">
-    {samples.map((sample) => (
-      <PoolCard
-        key={sample.id}
-        href={`#${sample.id}`}
-        idle={sample.windows.length === 0}
-      >
-        <PoolCardHead>
-          <PoolMark hue={sample.hue} name={sample.id} size="md" />
-          <PoolCardName>{sample.id}</PoolCardName>
-          <Badge>{sample.badge}</Badge>
-          <PoolCardState>
-            {sample.live === null ? (
-              sample.state
-            ) : (
-              <Badge variant="live">{sample.live}</Badge>
+    <For each={samples}>
+      {(sample) => (
+        <PoolCard href={`#${sample.id}`} idle={sample.windows.length === 0}>
+          <PoolCardHead>
+            <PoolMark hue={sample.hue} name={sample.id} size="md" />
+            <PoolCardName>{sample.id}</PoolCardName>
+            <Badge>{sample.badge}</Badge>
+            <PoolCardState>
+              {sample.live === null ? (
+                sample.state
+              ) : (
+                <Badge variant="live">{sample.live}</Badge>
+              )}
+            </PoolCardState>
+          </PoolCardHead>
+          <PoolCardWindows>
+            <For each={sample.windows}>
+              {(window) => (
+                <QuotaWindow>
+                  <QuotaWindowHead>
+                    <QuotaWindowLabel>{window.label}</QuotaWindowLabel>
+                    <QuotaWindowUsed>{window.used}% used</QuotaWindowUsed>
+                    <QuotaWindowReset>
+                      Resets in {window.reset}
+                    </QuotaWindowReset>
+                  </QuotaWindowHead>
+                  <BlockMeter
+                    blocks={fillsOf(window.used)}
+                    pace={window.pace}
+                    severity={severityOf(window.used)}
+                    hue={sample.hue}
+                    label={`${sample.id}, ${window.label} window`}
+                    valueText={`${window.used}% used`}
+                  />
+                </QuotaWindow>
+              )}
+            </For>
+            {sample.none === undefined ? null : (
+              <PoolCardNote>{sample.none}</PoolCardNote>
             )}
-          </PoolCardState>
-        </PoolCardHead>
-        <PoolCardWindows>
-          {sample.windows.map((window) => (
-            <QuotaWindow key={window.label}>
-              <QuotaWindowHead>
-                <QuotaWindowLabel>{window.label}</QuotaWindowLabel>
-                <QuotaWindowUsed>{window.used}% used</QuotaWindowUsed>
-                <QuotaWindowReset>Resets in {window.reset}</QuotaWindowReset>
-              </QuotaWindowHead>
-              <BlockMeter
-                blocks={fillsOf(window.used)}
-                pace={window.pace}
-                severity={severityOf(window.used)}
-                hue={sample.hue}
-                label={`${sample.id}, ${window.label} window`}
-                valueText={`${window.used}% used`}
-              />
-            </QuotaWindow>
-          ))}
-          {sample.none === undefined ? null : (
-            <PoolCardNote>{sample.none}</PoolCardNote>
-          )}
-        </PoolCardWindows>
-        <PoolCardFoot>
-          <PoolCardFigure label="Today">
-            <strong>{sample.today[0]}</strong> {sample.today[1]}
-          </PoolCardFigure>
-          <PoolCardFigure label="Last 30 days">
-            <strong>{sample.month[0]}</strong> {sample.month[1]}
-          </PoolCardFigure>
-          {allTime ? (
-            <PoolCardFigure label="All time">
-              <strong>{sample.allTime[0]}</strong> {sample.allTime[1]}
+          </PoolCardWindows>
+          <PoolCardFoot>
+            <PoolCardFigure label="Today">
+              <strong>{sample.today[0]}</strong> {sample.today[1]}
             </PoolCardFigure>
-          ) : null}
-        </PoolCardFoot>
-      </PoolCard>
-    ))}
+            <PoolCardFigure label="Last 30 days">
+              <strong>{sample.month[0]}</strong> {sample.month[1]}
+            </PoolCardFigure>
+            {allTime ? (
+              <PoolCardFigure label="All time">
+                <strong>{sample.allTime[0]}</strong> {sample.allTime[1]}
+              </PoolCardFigure>
+            ) : null}
+          </PoolCardFoot>
+        </PoolCard>
+      )}
+    </For>
   </PoolCards>
 );
 
@@ -178,7 +181,7 @@ export const List: Story = {
 };
 
 export const NarrowList: Story = {
-  render: () => <div className="max-w-xl">{cards("list")}</div>,
+  render: () => <div class="max-w-xl">{cards("list")}</div>,
 };
 
 export const ThreeFigures: Story = {

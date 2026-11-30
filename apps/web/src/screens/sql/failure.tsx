@@ -5,8 +5,9 @@ import {
   AlertTitle,
 } from "@cota/ui/components/alert";
 import { Button } from "@cota/ui/components/button";
+import { CircleAlert } from "@cota/ui/components/icons";
 import { Predicate } from "effect";
-import { CircleAlert } from "lucide-react";
+import { Match, Show, Switch } from "solid-js";
 import { Problem } from "#shared/problem.tsx";
 import { counted } from "#shared/words.ts";
 
@@ -46,92 +47,97 @@ export const readClickHouse = (detail: string): ClickHouseMessage => {
  * where it stopped and a button to show it in the editor, or what to do about
  * a refused format, SQL too long, or SQL that is unavailable.
  */
-export function RunFailure({
-  error,
-  sql,
-  onShow,
-  onRetry,
-}: {
+export function RunFailure(props: {
   readonly error: unknown;
   readonly sql: string;
   readonly onShow: ((position: number) => void) | null;
   readonly onRetry: () => void;
 }) {
-  if (Predicate.isTagged(error, "QueryFailedProblem")) {
-    const said = readClickHouse(detailOf(error));
-    const where =
-      said.line ??
-      (said.position === null ? null : `character ${counted(said.position)}`);
-    const { position } = said;
-    return (
-      <Alert variant="danger">
-        <CircleAlert />
-        <AlertTitle>ClickHouse refused or stopped the query</AlertTitle>
-        <AlertDescription>
-          {said.name === null ? (
-            "Its message:"
-          ) : (
-            <>
-              <code>{said.name}</code>
-              {said.code === null ? "" : ` (code ${said.code})`}
-              {where === null ? "" : `, at ${where}`}.
-            </>
-          )}
-        </AlertDescription>
-        <AlertCode>{said.message}</AlertCode>
-        {position === null || onShow === null ? null : (
-          <div className="col-start-2 mt-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onShow(position)}
-            >
-              Show in the editor
-            </Button>
-          </div>
-        )}
-      </Alert>
-    );
-  }
-  if (Predicate.isTagged(error, "FormatNotAllowedProblem")) {
-    return (
-      <Alert variant="danger">
-        <CircleAlert />
-        <AlertTitle>The query names its own format</AlertTitle>
-        <AlertDescription>
-          The hub chooses the format it asks ClickHouse for, so that it can cap
-          the answer and give each column its type. Take the <code>FORMAT</code>{" "}
-          clause out and run the query again.
-        </AlertDescription>
-      </Alert>
-    );
-  }
-  if (Predicate.isTagged(error, "QueryTooLongProblem")) {
-    return (
-      <Alert variant="danger">
-        <CircleAlert />
-        <AlertTitle>The SQL is too long</AlertTitle>
-        <AlertDescription>
-          It has {counted(sql.length)} characters, and the hub takes at most
-          100,000. Shorten it, or select one statement and run that alone.
-        </AlertDescription>
-      </Alert>
-    );
-  }
-  if (Predicate.isTagged(error, "SqlUnavailableProblem")) {
-    return <SqlUnavailable detail={detailOf(error)} />;
-  }
+  const said = () =>
+    Predicate.isTagged(props.error, "QueryFailedProblem")
+      ? readClickHouse(detailOf(props.error))
+      : undefined;
   return (
-    <Problem
-      title="The query could not be run."
-      error={error}
-      onRetry={onRetry}
-    />
+    <Switch
+      fallback={
+        <Problem
+          title="The query could not be run."
+          error={props.error}
+          onRetry={() => props.onRetry()}
+        />
+      }
+    >
+      <Match when={said()}>
+        {(said) => {
+          const where = () => {
+            const { line, position } = said();
+            return (
+              line ??
+              (position === null ? null : `character ${counted(position)}`)
+            );
+          };
+          const show = () => {
+            const position = said().position;
+            if (position !== null) props.onShow?.(position);
+          };
+          return (
+            <Alert variant="danger">
+              <CircleAlert />
+              <AlertTitle>ClickHouse refused or stopped the query</AlertTitle>
+              <AlertDescription>
+                {said().name === null ? (
+                  "Its message:"
+                ) : (
+                  <>
+                    <code>{said().name}</code>
+                    {said().code === null ? "" : ` (code ${said().code})`}
+                    {where() === null ? "" : `, at ${where()}`}.
+                  </>
+                )}
+              </AlertDescription>
+              <AlertCode>{said().message}</AlertCode>
+              <Show when={said().position !== null && props.onShow !== null}>
+                <div class="col-start-2 mt-2.5">
+                  <Button variant="outline" size="sm" onClick={show}>
+                    Show in the editor
+                  </Button>
+                </div>
+              </Show>
+            </Alert>
+          );
+        }}
+      </Match>
+      <Match when={Predicate.isTagged(props.error, "FormatNotAllowedProblem")}>
+        <Alert variant="danger">
+          <CircleAlert />
+          <AlertTitle>The query names its own format</AlertTitle>
+          <AlertDescription>
+            The hub chooses the format it asks ClickHouse for, so that it can
+            cap the answer and give each column its type. Take the{" "}
+            <code>FORMAT</code> clause out and run the query again.
+          </AlertDescription>
+        </Alert>
+      </Match>
+      <Match when={Predicate.isTagged(props.error, "QueryTooLongProblem")}>
+        <Alert variant="danger">
+          <CircleAlert />
+          <AlertTitle>The SQL is too long</AlertTitle>
+          <AlertDescription>
+            It has {counted(props.sql.length)} characters, and the hub takes at
+            most 100,000. Shorten it, or select one statement and run that
+            alone.
+          </AlertDescription>
+        </Alert>
+      </Match>
+      <Match when={Predicate.isTagged(props.error, "SqlUnavailableProblem")}>
+        <SqlUnavailable detail={detailOf(props.error)} />
+      </Match>
+    </Switch>
   );
 }
 
 /** Why the hub cannot answer SQL, and what its configuration needs, from `docs/specs/sql/spec.md`. */
-export function SqlUnavailable({ detail }: { readonly detail: string }) {
+export function SqlUnavailable(props: { readonly detail: string }) {
   return (
     <Alert variant="danger">
       <CircleAlert />
@@ -146,7 +152,9 @@ export function SqlUnavailable({ detail }: { readonly detail: string }) {
           went wrong.
         </p>
       </AlertDescription>
-      {detail === "" ? null : <AlertCode>{detail}</AlertCode>}
+      <Show when={props.detail !== ""}>
+        <AlertCode>{props.detail}</AlertCode>
+      </Show>
     </Alert>
   );
 }

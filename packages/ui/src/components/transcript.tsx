@@ -1,18 +1,20 @@
-import { ChevronRight } from "lucide-react";
-import { type ComponentProps, type ReactNode, useId } from "react";
+import type { ComponentProps, JSX } from "@solidjs/web";
+import { createUniqueId, omit } from "solid-js";
 import { cn } from "#lib/utils.ts";
+import { ChevronRight } from "./icons.tsx";
 import { Skeleton } from "./skeleton.tsx";
 
 /** A conversation's entries, one under another; each renders only once it nears the screen. */
-function Transcript({ className, ...props }: ComponentProps<"div">) {
+function Transcript(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="transcript"
-      className={cn(
+      class={cn(
         "flex min-w-0 flex-col gap-1.5 [&>*]:[contain-intrinsic-size:auto_2.75rem] [&>*]:[content-visibility:auto]",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
@@ -21,38 +23,35 @@ function Transcript({ className, ...props }: ComponentProps<"div">) {
  * What a participant said, under its role: a user's as a filled block, an
  * assistant's as bare text on the ground.
  */
-function TranscriptMessage({
-  from,
-  label,
-  className,
-  children,
-  ...props
-}: ComponentProps<"section"> & {
-  from: "user" | "assistant";
-  label: ReactNode;
-}) {
+function TranscriptMessage(
+  props: ComponentProps<"section"> & {
+    from: "user" | "assistant";
+    label: JSX.Element;
+  },
+) {
+  const rest = omit(props, "from", "label", "class", "children");
   return (
     <section
       data-slot="transcript-message"
-      data-from={from}
-      className={cn(
+      data-from={props.from}
+      class={cn(
         "flex min-w-0 flex-col gap-2 px-4.5",
-        from === "user"
+        props.from === "user"
           ? "my-1 rounded-panel border border-border-strong bg-surface-2 py-3.5"
           : "py-2",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     >
       <header
-        className={cn(
+        class={cn(
           "text-xs font-semibold",
-          from === "user" ? "text-text" : "text-text-2",
+          props.from === "user" ? "text-text" : "text-text-2",
         )}
       >
-        {label}
+        {props.label}
       </header>
-      {children}
+      {props.children}
     </section>
   );
 }
@@ -62,74 +61,65 @@ function TranscriptMessage({
  * a reminder, an image or what the dashboard cannot read. Closed, it is one
  * line of its `label`, a `preview` and a `meta`; `danger` marks a failure.
  */
-function TranscriptRow({
-  open,
-  onOpenChange,
-  icon,
-  label,
-  preview,
-  mono = false,
-  meta,
-  tone,
-  className,
-  children,
-}: {
+function TranscriptRow(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  icon?: ReactNode;
-  label: ReactNode;
-  preview?: ReactNode;
+  icon?: JSX.Element;
+  label: JSX.Element;
+  preview?: JSX.Element;
   mono?: boolean;
-  meta?: ReactNode;
+  meta?: JSX.Element;
   tone?: "danger";
-  className?: string;
-  children: ReactNode;
+  class?: string;
+  children: JSX.Element;
 }) {
-  const detail = useId();
+  const detail = createUniqueId();
   return (
     <div
       data-slot="transcript-row"
-      data-open={open ? "" : undefined}
-      data-tone={tone}
-      className={cn(
+      data-open={props.open ? "" : undefined}
+      data-tone={props.tone}
+      class={cn(
         "group/row min-w-0 rounded-panel border border-transparent transition-state data-open:border-border data-open:bg-surface",
-        className,
+        props.class,
       )}
     >
       <button
         type="button"
-        aria-expanded={open}
-        aria-controls={open ? detail : undefined}
-        onClick={() => onOpenChange(!open)}
-        className="grid min-h-8 w-full cursor-pointer grid-cols-[auto_auto_auto_minmax(0,1fr)_auto] items-center gap-2 rounded-panel px-3 py-1.5 text-left text-sm text-text-2 transition-state outline-none hover:bg-surface hover:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-text group-data-open/row:hover:bg-transparent [&_svg]:size-3.5 [&_svg]:shrink-0"
+        aria-expanded={props.open ? "true" : "false"}
+        aria-controls={props.open ? detail : undefined}
+        onClick={() => props.onOpenChange(!props.open)}
+        class="grid min-h-8 w-full cursor-pointer grid-cols-[auto_auto_auto_minmax(0,1fr)_auto] items-center gap-2 rounded-panel px-3 py-1.5 text-left text-sm text-text-2 transition-state outline-none hover:bg-surface hover:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-text group-data-open/row:hover:bg-transparent [&_svg]:size-3.5 [&_svg]:shrink-0"
       >
         <ChevronRight
           aria-hidden="true"
-          className="text-text-3 transition-move group-data-open/row:rotate-90"
+          class="text-text-3 transition-move group-data-open/row:rotate-90"
         />
-        <span className="flex text-text-3 group-data-[tone=danger]/row:text-danger">
-          {icon}
+        <span class="flex text-text-3 group-data-[tone=danger]/row:text-danger">
+          {props.icon}
         </span>
-        <span className="font-medium whitespace-nowrap text-text">{label}</span>
+        <span class="font-medium whitespace-nowrap text-text">
+          {props.label}
+        </span>
         <span
-          className={cn(
+          class={cn(
             "truncate text-text-3",
-            mono && "font-mono text-xs",
-            open && "invisible",
+            props.mono && "font-mono text-xs",
+            props.open && "invisible",
           )}
         >
-          {preview}
+          {props.preview}
         </span>
-        <span className="text-xs whitespace-nowrap text-text-3 tabular-nums group-data-[tone=danger]/row:text-danger">
-          {meta}
+        <span class="text-xs whitespace-nowrap text-text-3 tabular-nums group-data-[tone=danger]/row:text-danger">
+          {props.meta}
         </span>
       </button>
-      {open ? (
+      {props.open ? (
         <div
           id={detail}
-          className="flex min-w-0 flex-col gap-2.5 pt-1 pr-3.5 pb-3.5 pl-3.5 wide:pl-9"
+          class="flex min-w-0 flex-col gap-2.5 pt-1 pr-3.5 pb-3.5 pl-3.5 wide:pl-9"
         >
-          {children}
+          {props.children}
         </div>
       ) : null}
     </div>
@@ -137,66 +127,63 @@ function TranscriptRow({
 }
 
 /** A part of an open row under its label: a call's input, its result. */
-function TranscriptPart({
-  label,
-  className,
-  children,
-  ...props
-}: ComponentProps<"div"> & { label: ReactNode }) {
+function TranscriptPart(props: ComponentProps<"div"> & { label: JSX.Element }) {
+  const rest = omit(props, "label", "class", "children");
   return (
     <div
       data-slot="transcript-part"
-      className={cn("flex min-w-0 flex-col gap-1.5", className)}
-      {...props}
+      class={cn("flex min-w-0 flex-col gap-1.5", props.class)}
+      {...rest}
     >
-      <span className="text-xs text-text-3">{label}</span>
-      {children}
+      <span class="text-xs text-text-3">{props.label}</span>
+      {props.children}
     </div>
   );
 }
 
 /** A line about the text above it: how much was cut, or that a provider withheld it. */
-function TranscriptNote({ className, ...props }: ComponentProps<"p">) {
+function TranscriptNote(props: ComponentProps<"p">) {
+  const rest = omit(props, "class");
   return (
     <p
       data-slot="transcript-note"
-      className={cn(
+      class={cn(
         "m-0 text-sm text-text-3 [&_a]:text-text-2 [&_a]:underline [&_a]:decoration-text-3 [&_a]:underline-offset-3 [&_a:hover]:text-text",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
 /** What follows the entries: those still to render, those the switches hide, and what was cut. */
-function TranscriptFoot({ className, ...props }: ComponentProps<"div">) {
+function TranscriptFoot(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="transcript-foot"
-      className={cn(
+      class={cn(
         "flex flex-col items-center gap-2 py-3 text-center text-sm text-text-3 tabular-nums",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
-/** The switches and buttons that choose what a transcript shows, on a line that wraps. */
 /** Entries held while a transcript loads, shaped like a prompt, an answer and a few tool calls. */
-function TranscriptSkeleton({ className }: { className?: string }) {
+function TranscriptSkeleton(props: { class?: string }) {
   return (
     <div
       data-slot="transcript-skeleton"
       aria-hidden="true"
-      className={cn("flex flex-col gap-3 py-2", className)}
+      class={cn("flex flex-col gap-3 py-2", props.class)}
     >
-      <Skeleton className="h-16 w-full rounded-panel" />
-      <Skeleton className="w-11/12" />
-      <Skeleton className="w-3/4" />
-      <Skeleton className="w-2/3" />
-      <Skeleton className="w-1/2" />
+      <Skeleton class="h-16 w-full rounded-panel" />
+      <Skeleton class="w-11/12" />
+      <Skeleton class="w-3/4" />
+      <Skeleton class="w-2/3" />
+      <Skeleton class="w-1/2" />
     </div>
   );
 }

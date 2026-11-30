@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal } from "solid-js";
 import { expect, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Toggles } from "./toggles.tsx";
 
 type Shown = "reasoning" | "tools" | "context";
@@ -11,24 +11,28 @@ const options = [
   { value: "context", label: "Context", count: "4" },
 ] as const;
 
-function Shows({ initial }: { initial: ReadonlyArray<Shown> }) {
-  const [pressed, setPressed] = useState<ReadonlyArray<Shown>>(initial);
+function Shows(props: { initial: ReadonlyArray<Shown> }) {
+  const [pressed, setPressed] = createSignal<ReadonlyArray<Shown>>(
+    () => props.initial,
+  );
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div class="flex flex-col items-start gap-3">
       <Toggles
         label="What the transcript shows"
-        pressed={pressed}
+        pressed={pressed()}
         options={options}
         onPressedChange={(value, on) =>
           setPressed(
-            on ? [...pressed, value] : pressed.filter((each) => each !== value),
+            on
+              ? [...pressed(), value]
+              : pressed().filter((each) => each !== value),
           )
         }
       />
-      <p className="text-sm text-text-3">
-        {pressed.length === 0
+      <p class="text-sm text-text-3">
+        {pressed().length === 0
           ? "Nothing shown"
-          : `Shown: ${pressed.join(", ")}`}
+          : `Shown: ${pressed().join(", ")}`}
       </p>
     </div>
   );

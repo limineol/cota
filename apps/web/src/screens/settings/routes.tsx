@@ -1,6 +1,7 @@
 import { Button } from "@cota/ui/components/button";
 import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
 import { FieldNote } from "@cota/ui/components/field-note";
+import { ArrowDown, ArrowUp, Plus, X } from "@cota/ui/components/icons";
 import { Input } from "@cota/ui/components/input";
 import {
   ListPanel,
@@ -28,10 +29,18 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@cota/ui/components/tooltip";
-import { useQueryClient } from "@tanstack/react-query";
+import type { JSX } from "@solidjs/web";
 import { Effect } from "effect";
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  Repeat,
+  Show,
+  Switch,
+} from "solid-js";
 import { type Client, useApiMutation } from "#shared/api.ts";
 import { poolHues } from "#shared/domain/hues.ts";
 import {
@@ -52,6 +61,7 @@ import {
 import { useNameOf } from "#shared/names.tsx";
 import { Problem, problemOf } from "#shared/problem.tsx";
 import { glyphOf } from "#shared/providers.tsx";
+import { useQueryClient } from "#shared/query.tsx";
 import { counted, millis, plural, when } from "#shared/words.ts";
 import {
   type RouteList,
@@ -127,57 +137,48 @@ type Focus =
   | { readonly key: null; readonly control: "add" };
 
 /** Settings → Routes: one routed client's routes, edited in place and saved whole, and which pool a project would bill. */
-export function Routes({
-  owner,
-  client,
-  project,
-  onClientChange,
-  onAsk,
-}: {
+export function Routes(props: {
   readonly owner: boolean;
   readonly client: RoutedClient;
   readonly project: string;
   readonly onClientChange: (client: RoutedClient) => void;
   readonly onAsk: (project: string) => void;
 }) {
-  const [edits, setEdits] = useState<ReadonlyMap<RoutedClient, Edit>>(
+  const [edits, setEdits] = createSignal<ReadonlyMap<RoutedClient, Edit>>(
     new Map(),
   );
-  const edit = edits.get(client) ?? null;
+  const edit = () => edits().get(props.client) ?? null;
   return (
-    <div className="flex flex-col gap-5">
-      <RoutesPanel
-        key={client}
-        owner={owner}
-        client={client}
-        edit={edit}
-        onEdit={(next) =>
-          setEdits((before) => {
-            const after = new Map(before);
-            if (next === null) after.delete(client);
-            else after.set(client, next);
-            return after;
-          })
-        }
-        onClientChange={onClientChange}
-      />
+    <div class="flex flex-col gap-5">
+      <Show when={props.client} keyed>
+        {(client) => (
+          <RoutesPanel
+            owner={props.owner}
+            client={client}
+            edit={edit()}
+            onEdit={(next) =>
+              setEdits((before) => {
+                const after = new Map(before);
+                if (next === null) after.delete(client);
+                else after.set(client, next);
+                return after;
+              })
+            }
+            onClientChange={(chosen) => props.onClientChange(chosen)}
+          />
+        )}
+      </Show>
       <WhichPool
-        client={client}
-        project={project}
-        edited={edit !== null}
-        onAsk={onAsk}
+        client={props.client}
+        project={props.project}
+        edited={edit() !== null}
+        onAsk={(project) => props.onAsk(project)}
       />
     </div>
   );
 }
 
-function RoutesPanel({
-  owner,
-  client,
-  edit,
-  onEdit,
-  onClientChange,
-}: {
+function RoutesPanel(props: {
   readonly owner: boolean;
   readonly client: RoutedClient;
   readonly edit: Edit | null;
@@ -188,46 +189,54 @@ function RoutesPanel({
   const queries = useQueryClient();
   const lists = useRoutes();
   const pools = usePools();
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [focus, setFocus] = useState<Focus | null>(null);
-  const controls = useRef(new Map<string, HTMLElement>());
-  const save = useApiMutation(changeRoutes(client), async (saved, queries) => {
-    if (saved._tag === "Stored") await readRoutesAgain(queries);
-  });
-
-  useEffect(() => {
-    if (focus === null) return;
-    controls.current.get(`${focus.control}:${focus.key ?? ""}`)?.focus();
-    setFocus(null);
-  }, [focus]);
-
-  const clientName = nameOf("client", client);
-  const stored = lists.data?.clients.find((list) => list.client === client);
-  const all = pools.data?.pools;
-  const hues = useMemo(
-    () => poolHues((all ?? []).map((pool) => pool.id)),
-    [all],
+  const [outcome, setOutcome] = createSignal<Outcome | null>(null);
+  const [focus, setFocus] = createSignal<Focus | null>(null);
+  const controls = new Map<string, HTMLElement>();
+  const save = useApiMutation(
+    (sent: Sent) => changeRoutes(props.client)(sent),
+    async (saved, queries) => {
+      if (saved._tag === "Stored") await readRoutesAgain(queries);
+    },
   );
 
-  const markOf = (id: string): ReactNode => {
-    const pool = all?.find((each) => each.id === id);
+  createEffect(
+    () => focus(),
+    (asked) => {
+      if (asked === null) return;
+      controls.get(`${asked.control}:${asked.key ?? ""}`)?.focus();
+      setFocus(null);
+    },
+  );
+
+  const clientName = () => nameOf("client", props.client);
+  const stored = createMemo(() =>
+    lists.data?.clients.find((list) => list.client === props.client),
+  );
+  const all = () => pools.data?.pools;
+  const hues = createMemo(() => poolHues((all() ?? []).map((pool) => pool.id)));
+
+  const markOf = (id: string): JSX.Element => {
+    const pool = all()?.find((each) => each.id === id);
     return (
       <PoolMark
-        hue={hues.get(id) ?? "neutral"}
+        hue={hues().get(id) ?? "neutral"}
         name={nameOf("pool", id)}
         glyph={pool === undefined ? undefined : glyphOf(pool.provider)}
       />
     );
   };
 
+  /* A getter, so that the trigger and the list each draw a mark of their own: one element can stand in one place only. */
   const optionOf = (id: string): SelectOption<string | null> => ({
     value: id,
     label: nameOf("pool", id),
-    mark: markOf(id),
+    get mark() {
+      return markOf(id);
+    },
   });
 
   const optionsFor = (chosen: string | null) => {
-    const offered = offeredPools(client, all ?? [], chosen);
+    const offered = offeredPools(props.client, all() ?? [], chosen);
     return [
       ...offered.fitting.map((pool) => optionOf(pool.id)),
       ...(offered.unfit === null ? [] : [optionOf(offered.unfit)]),
@@ -236,7 +245,7 @@ function RoutesPanel({
 
   /** Why the hub says a stored pool no longer fits, read from the pools it lists. */
   const unfitWords = (id: string, what: "route" | "default") => {
-    const pool = all?.find((each) => each.id === id);
+    const pool = all()?.find((each) => each.id === id);
     const stops =
       what === "route"
         ? "launches of the projects this route matches stop until it is changed."
@@ -246,44 +255,58 @@ function RoutesPanel({
     }
     return pool.kind === "observed"
       ? `${nameOf("pool", id)} is an observed pool, which speaks no protocol: ${stops}`
-      : `${nameOf("pool", id)} does not speak ${clientName}'s protocol any more: ${stops}`;
+      : `${nameOf("pool", id)} does not speak ${clientName()}'s protocol any more: ${stops}`;
   };
 
-  const unfit = new Set([
-    ...(stored?.routes ?? [])
-      .filter((route) => !route.fits)
-      .map((route) => route.pool),
-    ...(stored?.defaultPool?.fits === false ? [stored.defaultPool.pool] : []),
-  ]);
+  const unfit = createMemo(() => {
+    const list = stored();
+    return new Set([
+      ...(list?.routes ?? [])
+        .filter((route) => !route.fits)
+        .map((route) => route.pool),
+      ...(list?.defaultPool?.fits === false ? [list.defaultPool.pool] : []),
+    ]);
+  });
 
-  const shown = edit ?? (stored === undefined ? null : editOf(stored));
-  const edited = edit !== null && stored !== undefined && !sameAs(edit, stored);
+  const shown = createMemo(() => {
+    const list = stored();
+    return props.edit ?? (list === undefined ? null : editOf(list));
+  });
+  const edited = () => {
+    const list = stored();
+    return (
+      props.edit !== null && list !== undefined && !sameAs(props.edit, list)
+    );
+  };
 
   const editTo = (next: Edit) => {
-    if (outcome?._tag !== "Refused" && outcome?._tag !== "Changed") {
+    const said = outcome();
+    if (said?._tag !== "Refused" && said?._tag !== "Changed") {
       setOutcome(null);
     }
-    onEdit(next);
+    props.onEdit(next);
   };
 
   /** Drops what was said of a route once it changes: the hub's word was about what it was. */
   const forget = (key: number | null) => {
-    if (outcome?._tag !== "Refused") return;
-    const routes = new Map(outcome.where.routes);
+    const said = outcome();
+    if (said?._tag !== "Refused") return;
+    const routes = new Map(said.where.routes);
     if (key !== null) routes.delete(key);
     setOutcome({
       _tag: "Refused",
       where: {
-        ...outcome.where,
+        ...said.where,
         routes,
-        defaultPool: key === null ? [] : outcome.where.defaultPool,
+        defaultPool: key === null ? [] : said.where.defaultPool,
       },
     });
   };
 
   const sendNow = () => {
-    if (shown === null || save.isPending) return;
-    const sending = sendingOf(shown.revision, shown.routes, shown.defaultPool);
+    const now = shown();
+    if (now === null || save.isPending) return;
+    const sending = sendingOf(now.revision, now.routes, now.defaultPool);
     if (sending._tag === "Unchosen") {
       setOutcome({ _tag: "Unchosen", positions: sending.positions });
       return;
@@ -293,7 +316,7 @@ function RoutesPanel({
       onSuccess: (saved) => {
         switch (saved._tag) {
           case "Stored":
-            onEdit(null);
+            props.onEdit(null);
             setOutcome({ _tag: "Saved" });
             return;
           case "Refused":
@@ -312,447 +335,141 @@ function RoutesPanel({
   };
 
   const drop = () => {
-    onEdit(null);
+    props.onEdit(null);
     setOutcome(null);
   };
 
   const readAgain = () => {
-    onEdit(null);
+    props.onEdit(null);
     setOutcome(null);
     void readRoutesAgain(queries);
   };
 
   const keep =
     (key: string) =>
-    (element: HTMLElement | null): void => {
-      if (element === null) controls.current.delete(key);
-      else controls.current.set(key, element);
+    (element: HTMLElement): void => {
+      controls.set(key, element);
     };
 
-  const body = () => {
-    if (lists.isError || pools.isError) {
-      return (
-        <Problem
-          inside
-          title={
-            lists.isError
-              ? "The hub could not read the routes."
-              : "The hub could not list its pools."
-          }
-          error={lists.isError ? lists.error : pools.error}
-          onRetry={() => {
-            if (lists.isError) lists.refetch();
-            if (pools.isError) pools.refetch();
-          }}
-        />
-      );
-    }
-    if (shown === null || all === undefined) {
-      return (
-        <Table aria-label={`Routes of ${clientName} loading`}>
-          <RoutesHead owner={owner} />
-          <TableBody>
-            {Array.from({ length: skeletonRows }, (_, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have nothing else to tell them apart
-              <RouteSkeleton key={index} owner={owner} />
-            ))}
-          </TableBody>
-        </Table>
-      );
-    }
-
-    const refused = outcome?._tag === "Refused" ? outcome.where : null;
-    const unchosen = outcome?._tag === "Unchosen";
-    const positionOf = (key: number) =>
-      shown.routes.findIndex((route) => route.key === key) + 1;
-
-    const refusalWords = (said: Placed, what: "route" | "default") => {
-      switch (said.reason) {
-        case "not-a-pattern":
-          return "Not a project pattern: a project, or the start of one followed by a single *, of at most 200 characters.";
-        case "no-such-pool":
-          return what === "route"
-            ? "The configuration has no such pool."
-            : "The configuration has no such pool: choose another, or None.";
-        case "pool-not-for-client":
-          return `This pool does not speak ${clientName}'s protocol.`;
-        case "same-pattern":
-          return "An earlier route has the same pattern, so this one would never be reached.";
-        case "shadowed": {
-          const position =
-            said.shadowedBy === null ? 0 : positionOf(said.shadowedBy);
-          const shadowing = shown.routes[position - 1];
-          return position === 0 || shadowing === undefined
-            ? "An earlier route matches every project this one does, so this one would never be reached."
-            : `Route ${position}, ${shadowing.pattern.trim() || "with no pattern"}, matches every project this one does, so this one would never be reached.`;
-        }
-      }
-    };
-
-    const rows = shown.routes.map((route, index) => {
-      const position = index + 1;
-      const notes = [
-        ...(refused?.routes.get(route.key) ?? []).map((said) => ({
-          text: refusalWords(said, "route"),
-          on:
-            said.reason === "no-such-pool" ||
-            said.reason === "pool-not-for-client"
-              ? ("pool" as const)
-              : ("pattern" as const),
-        })),
-        ...(unchosen && route.pool === null
-          ? [
-              {
-                text: "Choose a pool for this route.",
-                on: "pool" as const,
-              },
-            ]
-          : []),
-        ...(route.pool !== null && unfit.has(route.pool)
-          ? [
-              {
-                text: unfitWords(route.pool, "route"),
-                on: "pool" as const,
-              },
-            ]
-          : []),
-      ];
-      const label = `route ${position}`;
-      return (
-        <TableRow key={route.key}>
-          <TableCell numeric className="w-8 align-top">
-            {owner ? (
-              <span className="mt-1.5 block">{position}</span>
-            ) : (
-              position
-            )}
-          </TableCell>
-          <TableCell className="w-full max-w-0">
-            <RouteFields
-              match={
-                owner ? (
-                  <Input
-                    ref={keep(`pattern:${route.key}`)}
-                    aria-label={`Pattern of ${label}`}
-                    value={route.pattern}
-                    placeholder="acme/*"
-                    maxLength={longestPattern}
-                    spellCheck={false}
-                    autoComplete="off"
-                    aria-invalid={
-                      notes.some((note) => note.on === "pattern") || undefined
-                    }
-                    onChange={(event) => {
-                      forget(route.key);
-                      editTo({
-                        ...shown,
-                        routes: shown.routes.map((each) =>
-                          each.key === route.key
-                            ? { ...each, pattern: event.target.value }
-                            : each,
-                        ),
-                      });
-                    }}
-                  />
-                ) : (
-                  <TableLabel title={route.pattern}>
-                    <code>{route.pattern}</code>
-                  </TableLabel>
-                )
-              }
-              target={
-                owner ? (
-                  <Select
-                    label={`Pool of ${label}`}
-                    size="field"
-                    className="w-full"
-                    value={route.pool}
-                    placeholder="Choose a pool"
-                    invalid={notes.some((note) => note.on === "pool")}
-                    options={optionsFor(route.pool)}
-                    onValueChange={(pool) => {
-                      forget(route.key);
-                      editTo({
-                        ...shown,
-                        routes: shown.routes.map((each) =>
-                          each.key === route.key ? { ...each, pool } : each,
-                        ),
-                      });
-                    }}
-                  />
-                ) : (
-                  <PoolName id={route.pool} mark={markOf} />
-                )
-              }
-            />
-            {notes.map((note) => (
-              <FieldNote key={`${note.on}:${note.text}`} tone="danger">
-                {note.text}
-              </FieldNote>
-            ))}
-          </TableCell>
-          {owner ? (
-            <TableCell className="align-top">
-              <span className="mt-0.5 flex items-center gap-0.5">
-                <IconAction
-                  label={`Move ${label} up`}
-                  disabled={index === 0}
-                  ref={keep(`up:${route.key}`)}
-                  onClick={() => {
-                    editTo({ ...shown, routes: moveUp(shown.routes, index) });
-                    setFocus({
-                      key: route.key,
-                      control: index === 1 ? "down" : "up",
-                    });
-                  }}
-                >
-                  <ArrowUp />
-                </IconAction>
-                <IconAction
-                  label={`Move ${label} down`}
-                  disabled={index === shown.routes.length - 1}
-                  ref={keep(`down:${route.key}`)}
-                  onClick={() => {
-                    editTo({
-                      ...shown,
-                      routes: moveDown(shown.routes, index),
-                    });
-                    setFocus({
-                      key: route.key,
-                      control:
-                        index === shown.routes.length - 2 ? "up" : "down",
-                    });
-                  }}
-                >
-                  <ArrowDown />
-                </IconAction>
-                <IconAction
-                  label={`Remove ${label}`}
-                  onClick={() => {
-                    const after = shown.routes[index + 1];
-                    forget(route.key);
-                    editTo({ ...shown, routes: removeAt(shown.routes, index) });
-                    setFocus(
-                      after === undefined
-                        ? { key: null, control: "add" }
-                        : { key: after.key, control: "pattern" },
-                    );
-                  }}
-                >
-                  <X />
-                </IconAction>
-              </span>
-            </TableCell>
-          ) : null}
-        </TableRow>
-      );
-    });
-
-    const defaultNotes = [
-      ...(refused?.defaultPool ?? []).map((said) => ({
-        text: refusalWords(said, "default"),
-      })),
-      ...(shown.defaultPool !== null && unfit.has(shown.defaultPool)
-        ? [
-            {
-              text: unfitWords(shown.defaultPool, "default"),
-            },
-          ]
-        : []),
-    ];
-
-    const columns = owner ? 3 : 2;
-    return (
-      <Table aria-label={`Routes of ${clientName}`}>
-        <RoutesHead owner={owner} />
-        <TableBody>
-          {rows.length > 0 ? (
-            rows
-          ) : (
-            <TableRow>
-              <TableCell colSpan={columns}>
-                <Empty>
-                  <EmptyTitle>{clientName} has no routes.</EmptyTitle>
-                  <EmptyDescription>
-                    A route sends the launches of every project its pattern
-                    matches, such as acme/*, to one pool. Without one, every
-                    launch of {clientName} bills the default pool.
-                  </EmptyDescription>
-                </Empty>
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-        {owner ? (
-          <TableBody>
-            <TableRow>
-              <TableCell />
-              <TableCell colSpan={columns - 1}>
-                <Button
-                  ref={keep("add:")}
-                  variant="outline"
-                  size="sm"
-                  disabled={shown.routes.length >= mostRoutes}
-                  onClick={() => {
-                    const key =
-                      Math.max(-1, ...shown.routes.map((route) => route.key)) +
-                      1;
-                    editTo({
-                      ...shown,
-                      routes: added(shown.routes, {
-                        key,
-                        pattern: "",
-                        pool: null,
-                      }),
-                    });
-                    setFocus({ key, control: "pattern" });
-                  }}
-                >
-                  <Plus data-icon="inline-start" />
-                  Add a route
-                </Button>
-                {shown.routes.length >= mostRoutes ? (
-                  <Note className="mt-1">
-                    A client keeps at most {counted(mostRoutes)} routes.
-                  </Note>
-                ) : null}
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        ) : null}
-        <TableBody>
-          <TableRow>
-            <TableCell numeric className="w-8" />
-            <TableCell className="w-full max-w-0">
-              <RouteFields
-                match={<TableLabel>Any other project</TableLabel>}
-                target={
-                  owner ? (
-                    <Select
-                      label={`Default pool of ${clientName}`}
-                      size="field"
-                      className="w-full"
-                      value={shown.defaultPool}
-                      invalid={defaultNotes.length > 0}
-                      options={[
-                        { value: null, label: "None" },
-                        ...optionsFor(shown.defaultPool),
-                      ]}
-                      onValueChange={(defaultPool) => {
-                        forget(null);
-                        editTo({ ...shown, defaultPool });
-                      }}
-                    />
-                  ) : shown.defaultPool === null ? (
-                    <TableLabel>None: the launch stops</TableLabel>
-                  ) : (
-                    <PoolName id={shown.defaultPool} mark={markOf} />
-                  )
-                }
-              />
-              <Note className="mt-1">
-                {shown.defaultPool === null
-                  ? `The default pool: with None, a launch of ${clientName} that no route matches stops.`
-                  : `The default pool: a launch of ${clientName} that no route matches bills it.`}
-              </Note>
-              {defaultNotes.map((note) => (
-                <FieldNote key={note.text} tone="danger">
-                  {note.text}
-                </FieldNote>
-              ))}
-            </TableCell>
-            {owner ? <TableCell /> : null}
-          </TableRow>
-        </TableBody>
-      </Table>
-    );
+  const refused = () => {
+    const said = outcome();
+    return said?._tag === "Refused" ? said.where : null;
   };
 
-  const foot = () => {
-    if (shown === null || stored === undefined || all === undefined) {
-      return null;
-    }
-    const summary =
-      stored.changedAt === null
-        ? "Never saved"
-        : `Saved ${when(millis(stored.changedAt), Date.now())}`;
-    const status = () => {
-      if (save.isPending) return <span>Saving…</span>;
-      switch (outcome?._tag) {
-        case "Saved":
-          return <FieldNote className="mt-0">Saved.</FieldNote>;
-        case "Unchosen":
-          return (
-            <FieldNote tone="danger" className="mt-0">
-              Not saved: {outcome.positions.length === 1 ? "route" : "routes"}{" "}
-              {outcome.positions.join(", ")}{" "}
-              {outcome.positions.length === 1 ? "has" : "have"} no pool.
-            </FieldNote>
-          );
-        case "Refused": {
-          const count =
-            [...outcome.where.routes.values()].length +
-            (outcome.where.defaultPool.length > 0 ? 1 : 0);
-          return (
-            <FieldNote tone="danger" className="mt-0">
-              Not saved: the hub refused{" "}
-              {count === 0 ? "the routes" : plural(count, "row")}, as said on{" "}
-              {count === 1 ? "it" : "each"}.
-              {outcome.where.unplaced.length > 0
-                ? ` It also refused ${outcome.where.unplaced
-                    .map((refusal) => `route ${refusal.position}`)
-                    .join(", ")}, which is no longer listed.`
-                : ""}
-            </FieldNote>
-          );
-        }
-        case "Changed":
-          return (
-            <FieldNote tone="danger" className="mt-0">
-              Not saved: the routes of {clientName} were changed from another
-              browser since they were read. Reading them again drops this edit.
-            </FieldNote>
-          );
-        case "Failed":
-          return (
-            <FieldNote tone="danger" className="mt-0">
-              Not saved: {problemOf(outcome.error)}
-            </FieldNote>
-          );
-        case undefined:
-          return edited ? (
-            <span>Edited, not saved.</span>
-          ) : (
-            <span>
-              {plural(stored.routes.length, "route")} · {summary}
-            </span>
-          );
+  const positionOf = (view: Edit, key: number) =>
+    view.routes.findIndex((route) => route.key === key) + 1;
+
+  const refusalWords = (
+    view: Edit,
+    said: Placed,
+    what: "route" | "default",
+  ) => {
+    switch (said.reason) {
+      case "not-a-pattern":
+        return "Not a project pattern: a project, or the start of one followed by a single *, of at most 200 characters.";
+      case "no-such-pool":
+        return what === "route"
+          ? "The configuration has no such pool."
+          : "The configuration has no such pool: choose another, or None.";
+      case "pool-not-for-client":
+        return `This pool does not speak ${clientName()}'s protocol.`;
+      case "same-pattern":
+        return "An earlier route has the same pattern, so this one would never be reached.";
+      case "shadowed": {
+        const position =
+          said.shadowedBy === null ? 0 : positionOf(view, said.shadowedBy);
+        const shadowing = view.routes[position - 1];
+        return position === 0 || shadowing === undefined
+          ? "An earlier route matches every project this one does, so this one would never be reached."
+          : `Route ${position}, ${shadowing.pattern.trim() || "with no pattern"}, matches every project this one does, so this one would never be reached.`;
       }
-    };
-    return (
-      <ListPanelFoot>
-        <div className="min-w-0 flex-1 basis-64">{status()}</div>
-        {owner && outcome?._tag === "Changed" ? (
-          <Button variant="outline" size="sm" onClick={readAgain}>
-            Read them again
-          </Button>
-        ) : owner && edited ? (
-          <span className="flex shrink-0 items-center gap-1.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={save.isPending}
-              onClick={drop}
-            >
-              Drop the edit
-            </Button>
-            <Button size="sm" disabled={save.isPending} onClick={sendNow}>
-              {save.isPending ? "Saving…" : "Save"}
-            </Button>
+    }
+  };
+
+  const notesOf = (view: Edit, route: Draft) => [
+    ...(refused()?.routes.get(route.key) ?? []).map((said) => ({
+      text: refusalWords(view, said, "route"),
+      on:
+        said.reason === "no-such-pool" || said.reason === "pool-not-for-client"
+          ? ("pool" as const)
+          : ("pattern" as const),
+    })),
+    ...(outcome()?._tag === "Unchosen" && route.pool === null
+      ? [{ text: "Choose a pool for this route.", on: "pool" as const }]
+      : []),
+    ...(route.pool !== null && unfit().has(route.pool)
+      ? [{ text: unfitWords(route.pool, "route"), on: "pool" as const }]
+      : []),
+  ];
+
+  const defaultNotesOf = (view: Edit) => [
+    ...(refused()?.defaultPool ?? []).map((said) =>
+      refusalWords(view, said, "default"),
+    ),
+    ...(view.defaultPool !== null && unfit().has(view.defaultPool)
+      ? [unfitWords(view.defaultPool, "default")]
+      : []),
+  ];
+
+  const ready = () => (all() === undefined ? null : shown());
+  const columns = () => (props.owner ? 3 : 2);
+
+  const status = (list: RouteList) => {
+    if (save.isPending) return <span>Saving…</span>;
+    const said = outcome();
+    switch (said?._tag) {
+      case "Saved":
+        return <FieldNote class="mt-0">Saved.</FieldNote>;
+      case "Unchosen":
+        return (
+          <FieldNote tone="danger" class="mt-0">
+            Not saved: {said.positions.length === 1 ? "route" : "routes"}{" "}
+            {said.positions.join(", ")}{" "}
+            {said.positions.length === 1 ? "has" : "have"} no pool.
+          </FieldNote>
+        );
+      case "Refused": {
+        const count =
+          [...said.where.routes.values()].length +
+          (said.where.defaultPool.length > 0 ? 1 : 0);
+        return (
+          <FieldNote tone="danger" class="mt-0">
+            Not saved: the hub refused{" "}
+            {count === 0 ? "the routes" : plural(count, "row")}, as said on{" "}
+            {count === 1 ? "it" : "each"}.
+            {said.where.unplaced.length > 0
+              ? ` It also refused ${said.where.unplaced
+                  .map((refusal) => `route ${refusal.position}`)
+                  .join(", ")}, which is no longer listed.`
+              : ""}
+          </FieldNote>
+        );
+      }
+      case "Changed":
+        return (
+          <FieldNote tone="danger" class="mt-0">
+            Not saved: the routes of {clientName()} were changed from another
+            browser since they were read. Reading them again drops this edit.
+          </FieldNote>
+        );
+      case "Failed":
+        return (
+          <FieldNote tone="danger" class="mt-0">
+            Not saved: {problemOf(said.error)}
+          </FieldNote>
+        );
+      case undefined:
+        return edited() ? (
+          <span>Edited, not saved.</span>
+        ) : (
+          <span>
+            {plural(list.routes.length, "route")} ·{" "}
+            {list.changedAt === null
+              ? "Never saved"
+              : `Saved ${when(millis(list.changedAt), Date.now())}`}
           </span>
-        ) : null}
-      </ListPanelFoot>
-    );
+        );
+    }
   };
 
   return (
@@ -761,119 +478,479 @@ function RoutesPanel({
         <Segmented
           label="Which client"
           size="sm"
-          value={client}
+          value={props.client}
           options={(["claude-code", "codex"] as const).map((each) => ({
             value: each,
             label: nameOf("client", each),
           }))}
-          onValueChange={onClientChange}
+          onValueChange={(client) => props.onClientChange(client)}
         />
-        <Note className="min-w-0 flex-1 basis-64 self-center">
+        <Note class="min-w-0 flex-1 basis-64 self-center">
           Routes are tried in order, and the first whose pattern matches a
           launch's project chooses its pool.
         </Note>
-        {owner ? null : (
-          <Note className="basis-full">
+        <Show when={!props.owner}>
+          <Note class="basis-full">
             A reader key reads the routes but cannot change them: sign in as the
             owner to change them.
           </Note>
-        )}
+        </Show>
       </ListPanelHead>
-      <ListPanelBody>{body()}</ListPanelBody>
-      {foot()}
+      <ListPanelBody>
+        <Switch>
+          <Match when={lists.isError || pools.isError}>
+            <Problem
+              inside
+              title={
+                lists.isError
+                  ? "The hub could not read the routes."
+                  : "The hub could not list its pools."
+              }
+              error={lists.isError ? lists.error : pools.error}
+              onRetry={() => {
+                if (lists.isError) lists.refetch();
+                if (pools.isError) pools.refetch();
+              }}
+            />
+          </Match>
+          <Match when={ready() === null}>
+            <Table aria-label={`Routes of ${clientName()} loading`}>
+              <RoutesHead owner={props.owner} />
+              <TableBody>
+                <Repeat count={skeletonRows}>
+                  {() => <RouteSkeleton owner={props.owner} />}
+                </Repeat>
+              </TableBody>
+            </Table>
+          </Match>
+          <Match when={ready()}>
+            {(view) => {
+              const defaultPool = createMemo(() => view().defaultPool);
+              const defaultOptions = createMemo(() => [
+                { value: null, label: "None" },
+                ...optionsFor(defaultPool()),
+              ]);
+              return (
+                <Table aria-label={`Routes of ${clientName()}`}>
+                  <RoutesHead owner={props.owner} />
+                  <TableBody>
+                    <For
+                      each={view().routes.map((route) => route.key)}
+                      fallback={
+                        <TableRow>
+                          <TableCell colspan={columns()}>
+                            <Empty>
+                              <EmptyTitle>
+                                {clientName()} has no routes.
+                              </EmptyTitle>
+                              <EmptyDescription>
+                                A route sends the launches of every project its
+                                pattern matches, such as acme/*, to one pool.
+                                Without one, every launch of {clientName()}{" "}
+                                bills the default pool.
+                              </EmptyDescription>
+                            </Empty>
+                          </TableCell>
+                        </TableRow>
+                      }
+                    >
+                      {(key, index) => (
+                        <Show
+                          when={view().routes.find(
+                            (route) => route.key === key,
+                          )}
+                        >
+                          {(route) => {
+                            const position = () => index() + 1;
+                            const label = () => `route ${position()}`;
+                            const notes = createMemo(() =>
+                              notesOf(view(), route()),
+                            );
+                            const pool = createMemo(() => route().pool);
+                            const options = createMemo(() =>
+                              optionsFor(pool()),
+                            );
+                            return (
+                              <TableRow>
+                                <TableCell numeric class="w-8 align-top">
+                                  {props.owner ? (
+                                    <span class="mt-1.5 block">
+                                      {position()}
+                                    </span>
+                                  ) : (
+                                    position()
+                                  )}
+                                </TableCell>
+                                <TableCell class="w-full max-w-0">
+                                  <RouteFields
+                                    match={
+                                      props.owner ? (
+                                        <Input
+                                          ref={keep(`pattern:${key}`)}
+                                          aria-label={`Pattern of ${label()}`}
+                                          value={route().pattern}
+                                          placeholder="acme/*"
+                                          maxlength={longestPattern}
+                                          spellcheck={false}
+                                          autocomplete="off"
+                                          aria-invalid={
+                                            notes().some(
+                                              (note) => note.on === "pattern",
+                                            )
+                                              ? "true"
+                                              : undefined
+                                          }
+                                          onInput={(event) => {
+                                            const pattern =
+                                              event.currentTarget.value;
+                                            const now = view();
+                                            forget(key);
+                                            editTo({
+                                              ...now,
+                                              routes: now.routes.map((each) =>
+                                                each.key === key
+                                                  ? { ...each, pattern }
+                                                  : each,
+                                              ),
+                                            });
+                                          }}
+                                        />
+                                      ) : (
+                                        <TableLabel title={route().pattern}>
+                                          <code>{route().pattern}</code>
+                                        </TableLabel>
+                                      )
+                                    }
+                                    target={
+                                      props.owner ? (
+                                        <Select
+                                          label={`Pool of ${label()}`}
+                                          size="field"
+                                          class="w-full"
+                                          value={route().pool}
+                                          placeholder="Choose a pool"
+                                          invalid={notes().some(
+                                            (note) => note.on === "pool",
+                                          )}
+                                          options={options()}
+                                          onValueChange={(pool) => {
+                                            if (pool === route().pool) return;
+                                            const now = view();
+                                            forget(key);
+                                            editTo({
+                                              ...now,
+                                              routes: now.routes.map((each) =>
+                                                each.key === key
+                                                  ? { ...each, pool }
+                                                  : each,
+                                              ),
+                                            });
+                                          }}
+                                        />
+                                      ) : (
+                                        <PoolName
+                                          id={route().pool}
+                                          mark={markOf}
+                                        />
+                                      )
+                                    }
+                                  />
+                                  <For each={notes()}>
+                                    {(note) => (
+                                      <FieldNote tone="danger">
+                                        {note.text}
+                                      </FieldNote>
+                                    )}
+                                  </For>
+                                </TableCell>
+                                <Show when={props.owner}>
+                                  <TableCell class="align-top">
+                                    <span class="mt-0.5 flex items-center gap-0.5">
+                                      <IconAction
+                                        label={`Move ${label()} up`}
+                                        disabled={index() === 0}
+                                        ref={keep(`up:${key}`)}
+                                        onClick={() => {
+                                          const now = view();
+                                          const at = index();
+                                          editTo({
+                                            ...now,
+                                            routes: moveUp(now.routes, at),
+                                          });
+                                          setFocus({
+                                            key,
+                                            control: at === 1 ? "down" : "up",
+                                          });
+                                        }}
+                                      >
+                                        <ArrowUp />
+                                      </IconAction>
+                                      <IconAction
+                                        label={`Move ${label()} down`}
+                                        disabled={
+                                          index() === view().routes.length - 1
+                                        }
+                                        ref={keep(`down:${key}`)}
+                                        onClick={() => {
+                                          const now = view();
+                                          const at = index();
+                                          editTo({
+                                            ...now,
+                                            routes: moveDown(now.routes, at),
+                                          });
+                                          setFocus({
+                                            key,
+                                            control:
+                                              at === now.routes.length - 2
+                                                ? "up"
+                                                : "down",
+                                          });
+                                        }}
+                                      >
+                                        <ArrowDown />
+                                      </IconAction>
+                                      <IconAction
+                                        label={`Remove ${label()}`}
+                                        onClick={() => {
+                                          const now = view();
+                                          const at = index();
+                                          const after = now.routes[at + 1];
+                                          forget(key);
+                                          editTo({
+                                            ...now,
+                                            routes: removeAt(now.routes, at),
+                                          });
+                                          setFocus(
+                                            after === undefined
+                                              ? { key: null, control: "add" }
+                                              : {
+                                                  key: after.key,
+                                                  control: "pattern",
+                                                },
+                                          );
+                                        }}
+                                      >
+                                        <X />
+                                      </IconAction>
+                                    </span>
+                                  </TableCell>
+                                </Show>
+                              </TableRow>
+                            );
+                          }}
+                        </Show>
+                      )}
+                    </For>
+                  </TableBody>
+                  <Show when={props.owner}>
+                    <TableBody>
+                      <TableRow>
+                        <TableCell />
+                        <TableCell colspan={columns() - 1}>
+                          <Button
+                            ref={keep("add:")}
+                            variant="outline"
+                            size="sm"
+                            disabled={view().routes.length >= mostRoutes}
+                            onClick={() => {
+                              const now = view();
+                              const key =
+                                Math.max(
+                                  -1,
+                                  ...now.routes.map((route) => route.key),
+                                ) + 1;
+                              editTo({
+                                ...now,
+                                routes: added(now.routes, {
+                                  key,
+                                  pattern: "",
+                                  pool: null,
+                                }),
+                              });
+                              setFocus({ key, control: "pattern" });
+                            }}
+                          >
+                            <Plus data-icon="inline-start" />
+                            Add a route
+                          </Button>
+                          <Show when={view().routes.length >= mostRoutes}>
+                            <Note class="mt-1">
+                              A client keeps at most {counted(mostRoutes)}{" "}
+                              routes.
+                            </Note>
+                          </Show>
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Show>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell numeric class="w-8" />
+                      <TableCell class="w-full max-w-0">
+                        <RouteFields
+                          match={<TableLabel>Any other project</TableLabel>}
+                          target={
+                            props.owner ? (
+                              <Select
+                                label={`Default pool of ${clientName()}`}
+                                size="field"
+                                class="w-full"
+                                value={view().defaultPool}
+                                invalid={defaultNotesOf(view()).length > 0}
+                                options={defaultOptions()}
+                                onValueChange={(defaultPool) => {
+                                  if (defaultPool === view().defaultPool)
+                                    return;
+                                  forget(null);
+                                  editTo({ ...view(), defaultPool });
+                                }}
+                              />
+                            ) : view().defaultPool === null ? (
+                              <TableLabel>None: the launch stops</TableLabel>
+                            ) : (
+                              <PoolName id={view().defaultPool} mark={markOf} />
+                            )
+                          }
+                        />
+                        <Note class="mt-1">
+                          {view().defaultPool === null
+                            ? `The default pool: with None, a launch of ${clientName()} that no route matches stops.`
+                            : `The default pool: a launch of ${clientName()} that no route matches bills it.`}
+                        </Note>
+                        <For each={defaultNotesOf(view())}>
+                          {(text) => (
+                            <FieldNote tone="danger">{text}</FieldNote>
+                          )}
+                        </For>
+                      </TableCell>
+                      <Show when={props.owner}>
+                        <TableCell />
+                      </Show>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              );
+            }}
+          </Match>
+        </Switch>
+      </ListPanelBody>
+      <Show when={ready() === null ? undefined : stored()}>
+        {(list) => (
+          <ListPanelFoot>
+            <div class="min-w-0 flex-1 basis-64">{status(list())}</div>
+            <Switch>
+              <Match when={props.owner && outcome()?._tag === "Changed"}>
+                <Button variant="outline" size="sm" onClick={readAgain}>
+                  Read them again
+                </Button>
+              </Match>
+              <Match when={props.owner && edited()}>
+                <span class="flex shrink-0 items-center gap-1.5">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={save.isPending}
+                    onClick={drop}
+                  >
+                    Drop the edit
+                  </Button>
+                  <Button size="sm" disabled={save.isPending} onClick={sendNow}>
+                    {save.isPending ? "Saving…" : "Save"}
+                  </Button>
+                </span>
+              </Match>
+            </Switch>
+          </ListPanelFoot>
+        )}
+      </Show>
     </ListPanel>
   );
 }
 
-function RoutesHead({ owner }: { readonly owner: boolean }) {
+function RoutesHead(props: { readonly owner: boolean }) {
   return (
     <TableHeader from="md">
       <TableRow>
-        <TableHead scope="col" numeric className="w-8">
+        <TableHead scope="col" numeric class="w-8">
           <span aria-hidden="true">#</span>
-          <span className="sr-only">Position</span>
+          <span class="sr-only">Position</span>
         </TableHead>
         <TableHead scope="col">
           <RouteFieldsHead match="Project pattern" target="Pool" />
         </TableHead>
-        {owner ? (
+        <Show when={props.owner}>
           <TableHead scope="col">
-            <span className="sr-only">Order and removal</span>
+            <span class="sr-only">Order and removal</span>
           </TableHead>
-        ) : null}
+        </Show>
       </TableRow>
     </TableHeader>
   );
 }
 
-function PoolName({
-  id,
-  mark,
-}: {
+function PoolName(props: {
   readonly id: string | null;
-  readonly mark: (id: string) => ReactNode;
+  readonly mark: (id: string) => JSX.Element;
 }) {
   const nameOf = useNameOf();
-  if (id === null) return <TableLabel>No pool</TableLabel>;
   return (
-    <span className="flex min-w-0 items-center gap-1.75">
-      {mark(id)}
-      <TableLabel title={id}>{nameOf("pool", id)}</TableLabel>
-    </span>
+    <Show when={props.id} fallback={<TableLabel>No pool</TableLabel>}>
+      {(id) => (
+        <span class="flex min-w-0 items-center gap-1.75">
+          {props.mark(id())}
+          <TableLabel title={id()}>{nameOf("pool", id())}</TableLabel>
+        </span>
+      )}
+    </Show>
   );
 }
 
-function IconAction({
-  label,
-  disabled = false,
-  onClick,
-  ref,
-  children,
-}: {
+function IconAction(props: {
   readonly label: string;
   readonly disabled?: boolean;
   readonly onClick: () => void;
-  readonly ref?: (element: HTMLElement | null) => void;
-  readonly children: ReactNode;
+  readonly ref?: (element: HTMLElement) => void;
+  readonly children: JSX.Element;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger
-        render={
+        ref={props.ref}
+        onClick={() => props.onClick()}
+        render={(rendered) => (
           <Button
-            ref={ref}
+            {...rendered}
             variant="ghost"
             size="icon-sm"
-            aria-label={label}
-            disabled={disabled}
-            onClick={onClick}
+            aria-label={props.label}
+            disabled={props.disabled ?? false}
           />
-        }
+        )}
       >
-        {children}
+        {props.children}
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>{props.label}</TooltipContent>
     </Tooltip>
   );
 }
 
-function RouteSkeleton({ owner }: { readonly owner: boolean }) {
+function RouteSkeleton(props: { readonly owner: boolean }) {
   return (
     <TableRow aria-hidden="true">
-      <TableCell numeric className="w-8">
-        <Skeleton className="ml-auto w-3" />
+      <TableCell numeric class="w-8">
+        <Skeleton class="ml-auto w-3" />
       </TableCell>
-      <TableCell className="w-full max-w-0">
+      <TableCell class="w-full max-w-0">
         <RouteFields
-          match={<Skeleton className="h-8 w-full" />}
-          target={<Skeleton className="h-8 w-full" />}
+          match={<Skeleton class="h-8 w-full" />}
+          target={<Skeleton class="h-8 w-full" />}
         />
       </TableCell>
-      {owner ? (
+      <Show when={props.owner}>
         <TableCell>
-          <Skeleton className="w-24" />
+          <Skeleton class="w-24" />
         </TableCell>
-      ) : null}
+      </Show>
     </TableRow>
   );
 }

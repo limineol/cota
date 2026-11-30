@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Legend, LegendItem } from "./legend.tsx";
 import { PoolMark } from "./pool-mark.tsx";
 

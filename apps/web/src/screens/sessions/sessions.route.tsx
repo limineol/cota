@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/solid-router";
 import { validateSearch } from "#shared/sessions-search.ts";
 import { Sessions } from "./sessions.tsx";
 

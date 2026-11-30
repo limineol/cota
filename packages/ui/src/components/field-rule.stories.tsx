@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { FieldRule } from "./field-rule.tsx";
 import { Input } from "./input.tsx";
 import { Label } from "./label.tsx";
@@ -13,19 +13,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function Password({ initial }: { initial: string }) {
-  const [value, setValue] = useState(initial);
+function Password(props: { initial: string }) {
+  const [value, setValue] = createSignal(() => props.initial);
   return (
-    <div className="flex max-w-80 flex-col gap-1.5">
-      <Label htmlFor="new-password">New password</Label>
+    <div class="flex max-w-80 flex-col gap-1.5">
+      <Label for="new-password">New password</Label>
       <Input
         id="new-password"
         type="password"
-        value={value}
+        value={value()}
         aria-describedby="new-password-rule"
-        onChange={(event) => setValue(event.target.value)}
+        onInput={(event) => setValue(event.currentTarget.value)}
       />
-      <FieldRule id="new-password-rule" met={[...value].length >= 12}>
+      <FieldRule id="new-password-rule" met={[...value()].length >= 12}>
         12 characters or more
       </FieldRule>
     </div>
@@ -55,9 +55,14 @@ export const Met: Story = {
 export const Refused: Story = {
   args: { met: false },
   render: () => (
-    <div className="flex max-w-80 flex-col gap-1.5">
-      <Label htmlFor="short">New password</Label>
-      <Input id="short" type="password" aria-invalid defaultValue="horse" />
+    <div class="flex max-w-80 flex-col gap-1.5">
+      <Label for="short">New password</Label>
+      <Input
+        id="short"
+        type="password"
+        aria-invalid="true"
+        defaultValue="horse"
+      />
       <FieldRule met={false} refused>
         12 characters or more: this one is 5, so it was not sent.
       </FieldRule>

@@ -1,48 +1,37 @@
-import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { ChevronDown } from "lucide-react";
-import type { ReactNode } from "react";
+import { DropdownMenu as MenuPrimitive } from "@kobalte/core/dropdown-menu";
+import type { JSX } from "@solidjs/web";
 import { cn } from "#lib/utils.ts";
+import { ChevronDown } from "./icons.tsx";
 
 /**
  * Actions in a menu that opens under an outlined button: `icon` and `label`
  * name the button; each item does one thing and closes the menu.
  */
-function Menu({
-  label,
-  icon,
-  className,
-  children,
-}: {
+function Menu(props: {
   label: string;
-  icon?: ReactNode;
-  className?: string;
-  children: ReactNode;
+  icon?: JSX.Element;
+  class?: string;
+  children: JSX.Element;
 }) {
   return (
-    <MenuPrimitive.Root>
+    <MenuPrimitive placement="bottom-start" gutter={4} modal={false}>
       <MenuPrimitive.Trigger
         data-slot="menu"
-        className={cn(
-          "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-control border border-border-strong bg-surface pr-1.5 pl-2.5 text-sm font-medium whitespace-nowrap text-text transition-state outline-none select-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text data-popup-open:bg-surface-2 [&_svg]:size-3.5 [&_svg]:shrink-0",
-          className,
+        class={cn(
+          "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-control border border-border-strong bg-surface pr-1.5 pl-2.5 text-sm font-medium whitespace-nowrap text-text transition-state outline-none select-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text data-expanded:bg-surface-2 [&_svg]:size-3.5 [&_svg]:shrink-0",
+          props.class,
         )}
       >
-        {icon}
-        {label}
-        <ChevronDown aria-hidden="true" className="text-text-3" />
+        {props.icon}
+        {props.label}
+        <ChevronDown class="text-text-3" />
       </MenuPrimitive.Trigger>
       <MenuPrimitive.Portal>
-        <MenuPrimitive.Positioner
-          sideOffset={4}
-          align="start"
-          className="isolate z-50 outline-none"
-        >
-          <MenuPrimitive.Popup className="max-h-(--available-height) w-max max-w-[min(28rem,calc(100vw-2rem))] min-w-64 origin-(--transform-origin) overflow-y-auto rounded-panel border border-border-strong bg-surface p-1 text-base text-text outline-none transition-state data-ending-style:opacity-0 data-starting-style:opacity-0">
-            {children}
-          </MenuPrimitive.Popup>
-        </MenuPrimitive.Positioner>
+        <MenuPrimitive.Content class="isolate z-50 max-h-(--kb-popper-content-available-height) w-max max-w-[min(28rem,calc(100vw-2rem))] min-w-64 origin-(--kb-popper-content-transform-origin) overflow-y-auto rounded-panel border border-border-strong bg-surface p-1 text-base text-text outline-none">
+          {props.children}
+        </MenuPrimitive.Content>
       </MenuPrimitive.Portal>
-    </MenuPrimitive.Root>
+    </MenuPrimitive>
   );
 }
 
@@ -50,34 +39,28 @@ function Menu({
  * One action: its `title`, in mono when it is code, and under it a quiet
  * `detail` of what it is.
  */
-function MenuItem({
-  title,
-  detail,
-  code = false,
-  onClick,
-  className,
-}: {
-  title: ReactNode;
-  detail?: ReactNode;
+function MenuItem(props: {
+  title: JSX.Element;
+  detail?: JSX.Element;
   code?: boolean;
   onClick: () => void;
-  className?: string;
+  class?: string;
 }) {
   return (
     <MenuPrimitive.Item
       data-slot="menu-item"
-      onClick={onClick}
-      className={cn(
+      onSelect={() => props.onClick()}
+      class={cn(
         "flex cursor-pointer flex-col gap-0.5 rounded-control px-2 py-1.5 outline-none select-none data-highlighted:bg-surface-2",
-        className,
+        props.class,
       )}
     >
-      <span className={cn("truncate text-text", code && "font-mono text-sm")}>
-        {title}
+      <span class={cn("truncate text-text", props.code && "font-mono text-sm")}>
+        {props.title}
       </span>
-      {detail === undefined ? null : (
-        <span className="truncate text-sm text-text-3 tabular-nums">
-          {detail}
+      {props.detail === undefined ? null : (
+        <span class="truncate text-sm text-text-3 tabular-nums">
+          {props.detail}
         </span>
       )}
     </MenuPrimitive.Item>
@@ -85,40 +68,30 @@ function MenuItem({
 }
 
 /** Items under a quiet label that says what they are. */
-function MenuGroup({
-  label,
-  className,
-  children,
-}: {
-  label: ReactNode;
-  className?: string;
-  children: ReactNode;
+function MenuGroup(props: {
+  label: JSX.Element;
+  class?: string;
+  children: JSX.Element;
 }) {
   return (
-    <MenuPrimitive.Group data-slot="menu-group" className={className}>
-      <MenuPrimitive.GroupLabel className="px-2 pt-1 pb-1.5 text-sm text-pretty text-text-3">
-        {label}
+    <MenuPrimitive.Group data-slot="menu-group" class={props.class}>
+      <MenuPrimitive.GroupLabel class="block px-2 pt-1 pb-1.5 text-sm text-pretty text-text-3">
+        {props.label}
       </MenuPrimitive.GroupLabel>
-      {children}
+      {props.children}
     </MenuPrimitive.Group>
   );
 }
 
 /** A line in place of the items, when there are none. */
-function MenuNote({
-  className,
-  children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
+function MenuNote(props: { class?: string; children: JSX.Element }) {
   return (
     <MenuPrimitive.Item
       data-slot="menu-note"
       disabled
-      className={cn("px-2 py-1.5 text-sm text-text-3", className)}
+      class={cn("px-2 py-1.5 text-sm text-text-3", props.class)}
     >
-      {children}
+      {props.children}
     </MenuPrimitive.Item>
   );
 }

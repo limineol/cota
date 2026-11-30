@@ -1,5 +1,14 @@
 import { Button } from "@cota/ui/components/button";
 import {
+  Braces,
+  Brain,
+  CornerDownRight,
+  ImageIcon,
+  MessageSquareText,
+  Settings2,
+  Wrench,
+} from "@cota/ui/components/icons";
+import {
   Transcript,
   TranscriptFoot,
   TranscriptMessage,
@@ -7,18 +16,10 @@ import {
   TranscriptPart,
   TranscriptRow,
 } from "@cota/ui/components/transcript";
-import { Link } from "@tanstack/react-router";
+import type { JSX } from "@solidjs/web";
+import { Link } from "@tanstack/solid-router";
 import type { Effect } from "effect";
-import {
-  Braces,
-  Brain,
-  CornerDownRight,
-  Image,
-  MessageSquareText,
-  Settings2,
-  Wrench,
-} from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import type { Client } from "#shared/api.ts";
 import { pairCalls } from "#shared/domain/pairs.ts";
 import { remindersOf } from "#shared/domain/text.ts";
@@ -44,6 +45,9 @@ export type Hideable = (typeof hideable)[number];
 export interface Expansion {
   readonly open: boolean;
 }
+
+/** Where a cut text is whole, drawn afresh at each place that names it. */
+export type Uncut = () => JSX.Element;
 
 /** How many entries a transcript renders at a time, and adds as the reader nears its end. */
 export const entriesAtOnce = 40;
@@ -104,19 +108,14 @@ const switchWords: Record<Hideable, (n: number) => string> = {
   context: (n) => `${counted(n)} context`,
 };
 
-function Cut({
-  characters,
-  uncut,
-}: {
-  readonly characters: number;
-  readonly uncut: ReactNode;
-}) {
-  if (characters === 0) return null;
+function Cut(props: { readonly characters: number; readonly uncut: Uncut }) {
   return (
-    <TranscriptNote>
-      {plural(characters, "character")} more were left out here; {uncut} has
-      them.
-    </TranscriptNote>
+    <Show when={props.characters !== 0}>
+      <TranscriptNote>
+        {plural(props.characters, "character")} more were left out here;{" "}
+        {props.uncut()} has them.
+      </TranscriptNote>
+    </Show>
   );
 }
 
@@ -130,88 +129,98 @@ interface Opened {
   readonly setOpen: (key: string, open: boolean) => void;
 }
 
-function MessageParts({
-  entry,
-  at,
-  hideReminders,
-  opened,
-  uncut,
-}: {
+/** A text's pieces, each with where it begins in the text, which names its row. */
+const piecesOf = (text: string) => {
+  let offset = 0;
+  return remindersOf(text).map((piece) => {
+    const at = offset;
+    offset += piece.raw.length;
+    return { piece, at };
+  });
+};
+
+function MessageParts(props: {
   readonly entry: Message;
   readonly at: number;
   readonly hideReminders: boolean;
   readonly opened: Opened;
-  readonly uncut: ReactNode;
+  readonly uncut: Uncut;
 }) {
-  return entry.parts.map((part, index) => {
-    const key = `${at}:${index}`;
-    if (part.type === "image") {
-      return (
-        <TranscriptRow
-          key={key}
-          open={opened.isOpen(key)}
-          onOpenChange={(open) => opened.setOpen(key, open)}
-          icon={<Image aria-hidden="true" />}
-          label="Image"
-          preview={
-            part.mediaType === null && part.bytes === null
-              ? "an image the request names"
-              : bytesOf(part.bytes, part.mediaType)
-          }
-        >
-          <TranscriptNote>
-            A transcript never shows an image's bytes:{" "}
-            {part.mediaType === null && part.bytes === null
-              ? "this one is named by the request, not carried in it."
-              : `it was ${bytesOf(part.bytes, part.mediaType)}.`}
-          </TranscriptNote>
-        </TranscriptRow>
-      );
-    }
-    if (part.type === "other") {
-      return (
-        <TranscriptRow
-          key={key}
-          open={opened.isOpen(key)}
-          onOpenChange={(open) => opened.setOpen(key, open)}
-          icon={<Braces aria-hidden="true" />}
-          label="A part the dashboard cannot read"
-          preview={firstLine(part.json)}
-          mono
-        >
-          <ClampedCode text={setOut(part.json)} quiet />
-          <Cut characters={part.cut} uncut={uncut} />
-        </TranscriptRow>
-      );
-    }
-    let offset = 0;
-    return (
-      <div key={key} className="flex min-w-0 flex-col gap-2">
-        {remindersOf(part.text).map((piece) => {
-          const pieceKey = `${key}:${offset}`;
-          offset += piece.raw.length;
-          if (piece.kind === "reminder") {
-            return hideReminders ? null : (
-              <TranscriptRow
-                key={pieceKey}
-                open={opened.isOpen(pieceKey)}
-                onOpenChange={(open) => opened.setOpen(pieceKey, open)}
-                icon={<Settings2 aria-hidden="true" />}
-                label="Reminder"
-                preview={firstLine(piece.text)}
-              >
-                <ClampedCode text={piece.text.trim()} quiet />
-              </TranscriptRow>
-            );
-          }
-          return piece.raw.trim() === "" ? null : (
-            <ClampedMarkdown key={pieceKey} text={piece.raw.trim()} />
+  return (
+    <For each={props.entry.parts}>
+      {(part, index) => {
+        const key = () => `${props.at}:${index()}`;
+        if (part.type === "image") {
+          const named = part.mediaType === null && part.bytes === null;
+          return (
+            <TranscriptRow
+              open={props.opened.isOpen(key())}
+              onOpenChange={(open) => props.opened.setOpen(key(), open)}
+              icon={<ImageIcon aria-hidden="true" />}
+              label="Image"
+              preview={
+                named
+                  ? "an image the request names"
+                  : bytesOf(part.bytes, part.mediaType)
+              }
+            >
+              <TranscriptNote>
+                A transcript never shows an image's bytes:{" "}
+                {named
+                  ? "this one is named by the request, not carried in it."
+                  : `it was ${bytesOf(part.bytes, part.mediaType)}.`}
+              </TranscriptNote>
+            </TranscriptRow>
           );
-        })}
-        <Cut characters={part.cut} uncut={uncut} />
-      </div>
-    );
-  });
+        }
+        if (part.type === "other") {
+          return (
+            <TranscriptRow
+              open={props.opened.isOpen(key())}
+              onOpenChange={(open) => props.opened.setOpen(key(), open)}
+              icon={<Braces aria-hidden="true" />}
+              label="A part the dashboard cannot read"
+              preview={firstLine(part.json)}
+              mono
+            >
+              <ClampedCode text={setOut(part.json)} quiet />
+              <Cut characters={part.cut} uncut={props.uncut} />
+            </TranscriptRow>
+          );
+        }
+        return (
+          <div class="flex min-w-0 flex-col gap-2">
+            <For each={piecesOf(part.text)}>
+              {({ piece, at }) => {
+                const pieceKey = () => `${key()}:${at}`;
+                if (piece.kind === "reminder") {
+                  return (
+                    <Show when={!props.hideReminders}>
+                      <TranscriptRow
+                        open={props.opened.isOpen(pieceKey())}
+                        onOpenChange={(open) =>
+                          props.opened.setOpen(pieceKey(), open)
+                        }
+                        icon={<Settings2 aria-hidden="true" />}
+                        label="Reminder"
+                        preview={firstLine(piece.text)}
+                      >
+                        <ClampedCode text={piece.text.trim()} quiet />
+                      </TranscriptRow>
+                    </Show>
+                  );
+                }
+                return piece.raw.trim() === "" ? null : (
+                  <ClampedMarkdown text={piece.raw.trim()} />
+                );
+              }}
+            </For>
+            <Cut characters={part.cut} uncut={props.uncut} />
+          </div>
+        );
+      }}
+    </For>
+  );
 }
 
 const roleLabel = (role: string) =>
@@ -221,216 +230,219 @@ const roleLabel = (role: string) =>
       ? "Assistant"
       : role.charAt(0).toUpperCase() + role.slice(1);
 
-function EntryRow({
-  entries,
-  at,
-  result,
-  hidden,
-  opened,
-  uncut,
-}: {
+function EntryRow(props: {
   readonly entries: ReadonlyArray<Entry>;
   readonly at: number;
   readonly result: number | null;
   readonly hidden: ReadonlySet<Hideable>;
   readonly opened: Opened;
-  readonly uncut: ReactNode;
-}): ReactNode {
-  const entry = entries[at];
-  const key = String(at);
-  if (entry === undefined) return null;
-  const open = opened.isOpen(key);
-  const onOpenChange = (next: boolean) => opened.setOpen(key, next);
-
-  if (entry.kind === "message") {
-    if (isContextMessage(entry)) {
-      const text = entry.parts
-        .map((part) => (part.type === "text" ? part.text : ""))
-        .join("\n");
-      return (
-        <TranscriptRow
-          open={open}
-          onOpenChange={onOpenChange}
-          icon={<Settings2 aria-hidden="true" />}
-          label={`${roleLabel(entry.role)} message`}
-          preview={firstLine(text)}
-          meta={plural(linesOf(text), "line")}
-        >
-          <MessageParts
-            entry={entry}
-            at={at}
-            hideReminders={false}
-            opened={opened}
-            uncut={uncut}
-          />
-        </TranscriptRow>
-      );
-    }
-    if (entry.parts.length === 0) {
-      return (
-        <TranscriptRow
-          open={open}
-          onOpenChange={onOpenChange}
-          icon={<MessageSquareText aria-hidden="true" />}
-          label={`${roleLabel(entry.role)} message`}
-          preview="with nothing in it"
-        >
-          <TranscriptNote>
-            An item the transcript reads as a message, though it holds no text,
-            image or other part.
-          </TranscriptNote>
-        </TranscriptRow>
-      );
-    }
-    return (
-      <TranscriptMessage
-        from={entry.role === "user" ? "user" : "assistant"}
-        label={roleLabel(entry.role)}
-      >
-        <MessageParts
-          entry={entry}
-          at={at}
-          hideReminders={hidden.has("context")}
-          opened={opened}
-          uncut={uncut}
-        />
-      </TranscriptMessage>
-    );
-  }
-
-  if (entry.kind === "reasoning") {
-    return (
-      <TranscriptRow
-        open={open}
-        onOpenChange={onOpenChange}
-        icon={<Brain aria-hidden="true" />}
-        label="Reasoning"
-        preview={
-          entry.hidden || entry.text === null
-            ? "withheld by the provider"
-            : firstLine(entry.text)
-        }
-      >
-        {entry.hidden || entry.text === null ? (
-          <TranscriptNote>
-            The provider withheld this reasoning: it sent it encrypted, or not
-            at all.
-          </TranscriptNote>
-        ) : (
-          <ClampedMarkdown text={entry.text} />
-        )}
-        <Cut characters={entry.cut} uncut={uncut} />
-      </TranscriptRow>
-    );
-  }
-
-  if (entry.kind === "tool-call") {
-    const paired = result === null ? undefined : entries[result];
-    const answer = paired?.kind === "tool-result" ? paired : undefined;
-    return (
-      <TranscriptRow
-        open={open}
-        onOpenChange={onOpenChange}
-        icon={<Wrench aria-hidden="true" />}
-        label={entry.name}
-        preview={inputSummary(entry.input)}
-        mono
-        meta={
-          answer === undefined
-            ? "no result"
-            : answer.error
-              ? `failed, ${plural(linesOf(answer.output), "line")}`
-              : plural(linesOf(answer.output), "line")
-        }
-        {...(answer?.error === true ? { tone: "danger" as const } : {})}
-      >
-        <TranscriptPart label="Input">
-          <ClampedCode text={setOut(entry.input)} />
-          <Cut characters={entry.cut} uncut={uncut} />
-        </TranscriptPart>
-        <TranscriptPart
-          label={
-            answer === undefined
-              ? "No result came back in this transcript"
-              : answer.error
-                ? "Result, an error"
-                : "Result"
-          }
-        >
-          {answer === undefined ? null : (
-            <>
-              <ClampedCode text={answer.output} quiet />
-              <Cut characters={answer.cut} uncut={uncut} />
-            </>
-          )}
-        </TranscriptPart>
-      </TranscriptRow>
-    );
-  }
-
-  if (entry.kind === "tool-result") {
-    const callAbove = entries
-      .slice(0, at)
-      .some(
-        (earlier) =>
-          earlier.kind === "tool-call" &&
-          earlier.callId !== null &&
-          earlier.callId === entry.callId,
-      );
-    return (
-      <TranscriptRow
-        open={open}
-        onOpenChange={onOpenChange}
-        icon={<CornerDownRight aria-hidden="true" />}
-        label={entry.name ?? "Tool result"}
-        preview={
-          callAbove
-            ? "a later result of a call above"
-            : "a result whose call is not in this transcript"
-        }
-        meta={
-          entry.error
-            ? `failed, ${plural(linesOf(entry.output), "line")}`
-            : plural(linesOf(entry.output), "line")
-        }
-        {...(entry.error ? { tone: "danger" as const } : {})}
-      >
-        <ClampedCode text={entry.output} quiet />
-        <Cut characters={entry.cut} uncut={uncut} />
-      </TranscriptRow>
-    );
-  }
+  readonly uncut: Uncut;
+}) {
+  const key = () => String(props.at);
+  const open = () => props.opened.isOpen(key());
+  const onOpenChange = (next: boolean) => props.opened.setOpen(key(), next);
 
   return (
-    <TranscriptRow
-      open={open}
-      onOpenChange={onOpenChange}
-      icon={<Braces aria-hidden="true" />}
-      label="An item the dashboard cannot read"
-      preview={firstLine(entry.json)}
-      mono
-    >
-      <ClampedCode text={setOut(entry.json)} quiet />
-      <Cut characters={entry.cut} uncut={uncut} />
-    </TranscriptRow>
+    <>
+      {(() => {
+        const entry = props.entries[props.at];
+        if (entry === undefined) return null;
+
+        if (entry.kind === "message") {
+          if (isContextMessage(entry)) {
+            const text = entry.parts
+              .map((part) => (part.type === "text" ? part.text : ""))
+              .join("\n");
+            return (
+              <TranscriptRow
+                open={open()}
+                onOpenChange={onOpenChange}
+                icon={<Settings2 aria-hidden="true" />}
+                label={`${roleLabel(entry.role)} message`}
+                preview={firstLine(text)}
+                meta={plural(linesOf(text), "line")}
+              >
+                <MessageParts
+                  entry={entry}
+                  at={props.at}
+                  hideReminders={false}
+                  opened={props.opened}
+                  uncut={props.uncut}
+                />
+              </TranscriptRow>
+            );
+          }
+          if (entry.parts.length === 0) {
+            return (
+              <TranscriptRow
+                open={open()}
+                onOpenChange={onOpenChange}
+                icon={<MessageSquareText aria-hidden="true" />}
+                label={`${roleLabel(entry.role)} message`}
+                preview="with nothing in it"
+              >
+                <TranscriptNote>
+                  An item the transcript reads as a message, though it holds no
+                  text, image or other part.
+                </TranscriptNote>
+              </TranscriptRow>
+            );
+          }
+          return (
+            <TranscriptMessage
+              from={entry.role === "user" ? "user" : "assistant"}
+              label={roleLabel(entry.role)}
+            >
+              <MessageParts
+                entry={entry}
+                at={props.at}
+                hideReminders={props.hidden.has("context")}
+                opened={props.opened}
+                uncut={props.uncut}
+              />
+            </TranscriptMessage>
+          );
+        }
+
+        if (entry.kind === "reasoning") {
+          return (
+            <TranscriptRow
+              open={open()}
+              onOpenChange={onOpenChange}
+              icon={<Brain aria-hidden="true" />}
+              label="Reasoning"
+              preview={
+                entry.hidden || entry.text === null
+                  ? "withheld by the provider"
+                  : firstLine(entry.text)
+              }
+            >
+              {entry.hidden || entry.text === null ? (
+                <TranscriptNote>
+                  The provider withheld this reasoning: it sent it encrypted, or
+                  not at all.
+                </TranscriptNote>
+              ) : (
+                <ClampedMarkdown text={entry.text} />
+              )}
+              <Cut characters={entry.cut} uncut={props.uncut} />
+            </TranscriptRow>
+          );
+        }
+
+        if (entry.kind === "tool-call") {
+          const paired =
+            props.result === null ? undefined : props.entries[props.result];
+          const answer = paired?.kind === "tool-result" ? paired : undefined;
+          return (
+            <TranscriptRow
+              open={open()}
+              onOpenChange={onOpenChange}
+              icon={<Wrench aria-hidden="true" />}
+              label={entry.name}
+              preview={inputSummary(entry.input)}
+              mono
+              meta={
+                answer === undefined
+                  ? "no result"
+                  : answer.error
+                    ? `failed, ${plural(linesOf(answer.output), "line")}`
+                    : plural(linesOf(answer.output), "line")
+              }
+              {...(answer?.error === true ? { tone: "danger" as const } : {})}
+            >
+              <TranscriptPart label="Input">
+                <ClampedCode text={setOut(entry.input)} />
+                <Cut characters={entry.cut} uncut={props.uncut} />
+              </TranscriptPart>
+              <TranscriptPart
+                label={
+                  answer === undefined
+                    ? "No result came back in this transcript"
+                    : answer.error
+                      ? "Result, an error"
+                      : "Result"
+                }
+              >
+                {answer === undefined ? null : (
+                  <>
+                    <ClampedCode text={answer.output} quiet />
+                    <Cut characters={answer.cut} uncut={props.uncut} />
+                  </>
+                )}
+              </TranscriptPart>
+            </TranscriptRow>
+          );
+        }
+
+        if (entry.kind === "tool-result") {
+          const callAbove = props.entries
+            .slice(0, props.at)
+            .some(
+              (earlier) =>
+                earlier.kind === "tool-call" &&
+                earlier.callId !== null &&
+                earlier.callId === entry.callId,
+            );
+          return (
+            <TranscriptRow
+              open={open()}
+              onOpenChange={onOpenChange}
+              icon={<CornerDownRight aria-hidden="true" />}
+              label={entry.name ?? "Tool result"}
+              preview={
+                callAbove
+                  ? "a later result of a call above"
+                  : "a result whose call is not in this transcript"
+              }
+              meta={
+                entry.error
+                  ? `failed, ${plural(linesOf(entry.output), "line")}`
+                  : plural(linesOf(entry.output), "line")
+              }
+              {...(entry.error ? { tone: "danger" as const } : {})}
+            >
+              <ClampedCode text={entry.output} quiet />
+              <Cut characters={entry.cut} uncut={props.uncut} />
+            </TranscriptRow>
+          );
+        }
+
+        return (
+          <TranscriptRow
+            open={open()}
+            onOpenChange={onOpenChange}
+            icon={<Braces aria-hidden="true" />}
+            label="An item the dashboard cannot read"
+            preview={firstLine(entry.json)}
+            mono
+          >
+            <ClampedCode text={setOut(entry.json)} quiet />
+            <Cut characters={entry.cut} uncut={props.uncut} />
+          </TranscriptRow>
+        );
+      })()}
+    </>
   );
 }
 
-/** Asks for more once the reader nears the end of what is rendered. */
-function More({ onMore }: { readonly onMore: () => void }) {
-  const sentinel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const node = sentinel.current;
-    if (node === null) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting === true) onMore();
-      },
-      { rootMargin: "600px 0px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [onMore]);
+/** Asks for more once the reader nears the end of what is rendered, and again after each addition while it is still near. */
+function More(props: { readonly shown: number; readonly onMore: () => void }) {
+  let sentinel: HTMLDivElement | undefined;
+  createEffect(
+    () => props.shown,
+    () => {
+      if (sentinel === undefined) return;
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry?.isIntersecting === true) props.onMore();
+        },
+        { rootMargin: "600px 0px" },
+      );
+      observer.observe(sentinel);
+      return () => observer.disconnect();
+    },
+  );
   return <div ref={sentinel} aria-hidden="true" />;
 }
 
@@ -440,92 +452,89 @@ function More({ onMore }: { readonly onMore: () => void }) {
  * hide counted at its end with the characters cut, and where the whole text
  * is (`uncut`, by default the request's page).
  */
-export function TranscriptView({
-  entries,
-  request,
-  uncut = (
-    <Link to="/requests/$id" params={{ id: request }}>
-      the request
-    </Link>
-  ),
-  cutCharacters,
-  hidden,
-  expansion,
-}: {
+export function TranscriptView(props: {
   readonly entries: ReadonlyArray<Entry>;
   readonly request: string;
-  readonly uncut?: ReactNode;
+  readonly uncut?: Uncut;
   readonly cutCharacters: number;
   readonly hidden: ReadonlySet<Hideable>;
   readonly expansion: Expansion;
 }) {
-  const [shown, setShown] = useState(entriesAtOnce);
-  const [seen, setSeen] = useState(expansion);
-  const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(
-    new Map(),
-  );
-  if (seen !== expansion) {
-    setSeen(expansion);
-    setOverrides(new Map());
-  }
+  const [shown, setShown] = createSignal(entriesAtOnce);
+  const [overrides, setOverrides] = createSignal(() => ({
+    open: props.expansion.open,
+    rows: new Map<string, boolean>(),
+  }));
   const opened: Opened = {
-    isOpen: (key) => overrides.get(key) ?? expansion.open,
+    isOpen: (key) => overrides().rows.get(key) ?? overrides().open,
     setOpen: (key, open) =>
-      setOverrides((before) => new Map(before).set(key, open)),
+      setOverrides((before) => ({
+        open: before.open,
+        rows: new Map(before.rows).set(key, open),
+      })),
   };
+  const uncut: Uncut = () =>
+    props.uncut?.() ?? (
+      <Link to="/requests/$id" params={{ id: props.request }}>
+        the request
+      </Link>
+    );
 
-  const rows = pairCalls(entries).filter((row) => {
-    const entry = entries[row.at];
-    const kind = entry === undefined ? null : switchOf(entry);
-    return kind === null || !hidden.has(kind);
-  });
-  const counts = hiddenCounts(entries);
-  const hiddenNow = hideable.filter(
-    (each) => hidden.has(each) && counts[each] > 0,
+  const rows = createMemo(() =>
+    pairCalls(props.entries).filter((row) => {
+      const entry = props.entries[row.at];
+      const kind = entry === undefined ? null : switchOf(entry);
+      return kind === null || !props.hidden.has(kind);
+    }),
   );
-  const hiddenTotal = hiddenNow.reduce((sum, each) => sum + counts[each], 0);
+  const counts = createMemo(() => hiddenCounts(props.entries));
+  const hiddenNow = createMemo(() =>
+    hideable.filter((each) => props.hidden.has(each) && counts()[each] > 0),
+  );
+  const hiddenTotal = () =>
+    hiddenNow().reduce((sum, each) => sum + counts()[each], 0);
   const more = () => setShown((before) => before + entriesAtOnce);
 
   return (
     <Transcript>
-      {rows.slice(0, shown).map((row) => (
-        <EntryRow
-          key={row.at}
-          entries={entries}
-          at={row.at}
-          result={row.result}
-          hidden={hidden}
-          opened={opened}
-          uncut={uncut}
-        />
-      ))}
+      <For each={rows().slice(0, shown())} keyed={(row) => row.at}>
+        {(row) => (
+          <EntryRow
+            entries={props.entries}
+            at={row().at}
+            result={row().result}
+            hidden={props.hidden}
+            opened={opened}
+            uncut={uncut}
+          />
+        )}
+      </For>
       <TranscriptFoot>
-        {rows.length > shown ? (
-          <>
-            <More onMore={more} />
-            <TranscriptNote>
-              {counted(shown)} of {plural(rows.length, "entry", "entries")}{" "}
-              shown
-            </TranscriptNote>
-            <Button variant="outline" size="sm" onClick={more}>
-              Show {counted(Math.min(entriesAtOnce, rows.length - shown))} more
-            </Button>
-          </>
-        ) : null}
-        {hiddenTotal > 0 ? (
+        <Show when={rows().length > shown()}>
+          <More shown={shown()} onMore={more} />
           <TranscriptNote>
-            {plural(hiddenTotal, "entry", "entries")} hidden by the toggles:{" "}
-            {hiddenNow
-              .map((each) => switchWords[each](counts[each]))
+            {counted(shown())} of {plural(rows().length, "entry", "entries")}{" "}
+            shown
+          </TranscriptNote>
+          <Button variant="outline" size="sm" onClick={more}>
+            Show {counted(Math.min(entriesAtOnce, rows().length - shown()))}{" "}
+            more
+          </Button>
+        </Show>
+        <Show when={hiddenTotal() > 0}>
+          <TranscriptNote>
+            {plural(hiddenTotal(), "entry", "entries")} hidden by the toggles:{" "}
+            {hiddenNow()
+              .map((each) => switchWords[each](counts()[each]))
               .join(", ")}
           </TranscriptNote>
-        ) : null}
-        {cutCharacters > 0 ? (
+        </Show>
+        <Show when={props.cutCharacters > 0}>
           <TranscriptNote>
-            {plural(cutCharacters, "character")} of this transcript's texts were
-            left out in all; {uncut} has them.
+            {plural(props.cutCharacters, "character")} of this transcript's
+            texts were left out in all; {uncut()} has them.
           </TranscriptNote>
-        ) : null}
+        </Show>
       </TranscriptFoot>
     </Transcript>
   );

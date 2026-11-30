@@ -1,28 +1,46 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { PoolMark } from "./pool-mark.tsx";
 import { Tag, Tags } from "./tag.tsx";
 
 function SessionTags() {
   return (
     <Tags aria-label="What the session used">
-      <Tag dimension="Pool" render={<a href="/sessions?pool=work" />}>
+      <Tag
+        dimension="Pool"
+        render={(props) => <a {...props} href="/sessions?pool=work" />}
+      >
         <PoolMark hue={2} name="Work" />
         Work
       </Tag>
-      <Tag dimension="Project" render={<a href="/sessions?project=acme" />}>
+      <Tag
+        dimension="Project"
+        render={(props) => <a {...props} href="/sessions?project=acme" />}
+      >
         acme/shop
       </Tag>
-      <Tag dimension="Client" render={<a href="/sessions?client=cc" />}>
+      <Tag
+        dimension="Client"
+        render={(props) => <a {...props} href="/sessions?client=cc" />}
+      >
         Claude Code
       </Tag>
-      <Tag dimension="Machine" render={<a href="/sessions?machine=tower" />}>
+      <Tag
+        dimension="Machine"
+        render={(props) => <a {...props} href="/sessions?machine=tower" />}
+      >
         Desk
       </Tag>
-      <Tag dimension="Model" render={<a href="/sessions?model=opus" />}>
+      <Tag
+        dimension="Model"
+        render={(props) => <a {...props} href="/sessions?model=opus" />}
+      >
         Claude Opus 4.5
       </Tag>
-      <Tag dimension="Project" render={<a href="/sessions?project=long" />}>
+      <Tag
+        dimension="Project"
+        render={(props) => <a {...props} href="/sessions?project=long" />}
+      >
         acme/a-repository-whose-name-runs-past-the-header-and-then-some-more
       </Tag>
     </Tags>
@@ -48,7 +66,7 @@ export const ASessionsValues: Story = {
 export const Narrow: Story = {
   decorators: [
     (Story) => (
-      <div className="w-80">
+      <div class="w-80">
         <Story />
       </div>
     ),

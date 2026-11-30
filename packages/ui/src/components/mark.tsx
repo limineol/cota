@@ -1,3 +1,4 @@
+import { For } from "solid-js";
 import { cn } from "#lib/utils.ts";
 
 const lit: ReadonlyArray<boolean> = [
@@ -25,33 +26,26 @@ const sizes = {
 };
 
 /** Cota's mark: a 4×4 pavement whose lit stones trace one crest of a wave. Decorative. */
-function Mark({
-  size = "md",
-  className,
-}: {
-  size?: keyof typeof sizes;
-  className?: string;
-}) {
+function Mark(props: { size?: keyof typeof sizes; class?: string }) {
   return (
     <svg
       data-slot="mark"
       aria-hidden="true"
-      focusable="false"
       viewBox="0 0 20 20"
-      className={cn("shrink-0", sizes[size], className)}
+      class={cn("shrink-0", sizes[props.size ?? "md"], props.class)}
     >
-      {lit.map((on, index) => (
-        <rect
-          // biome-ignore lint/suspicious/noArrayIndexKey: the sixteen stones are their positions
-          key={index}
-          x={(index % 4) * 5 + 0.5}
-          y={Math.floor(index / 4) * 5 + 0.5}
-          width={3.5}
-          height={3.5}
-          rx={1}
-          className={on ? "fill-text" : "fill-border-strong"}
-        />
-      ))}
+      <For each={lit}>
+        {(on, index) => (
+          <rect
+            x={(index() % 4) * 5 + 0.5}
+            y={Math.floor(index() / 4) * 5 + 0.5}
+            width={3.5}
+            height={3.5}
+            rx={1}
+            class={on ? "fill-text" : "fill-border-strong"}
+          />
+        )}
+      </For>
     </svg>
   );
 }

@@ -1,15 +1,23 @@
-import { createContext, type ReactNode, use, useEffect, useState } from "react";
+import type { JSX } from "@solidjs/web";
+import {
+  type Accessor,
+  createContext,
+  createSignal,
+  onSettled,
+  useContext,
+} from "solid-js";
 
-const Now = createContext<number>(0);
+const Now = createContext<Accessor<number>>(() => 0);
 
 /** The time, in milliseconds since the epoch, for the countdowns below it; it ticks once a second. */
-export function NowProvider({ children }: { readonly children: ReactNode }) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
+export function NowProvider(props: { readonly children: JSX.Element }) {
+  const [now, setNow] = createSignal(Date.now());
+  onSettled(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
-  return <Now value={now}>{children}</Now>;
+  });
+  return <Now value={now}>{props.children}</Now>;
 }
 
-export const useNow = () => use(Now);
+/** The time below the nearest `NowProvider`, read as it ticks. */
+export const useNow = () => useContext(Now);

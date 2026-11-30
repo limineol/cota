@@ -22,7 +22,16 @@ import {
   TableLabel,
   TableRow,
 } from "@cota/ui/components/table";
-import { type ReactNode, useMemo, useState } from "react";
+import type { JSX } from "@solidjs/web";
+import {
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  Repeat,
+  Show,
+  Switch,
+} from "solid-js";
 import { useApiMutation } from "#shared/api.ts";
 import { poolHues } from "#shared/domain/hues.ts";
 import { type NameRow, nameRows } from "#shared/domain/names.ts";
@@ -66,13 +75,7 @@ const source: Record<NonNullable<NameRow["source"]> | "none", string> = {
 const skeletonRows = 6;
 
 /** Display names: one kind's ids, each with its name in a field the owner sets and resets in place. */
-export function Names({
-  owner,
-  kind,
-  filter,
-  onKindChange,
-  onFilterChange,
-}: {
+export function Names(props: {
   readonly owner: boolean;
   readonly kind: Kind;
   readonly filter: string;
@@ -83,122 +86,68 @@ export function Names({
   const seen = useSeen();
   const pools = usePools();
 
-  const poolList = pools.data?.pools;
-  const hues = useMemo(
-    () => poolHues((poolList ?? []).map((pool) => pool.id)),
-    [poolList],
+  const hues = createMemo(() =>
+    poolHues((pools.data?.pools ?? []).map((pool) => pool.id)),
   );
-  const glyphs = useMemo(
+  const glyphs = createMemo(
     () =>
       new Map(
-        (poolList ?? []).map((pool) => [pool.id, glyphOf(pool.provider)]),
+        (pools.data?.pools ?? []).map((pool) => [
+          pool.id,
+          glyphOf(pool.provider),
+        ]),
       ),
-    [poolList],
   );
-  const markOf = (pool: string, name: string): ReactNode => (
+  const markOf = (pool: string, name: string): JSX.Element => (
     <PoolMark
-      hue={hues.get(pool) ?? "neutral"}
+      hue={hues().get(pool) ?? "neutral"}
       name={name}
-      glyph={glyphs.get(pool)}
+      glyph={glyphs().get(pool)}
     />
   );
 
-  const read = seen.state === "read" ? seen.facets : undefined;
-  const rows = useMemo(() => {
-    if (names.data === undefined || read === undefined) return undefined;
-    const counted = read === null ? [] : read[kind];
+  const read = () => {
+    const now = seen();
+    return now.state === "read" ? now.facets : undefined;
+  };
+  const rows = createMemo(() => {
+    const facets = read();
+    if (names.data === undefined || facets === undefined) return undefined;
+    const ids = facets === null ? [] : facets[props.kind];
     return nameRows(
-      counted,
-      names.data.names.filter((name) => name.kind === kind),
-      counted.length < facetLimit,
+      ids,
+      names.data.names.filter((name) => name.kind === props.kind),
+      ids.length < facetLimit,
     );
-  }, [names.data, read, kind]);
-  const cut = read != null && read[kind].length >= facetLimit;
-
-  const needle = filter.trim().toLowerCase();
-  const shown =
-    rows === undefined || needle === ""
-      ? rows
-      : rows.filter(
-          (row) =>
-            row.key.toLowerCase().includes(needle) ||
-            (row.name ?? "").toLowerCase().includes(needle),
-        );
-
-  const body = () => {
-    if (names.isError || seen.state === "failed") {
-      return (
-        <Problem
-          inside
-          title="The hub could not read the display names."
-          error={
-            names.isError
-              ? names.error
-              : seen.state === "failed"
-                ? seen.error
-                : null
-          }
-          onRetry={() => {
-            if (names.isError) names.refetch();
-            if (seen.state === "failed") seen.retry();
-          }}
-        />
-      );
-    }
-    if (shown === undefined) {
-      return (
-        <Table aria-label="Display names loading">
-          <NamesHead />
-          <TableBody>
-            {Array.from({ length: skeletonRows }, (_, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have nothing else to tell them apart
-              <NameSkeleton key={index} />
-            ))}
-          </TableBody>
-        </Table>
-      );
-    }
-    if (rows?.length === 0) {
-      return (
-        <Empty>
-          <EmptyTitle>No {noun[kind]} has been seen yet.</EmptyTitle>
-          <EmptyDescription>
-            A {noun[kind]} is listed here once a request through the hub has
-            one, and can be named from then on.
-          </EmptyDescription>
-        </Empty>
-      );
-    }
-    if (shown.length === 0) {
-      return (
-        <Empty>
-          <EmptyTitle>
-            No {noun[kind]}'s id or name holds “{filter.trim()}”.
-          </EmptyTitle>
-        </Empty>
-      );
-    }
-    return (
-      <Table aria-label="Display names">
-        <NamesHead />
-        <TableBody>
-          {shown.map((row) => (
-            <NameItem
-              key={`${kind}\u0000${row.key}`}
-              kind={kind}
-              row={row}
-              owner={owner}
-              mark={
-                kind === "pool" ? markOf(row.key, row.name ?? row.key) : null
-              }
-            />
-          ))}
-        </TableBody>
-      </Table>
-    );
+  });
+  const cut = () => {
+    const facets = read();
+    return facets != null && facets[props.kind].length >= facetLimit;
   };
 
-  const yours = rows?.filter((row) => row.source === "owner").length ?? 0;
+  const shown = createMemo(() => {
+    const all = rows();
+    if (all === undefined) return undefined;
+    const needle = props.filter.trim().toLowerCase();
+    const kept =
+      needle === ""
+        ? all
+        : all.filter(
+            (row) =>
+              row.key.toLowerCase().includes(needle) ||
+              (row.name ?? "").toLowerCase().includes(needle),
+          );
+    return kept.map((row) => ({ kind: props.kind, row }));
+  });
+
+  const failure = () => {
+    if (names.isError) return { error: names.error };
+    const now = seen();
+    return now.state === "failed" ? { error: now.error } : null;
+  };
+
+  const yours = () =>
+    rows()?.filter((row) => row.source === "owner").length ?? 0;
 
   return (
     <ListPanel aria-label="Display names">
@@ -206,41 +155,112 @@ export function Names({
         <Segmented
           label="What to name"
           size="sm"
-          value={kind}
+          value={props.kind}
           options={kindOptions}
-          onValueChange={onKindChange}
+          onValueChange={(kind) => props.onKindChange(kind)}
         />
         <SearchField
-          aria-label={`Filter ${noun[kind]}s by id or name`}
-          placeholder={`Filter ${noun[kind]}s by id or name`}
-          value={filter}
-          onChange={(event) => onFilterChange(event.target.value)}
+          aria-label={`Filter ${noun[props.kind]}s by id or name`}
+          placeholder={`Filter ${noun[props.kind]}s by id or name`}
+          value={props.filter}
+          onInput={(event) => props.onFilterChange(event.currentTarget.value)}
           onSubmit={() => {}}
-          className="w-full wide:w-72"
+          class="w-full wide:w-72"
         />
-        {owner ? null : (
-          <Note className="basis-full">
+        <Show when={!props.owner}>
+          <Note class="basis-full">
             A reader key reads display names but cannot change them: sign in as
             the owner to name an id.
           </Note>
-        )}
+        </Show>
       </ListPanelHead>
-      <ListPanelBody>{body()}</ListPanelBody>
-      {rows !== undefined && rows.length > 0 ? (
+      <ListPanelBody>
+        <Switch>
+          <Match when={failure()}>
+            {(failed) => (
+              <Problem
+                inside
+                title="The hub could not read the display names."
+                error={failed().error}
+                onRetry={() => {
+                  if (names.isError) names.refetch();
+                  const now = seen();
+                  if (now.state === "failed") now.retry();
+                }}
+              />
+            )}
+          </Match>
+          <Match when={shown() === undefined}>
+            <Table aria-label="Display names loading">
+              <NamesHead />
+              <TableBody>
+                <Repeat count={skeletonRows}>{() => <NameSkeleton />}</Repeat>
+              </TableBody>
+            </Table>
+          </Match>
+          <Match when={rows()?.length === 0}>
+            <Empty>
+              <EmptyTitle>No {noun[props.kind]} has been seen yet.</EmptyTitle>
+              <EmptyDescription>
+                A {noun[props.kind]} is listed here once a request through the
+                hub has one, and can be named from then on.
+              </EmptyDescription>
+            </Empty>
+          </Match>
+          <Match when={shown()?.length === 0}>
+            <Empty>
+              <EmptyTitle>
+                No {noun[props.kind]}'s id or name holds “{props.filter.trim()}
+                ”.
+              </EmptyTitle>
+            </Empty>
+          </Match>
+          <Match when={shown()}>
+            {(list) => (
+              <Table aria-label="Display names">
+                <NamesHead />
+                <TableBody>
+                  <For
+                    each={list()}
+                    keyed={(entry) => `${entry.kind}\u0000${entry.row.key}`}
+                  >
+                    {(entry) => (
+                      <NameItem
+                        kind={entry().kind}
+                        row={entry().row}
+                        owner={props.owner}
+                        mark={
+                          entry().kind === "pool"
+                            ? markOf(
+                                entry().row.key,
+                                entry().row.name ?? entry().row.key,
+                              )
+                            : null
+                        }
+                      />
+                    )}
+                  </For>
+                </TableBody>
+              </Table>
+            )}
+          </Match>
+        </Switch>
+      </ListPanelBody>
+      <Show when={(rows()?.length ?? 0) > 0}>
         <ListPanelFoot>
           <span>
-            {plural(rows.length, noun[kind])}
-            {yours > 0 ? `, ${counted(yours)} named by you` : ""}
+            {plural(rows()?.length ?? 0, noun[props.kind])}
+            {yours() > 0 ? `, ${counted(yours())} named by you` : ""}
           </span>
           <Note>
-            {cut
-              ? `The ${counted(facetLimit)} ${noun[kind]}s with the most requests are listed, and every ${noun[kind]} with a name. `
+            {cut()
+              ? `The ${counted(facetLimit)} ${noun[props.kind]}s with the most requests are listed, and every ${noun[props.kind]} with a name. `
               : ""}
             A name shows everywhere but the SQL console; the id stays in the URL
             and on hover.
           </Note>
         </ListPanelFoot>
-      ) : null}
+      </Show>
     </ListPanel>
   );
 }
@@ -258,7 +278,7 @@ function NamesHead() {
           Requests
         </TableHead>
         <TableHead scope="col">
-          <span className="sr-only">Actions</span>
+          <span class="sr-only">Actions</span>
         </TableHead>
       </TableRow>
     </TableHeader>
@@ -268,47 +288,47 @@ function NamesHead() {
 type Said = { readonly tone: "quiet" | "danger"; readonly text: string } | null;
 
 /** One id: its name in a field, set on Enter or Save, put back on Escape, and removed by Reset. */
-function NameItem({
-  kind,
-  row,
-  owner,
-  mark,
-}: {
+function NameItem(props: {
   readonly kind: Kind;
   readonly row: NameRow;
   readonly owner: boolean;
-  readonly mark: ReactNode;
+  readonly mark: JSX.Element;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [note, setNote] = useState<Said>(null);
+  const [draft, setDraft] = createSignal<string | null>(null);
+  const [note, setNote] = createSignal<Said>(null);
   const set = useApiMutation(
     (name: string) => (client) =>
       client["display-names"].set({
-        params: { kind, key: row.key },
+        params: { kind: props.kind, key: props.row.key },
         payload: { name },
       }),
     async (_, queries) => readNamesAgain(queries),
   );
   const remove = useApiMutation(
     (_: undefined) => (client) =>
-      client["display-names"].remove({ params: { kind, key: row.key } }),
+      client["display-names"].remove({
+        params: { kind: props.kind, key: props.row.key },
+      }),
     async (_, queries) => readNamesAgain(queries),
   );
 
-  const current = row.name ?? "";
-  const value = draft ?? current;
-  const edited = draft !== null && draft !== current;
-  const pending = set.isPending || remove.isPending;
+  const current = () => props.row.name ?? "";
+  const value = () => draft() ?? current();
+  const edited = () => {
+    const typed = draft();
+    return typed !== null && typed !== current();
+  };
+  const pending = () => set.isPending || remove.isPending;
 
   const save = () => {
-    if (!edited || pending) return;
-    const name = value.trim();
+    if (!edited() || pending()) return;
+    const name = value().trim();
     const length = [...name].length;
     if (length === 0) {
       setNote({
         tone: "danger",
         text:
-          row.source === "owner"
+          props.row.source === "owner"
             ? "A display name needs at least one character; Reset removes yours."
             : "A display name needs at least one character.",
       });
@@ -322,6 +342,7 @@ function NameItem({
       return;
     }
     setNote(null);
+    const key = props.row.key;
     set.mutate(name, {
       onSuccess: (answer) => {
         setDraft(null);
@@ -330,7 +351,7 @@ function NameItem({
             ? {
                 tone: "quiet",
                 text:
-                  answer.name === row.key
+                  answer.name === key
                     ? "That is its id, so your name is removed."
                     : "That is its id, so your name is removed and the hub's own shows.",
               }
@@ -353,37 +374,52 @@ function NameItem({
     });
   };
 
-  const said = pending
-    ? { tone: "quiet" as const, text: set.isPending ? "Saving…" : "Resetting…" }
-    : note;
-  const from = source[row.source ?? "none"];
-  const requests =
-    row.requests === null ? "not counted" : plural(row.requests, "request");
+  const said = (): Said =>
+    pending()
+      ? {
+          tone: "quiet",
+          text: set.isPending ? "Saving…" : "Resetting…",
+        }
+      : note();
+  const from = () => source[props.row.source ?? "none"];
+  const requests = () =>
+    props.row.requests === null
+      ? "not counted"
+      : plural(props.row.requests, "request");
 
   return (
     <TableRow>
-      <TableCell className="w-2/5 max-w-0">
-        <span className="flex min-w-0 items-center gap-1.75">
-          {mark}
-          <TableLabel title={row.key}>
-            <code>{row.key}</code>
+      <TableCell class="w-2/5 max-w-0">
+        <span class="flex min-w-0 items-center gap-1.75">
+          {props.mark}
+          <TableLabel title={props.row.key}>
+            <code>{props.row.key}</code>
           </TableLabel>
         </span>
-        <Note className="mt-0.5 @2xl/panel:hidden">
-          {from} · {requests}
+        <Note class="mt-0.5 @2xl/panel:hidden">
+          {from()} · {requests()}
         </Note>
       </TableCell>
-      <TableCell className="w-2/5 min-w-32 @2xl/panel:min-w-40">
-        {owner ? (
+      <TableCell class="w-2/5 min-w-32 @2xl/panel:min-w-40">
+        <Show
+          when={props.owner}
+          fallback={
+            props.row.name === null ? (
+              <Note>Its id shows.</Note>
+            ) : (
+              <TableLabel>{props.row.name}</TableLabel>
+            )
+          }
+        >
           <Input
-            aria-label={`Display name of ${row.key}`}
-            value={value}
-            placeholder={row.key}
-            aria-invalid={said?.tone === "danger" || undefined}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(event) => {
-              setDraft(event.target.value);
+            aria-label={`Display name of ${props.row.key}`}
+            value={value()}
+            placeholder={props.row.key}
+            aria-invalid={said()?.tone === "danger" ? "true" : undefined}
+            spellcheck={false}
+            autocomplete="off"
+            onInput={(event) => {
+              setDraft(event.currentTarget.value);
               setNote(null);
             }}
             onKeyDown={(event) => {
@@ -394,41 +430,40 @@ function NameItem({
               }
             }}
           />
-        ) : row.name === null ? (
-          <Note>Its id shows.</Note>
-        ) : (
-          <TableLabel>{row.name}</TableLabel>
-        )}
-        {said === null ? null : (
-          <FieldNote tone={said.tone}>{said.text}</FieldNote>
-        )}
+        </Show>
+        <Show when={said()}>
+          {(now) => <FieldNote tone={now().tone}>{now().text}</FieldNote>}
+        </Show>
       </TableCell>
-      <TableCell from="md" className="whitespace-nowrap">
-        {from}
+      <TableCell from="md" class="whitespace-nowrap">
+        {from()}
       </TableCell>
       <TableCell numeric from="sm">
-        {row.requests === null ? (
+        {props.row.requests === null ? (
           <span title="Not among the ids with the most requests">—</span>
         ) : (
-          counted(row.requests)
+          counted(props.row.requests)
         )}
       </TableCell>
-      <TableCell className="w-20">
-        {!owner ? null : edited ? (
-          <Button size="sm" disabled={pending} onClick={save}>
-            Save
-          </Button>
-        ) : row.source === "owner" ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={reset}
-            aria-label={`Reset the name of ${row.key}`}
-          >
-            Reset
-          </Button>
-        ) : null}
+      <TableCell class="w-20">
+        <Switch>
+          <Match when={props.owner && edited()}>
+            <Button size="sm" disabled={pending()} onClick={save}>
+              Save
+            </Button>
+          </Match>
+          <Match when={props.owner && props.row.source === "owner"}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={pending()}
+              onClick={reset}
+              aria-label={`Reset the name of ${props.row.key}`}
+            >
+              Reset
+            </Button>
+          </Match>
+        </Switch>
       </TableCell>
     </TableRow>
   );
@@ -438,19 +473,19 @@ function NameItem({
 function NameSkeleton() {
   return (
     <TableRow aria-hidden="true">
-      <TableCell className="w-2/5 max-w-0">
-        <Skeleton className="w-32" />
+      <TableCell class="w-2/5 max-w-0">
+        <Skeleton class="w-32" />
       </TableCell>
-      <TableCell className="w-2/5">
-        <Skeleton className="h-8 w-full" />
+      <TableCell class="w-2/5">
+        <Skeleton class="h-8 w-full" />
       </TableCell>
       <TableCell from="md">
-        <Skeleton className="w-16" />
+        <Skeleton class="w-16" />
       </TableCell>
       <TableCell numeric from="sm">
-        <Skeleton className="ml-auto w-10" />
+        <Skeleton class="ml-auto w-10" />
       </TableCell>
-      <TableCell className="w-20" />
+      <TableCell class="w-20" />
     </TableRow>
   );
 }

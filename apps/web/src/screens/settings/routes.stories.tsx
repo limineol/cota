@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { locationShown, page, withApi } from "#stories/page.tsx";
 import {
   answers,
@@ -57,7 +57,7 @@ const choose = async (
 ) => {
   await userEvent.click(canvas.getByRole("combobox", { name: select }));
   await userEvent.click(await screen.findByRole("option", { name: option }));
-  // Base UI keeps the popup's focus guards until its closing transition ends; axe runs once the story does.
+  // The listbox stays until its closing transition ends; axe runs once the story does.
   await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
 };
 

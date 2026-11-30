@@ -15,6 +15,11 @@ import {
   GuideTitle,
   GuideWords,
 } from "@cota/ui/components/guide";
+import {
+  CircleAlert,
+  Clock as ClockIcon,
+  RotateCw,
+} from "@cota/ui/components/icons";
 import { Input } from "@cota/ui/components/input";
 import { Label } from "@cota/ui/components/label";
 import {
@@ -24,18 +29,24 @@ import {
 } from "@cota/ui/components/log-line";
 import { Note } from "@cota/ui/components/note";
 import { Step, Steps } from "@cota/ui/components/steps";
-import { useQueryClient } from "@tanstack/react-query";
-import { Navigate, useNavigate } from "@tanstack/react-router";
+import { Navigate, useNavigate } from "@tanstack/solid-router";
 import { Effect } from "effect";
 import { HttpApiClient } from "effect/http-api";
-import { CircleAlert, Clock as ClockIcon, RotateCw } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import {
+  createMemo,
+  createSignal,
+  Match,
+  onSettled,
+  Show,
+  Switch,
+} from "solid-js";
 import { type Client, useApiMutation } from "#shared/api.ts";
 import { longest, newPasswordOf } from "#shared/domain/new-password.ts";
 import { span } from "#shared/domain/quantities.ts";
 import { codeLength, setupCodeOf } from "#shared/domain/setup-code.ts";
 import { passwordRule } from "#shared/password-rule.ts";
 import { pausedUntil, untilText, useNowWhile } from "#shared/paused.ts";
+import { useQueryClient } from "#shared/query.tsx";
 import { askWaysInAgain, readMeAgain, useWaysIn } from "#shared/sign-in.ts";
 import { counted } from "#shared/words.ts";
 
@@ -81,10 +92,7 @@ const setUp =
 const whereTheLogIs =
   "The terminal that runs the hub shows its log, or its container's log does.";
 
-function Words({
-  code,
-  password,
-}: {
+function Words(props: {
   readonly code: "done" | "current" | "refused";
   readonly password: "done" | "current" | "ahead";
 }) {
@@ -98,17 +106,21 @@ function Words({
       <Steps>
         <Step
           number={1}
-          state={code}
+          state={props.code}
           title="Find the setup code in the hub's log"
         >
-          <LogLine refused={code === "refused"} caption={whereTheLogIs}>
+          <LogLine refused={props.code === "refused"} caption={whereTheLogIs}>
             <LogLinePrefix>[09:14:02.318] INFO (#1):</LogLinePrefix> this hub is
             not set up: open its dashboard, give it the setup code{" "}
             <LogLineMark>XXXX-XXXX-XXXX</LogLineMark> and choose the owner
             password
           </LogLine>
         </Step>
-        <Step number={2} state={password} title="Choose the owner password">
+        <Step
+          number={2}
+          state={props.password}
+          title="Choose the owner password"
+        >
           <Note>12 characters or more. It signs you in on any browser.</Note>
         </Step>
         <Step
@@ -121,10 +133,7 @@ function Words({
   );
 }
 
-function Unanswered({
-  retrying,
-  onRetry,
-}: {
+function Unanswered(props: {
   readonly retrying: boolean;
   readonly onRetry: () => void;
 }) {
@@ -141,8 +150,8 @@ function Unanswered({
           variant="outline"
           size="sm"
           type="button"
-          disabled={retrying}
-          onClick={onRetry}
+          disabled={props.retrying}
+          onClick={() => props.onRetry()}
         >
           <RotateCw data-icon="inline-start" /> Try again
         </Button>
@@ -153,179 +162,192 @@ function Unanswered({
 
 function SetupForm() {
   const navigate = useNavigate();
-  const codeField = useRef<HTMLInputElement>(null);
-  const [typed, setTyped] = useState("");
-  const [password, setPassword] = useState("");
-  const [tried, setTried] = useState(false);
-  const code = setupCodeOf(typed);
-  const chosen = newPasswordOf(password);
+  const queries = useQueryClient();
+  let codeField: HTMLInputElement | undefined;
+  const [typed, setTyped] = createSignal("");
+  const [password, setPassword] = createSignal("");
+  const [tried, setTried] = createSignal(false);
+  const code = createMemo(() => setupCodeOf(typed()));
+  const chosen = createMemo(() => newPasswordOf(password()));
   const send = useApiMutation(setUp, async (outcome, queries) => {
     if (outcome._tag !== "SetUp") return;
     await readMeAgain(queries);
     await navigate({ to: "/" });
   });
-  const queries = useQueryClient();
   const toSignIn = async () => {
     await askWaysInAgain(queries);
     await navigate({ to: "/sign-in", replace: true });
   };
-  const outcome = send.data;
-  const until = outcome?._tag === "Paused" ? outcome.until : undefined;
-  const now = useNowWhile(until !== undefined);
-  const paused = until !== undefined && until > now;
-  const refusedCode =
-    outcome?._tag === "WrongSetupCode" && outcome.code === code.code;
-  const codeProblem = refusedCode
-    ? "That is not this hub's setup code. It is in the hub's log, printed when it started; a restart makes a new one."
-    : tried && !code.complete
-      ? `A setup code has ${codeLength} characters; this one has ${counted(code.code.length)}, so it was not sent.`
-      : null;
+  const until = () => {
+    const outcome = send.data;
+    return outcome?._tag === "Paused" ? outcome.until : undefined;
+  };
+  const now = useNowWhile(() => until() !== undefined);
+  const paused = () => {
+    const end = until();
+    return end !== undefined && end > now();
+  };
+  const refusedCode = () => {
+    const outcome = send.data;
+    return outcome?._tag === "WrongSetupCode" && outcome.code === code().code;
+  };
+  const codeProblem = () =>
+    refusedCode()
+      ? "That is not this hub's setup code. It is in the hub's log, printed when it started; a restart makes a new one."
+      : tried() && !code().complete
+        ? `A setup code has ${codeLength} characters; this one has ${counted(code().code.length)}, so it was not sent.`
+        : null;
+  const refused = () => {
+    const outcome = send.data;
+    return outcome?._tag === "Refused" ? outcome : undefined;
+  };
 
-  useEffect(() => codeField.current?.focus(), []);
+  onSettled(() => codeField?.focus());
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!code.complete || !chosen.fits || send.isPending || paused) return;
+    if (!code().complete || !chosen().fits || send.isPending || paused()) {
+      return;
+    }
     send.mutate(
-      { code: code.code, password },
+      { code: code().code, password: password() },
       {
-        onSettled: (settled) => {
-          if (settled?._tag === "WrongSetupCode") {
-            codeField.current?.focus();
-            codeField.current?.select();
-          }
+        onSuccess: (settled) => {
+          if (settled._tag !== "WrongSetupCode") return;
+          codeField?.focus();
+          codeField?.select();
         },
       },
     );
   };
 
-  const problem = () => {
-    if (send.isError) {
-      return (
-        <Alert variant="danger">
-          <CircleAlert />
-          <AlertTitle>The hub did not answer.</AlertTitle>
-          <AlertDescription>
-            Check that it is running and reachable from this browser, then set
-            it up again.
-          </AlertDescription>
-        </Alert>
-      );
-    }
-    switch (outcome?._tag) {
-      case "Paused":
-        return paused ? (
-          <Alert>
-            <ClockIcon />
-            <AlertTitle>
-              Setting up is paused until {untilText(until)}.
-            </AlertTitle>
-            <AlertDescription>
-              Too many wrong setup codes were given in the last 10 minutes.
-            </AlertDescription>
-          </Alert>
-        ) : null;
-      case "AlreadySetUp":
-        return (
-          <Alert>
-            <CircleAlert />
-            <AlertTitle>This hub is set up already.</AlertTitle>
-            <AlertDescription>
-              Its owner password was chosen meanwhile, from another browser.
-            </AlertDescription>
-            <AlertAction>
-              <Button
-                variant="outline"
-                size="sm"
-                type="button"
-                onClick={toSignIn}
-              >
-                Sign in
-              </Button>
-            </AlertAction>
-          </Alert>
-        );
-      case "Refused":
-        return (
-          <Alert variant="danger">
-            <CircleAlert />
-            <AlertTitle>The hub could not be set up.</AlertTitle>
-            <AlertDescription>
-              {outcome.title} Set it up again; if it keeps failing, the hub's
-              log says why.
-            </AlertDescription>
-          </Alert>
-        );
-      default:
-        return null;
-    }
-  };
-
   return (
     <>
       <Words
-        code={refusedCode ? "refused" : code.complete ? "done" : "current"}
-        password={chosen.fits ? "done" : code.complete ? "current" : "ahead"}
+        code={refusedCode() ? "refused" : code().complete ? "done" : "current"}
+        password={
+          chosen().fits ? "done" : code().complete ? "current" : "ahead"
+        }
       />
       <Card>
         <form
-          className="flex flex-col gap-4"
+          class="flex flex-col gap-4"
           aria-label="Set up this hub"
           onSubmit={submit}
         >
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="setup-code">Setup code</Label>
+          <div class="flex flex-col gap-1.5">
+            <Label for="setup-code">Setup code</Label>
             <Input
-              ref={codeField}
+              ref={(element) => {
+                codeField = element;
+              }}
               id="setup-code"
               name="code"
               code
               placeholder="XXXX-XXXX-XXXX"
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
               required
-              value={code.written}
-              onChange={(event) => setTyped(event.target.value)}
-              aria-invalid={codeProblem !== null}
-              {...(codeProblem === null
-                ? {}
-                : { "aria-describedby": "setup-code-problem" })}
+              onInput={(event) => {
+                const field = event.currentTarget;
+                const written = setupCodeOf(field.value).written;
+                if (field.value !== written) field.value = written;
+                setTyped(written);
+              }}
+              aria-invalid={codeProblem() === null ? "false" : "true"}
+              aria-describedby={
+                codeProblem() === null ? undefined : "setup-code-problem"
+              }
             />
-            {codeProblem === null ? null : (
-              <FieldNote id="setup-code-problem" tone="danger">
-                {codeProblem}
-              </FieldNote>
-            )}
+            <Show when={codeProblem()}>
+              {(problem) => (
+                <FieldNote id="setup-code-problem" tone="danger">
+                  {problem()}
+                </FieldNote>
+              )}
+            </Show>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="owner-password">Owner password</Label>
+          <div class="flex flex-col gap-1.5">
+            <Label for="owner-password">Owner password</Label>
             <Input
               id="owner-password"
               name="password"
               type="password"
-              autoComplete="new-password"
+              autocomplete="new-password"
               required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              aria-invalid={tried && !chosen.fits}
+              onInput={(event) => setPassword(event.currentTarget.value)}
+              aria-invalid={tried() && !chosen().fits ? "true" : "false"}
               aria-describedby="owner-password-rule"
             />
             <FieldRule
               id="owner-password-rule"
-              met={chosen.fits}
-              refused={tried || chosen.length > longest}
+              met={chosen().fits}
+              refused={tried() || chosen().length > longest}
             >
-              {passwordRule(chosen, tried)}
+              {passwordRule(chosen(), tried())}
             </FieldRule>
           </div>
-          {problem()}
-          <Button type="submit" disabled={send.isPending || paused}>
+          <Switch>
+            <Match when={send.isError}>
+              <Alert variant="danger">
+                <CircleAlert />
+                <AlertTitle>The hub did not answer.</AlertTitle>
+                <AlertDescription>
+                  Check that it is running and reachable from this browser, then
+                  set it up again.
+                </AlertDescription>
+              </Alert>
+            </Match>
+            <Match when={paused()}>
+              <Alert>
+                <ClockIcon />
+                <AlertTitle>
+                  Setting up is paused until {untilText(until() ?? now())}.
+                </AlertTitle>
+                <AlertDescription>
+                  Too many wrong setup codes were given in the last 10 minutes.
+                </AlertDescription>
+              </Alert>
+            </Match>
+            <Match when={send.data?._tag === "AlreadySetUp"}>
+              <Alert>
+                <CircleAlert />
+                <AlertTitle>This hub is set up already.</AlertTitle>
+                <AlertDescription>
+                  Its owner password was chosen meanwhile, from another browser.
+                </AlertDescription>
+                <AlertAction>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    type="button"
+                    onClick={toSignIn}
+                  >
+                    Sign in
+                  </Button>
+                </AlertAction>
+              </Alert>
+            </Match>
+            <Match when={refused()}>
+              {(outcome) => (
+                <Alert variant="danger">
+                  <CircleAlert />
+                  <AlertTitle>The hub could not be set up.</AlertTitle>
+                  <AlertDescription>
+                    {outcome().title} Set it up again; if it keeps failing, the
+                    hub's log says why.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </Match>
+          </Switch>
+          <Button type="submit" disabled={send.isPending || paused()}>
             {send.isPending
               ? "Setting up…"
-              : paused
-                ? `Set up again in ${span(until - now)}`
+              : paused()
+                ? `Set up again in ${span((until() ?? now()) - now())}`
                 : "Set up the hub"}
           </Button>
         </form>
@@ -337,24 +359,27 @@ function SetupForm() {
 /** The first screen of a hub that is not set up: the steps on the left, the setup code and the owner password on the right. */
 export function Setup() {
   const ways = useWaysIn();
-  if (ways.data === undefined) {
-    if (!ways.isError) return null;
-    return (
-      <Guide>
-        <Words code="current" password="ahead" />
-        <Card>
-          <Unanswered
-            retrying={ways.isFetching}
-            onRetry={() => ways.refetch()}
-          />
-        </Card>
-      </Guide>
-    );
-  }
-  if (ways.data.setUp) return <Navigate to="/sign-in" replace />;
   return (
-    <Guide>
-      <SetupForm />
-    </Guide>
+    <Switch>
+      <Match when={ways.data === undefined && ways.isError}>
+        <Guide>
+          <Words code="current" password="ahead" />
+          <Card>
+            <Unanswered
+              retrying={ways.isFetching}
+              onRetry={() => ways.refetch()}
+            />
+          </Card>
+        </Guide>
+      </Match>
+      <Match when={ways.data?.setUp === true}>
+        <Navigate to="/sign-in" replace />
+      </Match>
+      <Match when={ways.data !== undefined}>
+        <Guide>
+          <SetupForm />
+        </Guide>
+      </Match>
+    </Switch>
   );
 }

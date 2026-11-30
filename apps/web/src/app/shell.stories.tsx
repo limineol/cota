@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { never, noContent, problem, unreachable } from "#stories/fake-api.ts";
 import { displayNames, owner, passwordOnly } from "#stories/fixtures.ts";
 import { page } from "#stories/page.tsx";

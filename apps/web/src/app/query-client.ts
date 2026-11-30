@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/query-core";
 import { isSignInRequired } from "#shared/api.ts";
 import { signedOut } from "#shared/sign-in.ts";
 

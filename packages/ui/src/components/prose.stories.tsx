@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
   CodeBlock,
   Prose,
@@ -13,7 +13,7 @@ import {
   ProseStrong,
 } from "./prose.tsx";
 
-function Answer({ quiet = false }: { quiet?: boolean }) {
+function Answer(props: { quiet?: boolean }) {
   return (
     <Prose>
       <ProseHeading>What hangs</ProseHeading>
@@ -34,7 +34,7 @@ function Answer({ quiet = false }: { quiet?: boolean }) {
         <ProseItem>Write the failing test.</ProseItem>
         <ProseItem>Fix the reader.</ProseItem>
       </ProseList>
-      <CodeBlock quiet={quiet}>
+      <CodeBlock quiet={props.quiet ?? false}>
         {`const events = yield* readEvents(stream);
 if (events.done) return yield* Effect.fail(new StreamEnded());`}
       </CodeBlock>

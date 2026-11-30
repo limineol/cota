@@ -1,10 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useState } from "react";
+import { createMemo, createSignal, For } from "solid-js";
 import { expect, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "./button.tsx";
 import { Empty, EmptyDescription, EmptyTitle } from "./empty.tsx";
 import { FilterMenu, FilterMenuItem } from "./filter-menu.tsx";
+import { ChevronLeft, ChevronRight, X } from "./icons.tsx";
 import { Input } from "./input.tsx";
 import { Label } from "./label.tsx";
 import {
@@ -72,64 +72,67 @@ const sessions = [
   },
 ] as const;
 
-function Sessions({ empty = false }: { empty?: boolean }) {
-  const [sort, setSort] = useState<Sort>("ended");
-  const [pools, setPools] = useState<ReadonlyArray<string>>([]);
-  const rows = sessions.toSorted((a, b) =>
-    sort === "ended" ? a.endedAt - b.endedAt : b.tokenCount - a.tokenCount,
+function Sessions(props: { empty?: boolean }) {
+  const [sort, setSort] = createSignal<Sort>("ended");
+  const [pools, setPools] = createSignal<ReadonlyArray<string>>([]);
+  const rows = createMemo(() =>
+    sessions.toSorted((a, b) =>
+      sort() === "ended" ? a.endedAt - b.endedAt : b.tokenCount - a.tokenCount,
+    ),
   );
   const head = (by: Sort, label: string) => {
-    const sorted = by === sort ? "descending" : undefined;
+    const sorted = () => (by === sort() ? "descending" : undefined);
     return (
-      <TableHead scope="col" numeric sorted={sorted}>
-        <TableSort numeric sorted={sorted} onClick={() => setSort(by)}>
+      <TableHead scope="col" numeric sorted={sorted()}>
+        <TableSort numeric sorted={sorted()} onClick={() => setSort(by)}>
           {label}
         </TableSort>
       </TableHead>
     );
   };
   return (
-    <ListPanel aria-label="Sessions" className="max-w-4xl">
+    <ListPanel aria-label="Sessions" class="max-w-4xl">
       <ListPanelHead>
         <SearchField
           aria-label="Search the sessions"
           placeholder="Search prompts, replies and tool output"
           onSubmit={() => undefined}
-          className="w-72"
+          class="w-72"
         />
-        <FilterMenu label="Pool" chosen={pools}>
-          {sessions.map((row) => (
-            <FilterMenuItem
-              key={row.pool}
-              checked={pools.includes(row.pool)}
-              onCheckedChange={(on) =>
-                setPools(
-                  on
-                    ? [...pools, row.pool]
-                    : pools.filter((each) => each !== row.pool),
-                )
-              }
-              mark={<PoolMark hue={row.hue} name={row.pool} />}
-              count={row.hue * 40}
-              fraction={row.hue / 2}
-            >
-              {row.pool}
-            </FilterMenuItem>
-          ))}
+        <FilterMenu label="Pool" chosen={pools()}>
+          <For each={sessions}>
+            {(row) => (
+              <FilterMenuItem
+                checked={pools().includes(row.pool)}
+                onCheckedChange={(on) =>
+                  setPools(
+                    on
+                      ? [...pools(), row.pool]
+                      : pools().filter((each) => each !== row.pool),
+                  )
+                }
+                mark={<PoolMark hue={row.hue} name={row.pool} />}
+                count={row.hue * 40}
+                fraction={row.hue / 2}
+              >
+                {row.pool}
+              </FilterMenuItem>
+            )}
+          </For>
         </FilterMenu>
         <FilterMenu label="Project">
           <FilterMenuItem checked={false} onCheckedChange={() => undefined}>
             cota
           </FilterMenuItem>
         </FilterMenu>
-        {pools.length > 0 ? (
+        {pools().length > 0 ? (
           <Button variant="ghost" size="sm" onClick={() => setPools([])}>
             Reset <X aria-hidden="true" />
           </Button>
         ) : null}
       </ListPanelHead>
       <ListPanelBody>
-        {empty ? (
+        {props.empty ? (
           <Empty>
             <EmptyTitle>No sessions match.</EmptyTitle>
             <EmptyDescription>Try fewer filters.</EmptyDescription>
@@ -146,51 +149,57 @@ function Sessions({ empty = false }: { empty?: boolean }) {
                 {head("tokens", "Tokens")}
               </TableRow>
             </TableHeader>
-            {rows.map((row) => (
-              <TableBody key={row.id} linked>
-                <TableRow>
-                  <TableCell className="w-full max-w-0">
-                    <span className="flex min-w-0 items-center gap-1.75">
-                      <TableLabel render={<a href={`#${row.id}`} />}>
-                        {row.title === null ? (
-                          <SessionTitle kind="prompt">
-                            {row.prompt}
-                          </SessionTitle>
-                        ) : (
-                          <SessionTitle>{row.title}</SessionTitle>
-                        )}
-                      </TableLabel>
-                      {row.errors > 0 ? (
-                        <TableFlag>{row.errors} error</TableFlag>
-                      ) : null}
-                    </span>
-                    {row.title === null ? null : (
-                      <TableSecondary>{row.prompt}</TableSecondary>
-                    )}
-                  </TableCell>
-                  <TableCell from="md">
-                    <span className="flex items-center gap-1.5 text-text">
-                      <PoolMark hue={row.hue} name={row.pool} />
-                      {row.pool}
-                    </span>
-                    <TableSecondary>{row.project}</TableSecondary>
-                  </TableCell>
-                  <TableCell numeric>{row.ended}</TableCell>
-                  <TableCell numeric>{row.tokens}</TableCell>
-                </TableRow>
-                {row.snippet ? (
-                  <SessionSnippet columns={4}>
-                    …when the provider closes the stream early the{" "}
-                    <SnippetMark>relay</SnippetMark> waits for an event that
-                    never comes.
-                  </SessionSnippet>
-                ) : null}
-              </TableBody>
-            ))}
+            <For each={rows()}>
+              {(row) => (
+                <TableBody linked>
+                  <TableRow>
+                    <TableCell class="w-full max-w-0">
+                      <span class="flex min-w-0 items-center gap-1.75">
+                        <TableLabel
+                          render={(rendered) => (
+                            <a {...rendered} href={`#${row.id}`} />
+                          )}
+                        >
+                          {row.title === null ? (
+                            <SessionTitle kind="prompt">
+                              {row.prompt}
+                            </SessionTitle>
+                          ) : (
+                            <SessionTitle>{row.title}</SessionTitle>
+                          )}
+                        </TableLabel>
+                        {row.errors > 0 ? (
+                          <TableFlag>{row.errors} error</TableFlag>
+                        ) : null}
+                      </span>
+                      {row.title === null ? null : (
+                        <TableSecondary>{row.prompt}</TableSecondary>
+                      )}
+                    </TableCell>
+                    <TableCell from="md">
+                      <span class="flex items-center gap-1.5 text-text">
+                        <PoolMark hue={row.hue} name={row.pool} />
+                        {row.pool}
+                      </span>
+                      <TableSecondary>{row.project}</TableSecondary>
+                    </TableCell>
+                    <TableCell numeric>{row.ended}</TableCell>
+                    <TableCell numeric>{row.tokens}</TableCell>
+                  </TableRow>
+                  {row.snippet ? (
+                    <SessionSnippet columns={4}>
+                      …when the provider closes the stream early the{" "}
+                      <SnippetMark>relay</SnippetMark> waits for an event that
+                      never comes.
+                    </SessionSnippet>
+                  ) : null}
+                </TableBody>
+              )}
+            </For>
           </Table>
         )}
       </ListPanelBody>
-      {empty ? null : (
+      {props.empty ? null : (
         <ListPanelFoot>
           <Pager aria-label="Pages">
             <PagerCount>1–2 of 1,284</PagerCount>
@@ -247,8 +256,8 @@ export const NothingListed: Story = { args: { empty: true } };
 export const AHeadAlone: Story = {
   render: () => (
     <ListPanel aria-labelledby="owner-password">
-      <ListPanelHead alone className="items-center">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <ListPanelHead alone class="items-center">
+        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
           <Subheading level={2} id="owner-password">
             Owner password
           </Subheading>
@@ -271,7 +280,7 @@ export const AFormInPlace: Story = {
   render: () => (
     <ListPanel aria-labelledby="owner-password">
       <ListPanelHead>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
           <Subheading level={2} id="owner-password">
             Owner password
           </Subheading>
@@ -279,8 +288,8 @@ export const AFormInPlace: Story = {
         </div>
       </ListPanelHead>
       <ListPanelInset>
-        <form className="flex max-w-md flex-col gap-1.5">
-          <Label htmlFor="current">Current password</Label>
+        <form class="flex max-w-md flex-col gap-1.5">
+          <Label for="current">Current password</Label>
           <Input id="current" type="password" />
         </form>
       </ListPanelInset>

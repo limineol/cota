@@ -2,7 +2,7 @@ import {
   createFileRoute,
   useNavigate,
   useSearch,
-} from "@tanstack/react-router";
+} from "@tanstack/solid-router";
 import { useMe } from "#shared/sign-in.ts";
 import { Names } from "./names.tsx";
 import { validateSearch } from "./search.ts";
@@ -14,8 +14,8 @@ function NamesPart() {
   return (
     <Names
       owner={me.data?.caller === "owner"}
-      kind={search.kind ?? "pool"}
-      filter={search.filter ?? ""}
+      kind={search().kind ?? "pool"}
+      filter={search().filter ?? ""}
       onKindChange={(kind) =>
         navigate({
           search: kind === "pool" ? {} : { kind },

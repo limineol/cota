@@ -1,35 +1,37 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, JSX } from "@solidjs/web";
+import { omit } from "solid-js";
 import { cn } from "#lib/utils.ts";
 import { TableCell, TableRow } from "./table.tsx";
 
 /** One item's rows in a `table`: its row and what continues it, with no rule between them. */
-function TableItem({ className, ...props }: ComponentProps<"tbody">) {
+function TableItem(props: ComponentProps<"tbody">) {
+  const rest = omit(props, "class");
   return (
     <tbody
       data-slot="table-item"
-      className={cn(
+      class={cn(
         "last:[&>tr:last-child>td]:border-b-0 [&>tr:not(:last-child)>td]:border-b-0",
-        className,
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
 /** What continues an item's row, under it and across the table: a question asked in place, or what to do next. */
-function TableMore({
-  columns,
-  className,
-  children,
-}: {
+function TableMore(props: {
   columns: number;
-  className?: string;
-  children: ReactNode;
+  class?: string | undefined;
+  children: JSX.Element;
 }) {
   return (
     <TableRow data-slot="table-more">
-      <TableCell colSpan={columns} className={cn("pt-0 pb-3", className)}>
-        {children}
+      <TableCell
+        colspan={props.columns}
+        // oxlint-disable-next-line shadcn/require-static-classes -- the rule takes Solid's props.class for a built class; it is the caller's class, forwarded
+        class={cn("pt-0 pb-3", props.class)}
+      >
+        {props.children}
       </TableCell>
     </TableRow>
   );

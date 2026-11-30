@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 scope: apps/web
 owner: limineol
 last_verified: 2026-11-15

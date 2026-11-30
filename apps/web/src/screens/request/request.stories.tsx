@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { page } from "#stories/page.tsx";
 import {
   answeredAnswers,
@@ -65,7 +65,7 @@ export const AnAnsweredRequest: Story = {
       canvas.queryByRole("link", { name: "Error" }),
     ).not.toBeInTheDocument();
     await expect(
-      canvas.getByRole("button", { name: /^The body as the hub forwarded it/ }),
+      canvas.getByRole("link", { name: /^The body as the hub forwarded it/ }),
     ).toBeVisible();
     await expect(
       canvas.queryByText(/Imported from a Bifrost log/),
@@ -187,12 +187,12 @@ export const AnImportedRequest: Story = {
       ),
     ).toBeVisible();
     await expect(
-      canvas.getByRole("button", {
+      canvas.getByRole("link", {
         name: /^The body as Bifrost logged it/,
       }),
     ).toHaveAttribute("href", `/api/requests/${importedRequest}/body`);
     await expect(
-      canvas.queryByRole("button", {
+      canvas.queryByRole("link", {
         name: /^The body as the hub forwarded it/,
       }),
     ).not.toBeInTheDocument();
@@ -209,7 +209,7 @@ export const AReportedRequest: Story = {
       ),
     ).toBeVisible();
     await expect(
-      canvas.getByRole("button", {
+      canvas.getByRole("link", {
         name: /^The steps as the client recorded them/,
       }),
     ).toHaveAttribute("href", `/api/requests/${reportedRequest}/body`);

@@ -1,7 +1,7 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Monitor, Moon, Sun } from "lucide-react";
-import { useState } from "react";
+import { createSignal } from "solid-js";
 import { expect, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { Monitor, Moon, Sun } from "./icons.tsx";
 import { Segmented, type SegmentedOption } from "./segmented.tsx";
 
 type Theme = "system" | "light" | "dark";
@@ -12,22 +12,19 @@ const themes: ReadonlyArray<SegmentedOption<Theme>> = [
   { value: "dark", label: "Dark", icon: <Moon /> },
 ];
 
-function ThemeChoice({
-  iconOnly = false,
-  orientation,
-}: {
+function ThemeChoice(props: {
   iconOnly?: boolean;
   orientation?: "horizontal" | "vertical";
 }) {
-  const [theme, setTheme] = useState<Theme>("system");
+  const [theme, setTheme] = createSignal<Theme>("system");
   return (
     <Segmented
       label="Theme"
-      value={theme}
+      value={theme()}
       options={themes}
       onValueChange={setTheme}
-      iconOnly={iconOnly}
-      {...(orientation === undefined ? {} : { orientation })}
+      iconOnly={props.iconOnly ?? false}
+      orientation={props.orientation}
     />
   );
 }
@@ -78,11 +75,12 @@ const ranges = [
 
 export const Ranges: Story = {
   render: function Render() {
-    const [range, setRange] = useState<(typeof ranges)[number]["value"]>("24h");
+    const [range, setRange] =
+      createSignal<(typeof ranges)[number]["value"]>("24h");
     return (
       <Segmented
         label="Range"
-        value={range}
+        value={range()}
         options={ranges}
         onValueChange={setRange}
       />
@@ -100,13 +98,14 @@ const roles = [
 
 export const SmallInANarrowPanel: Story = {
   render: function Render() {
-    const [role, setRole] = useState<(typeof roles)[number]["value"]>("all");
+    const [role, setRole] =
+      createSignal<(typeof roles)[number]["value"]>("all");
     return (
-      <div className="w-72 rounded-card border border-border bg-surface p-3.5">
+      <div class="w-72 rounded-card border border-border bg-surface p-3.5">
         <Segmented
           label="Request role"
           size="sm"
-          value={role}
+          value={role()}
           options={roles}
           onValueChange={setRole}
         />

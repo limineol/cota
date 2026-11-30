@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal, For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { Hue } from "#lib/hue.ts";
 import {
   ErrorCauseDetail,
@@ -83,61 +83,64 @@ const causes: ReadonlyArray<Shape> = [
   },
 ];
 
-function Cause({ cause }: { cause: Shape }) {
-  const [open, setOpen] = useState(false);
+function Cause(props: { cause: Shape }) {
+  const [open, setOpen] = createSignal(false);
   return (
     <TableRow>
-      <TableCell className="w-full max-w-0 align-top">
-        <ErrorCauseTitle
-          {...(cause.message === undefined
-            ? {}
-            : { open, onClick: () => setOpen(!open) })}
-        >
-          {cause.headline}
-        </ErrorCauseTitle>
+      <TableCell class="w-full max-w-0 align-top">
+        {props.cause.message === undefined ? (
+          <ErrorCauseTitle>{props.cause.headline}</ErrorCauseTitle>
+        ) : (
+          <ErrorCauseTitle open={open()} onClick={() => setOpen(!open())}>
+            {props.cause.headline}
+          </ErrorCauseTitle>
+        )}
         <ErrorCauseFacts>
-          <ErrorCauseValue>{cause.provider}</ErrorCauseValue>
-          <ErrorCauseValue>{cause.model}</ErrorCauseValue>
-          <ErrorCauseFact>{cause.status}</ErrorCauseFact>
-          {cause.type === undefined ? null : (
-            <ErrorCauseFact>{cause.type}</ErrorCauseFact>
+          <ErrorCauseValue>{props.cause.provider}</ErrorCauseValue>
+          <ErrorCauseValue>{props.cause.model}</ErrorCauseValue>
+          <ErrorCauseFact>{props.cause.status}</ErrorCauseFact>
+          {props.cause.type === undefined ? null : (
+            <ErrorCauseFact>{props.cause.type}</ErrorCauseFact>
           )}
         </ErrorCauseFacts>
-        {open && cause.message !== undefined ? (
+        {open() && props.cause.message !== undefined ? (
           <ErrorCauseDetail>
-            <pre className="m-0 font-mono text-sm break-words whitespace-pre-wrap text-text-2">
-              {cause.message}
+            <pre class="m-0 font-mono text-sm break-words whitespace-pre-wrap text-text-2">
+              {props.cause.message}
             </pre>
           </ErrorCauseDetail>
         ) : null}
       </TableCell>
-      <TableCell className="align-top">
-        <span className="flex flex-wrap gap-x-3 text-text">
-          {cause.pools.map((pool) => (
-            <ErrorCauseValue
-              key={pool.name}
-              mark={<PoolMark hue={pool.hue} name={pool.name} />}
-            >
-              {pool.name}
-            </ErrorCauseValue>
-          ))}
+      <TableCell class="align-top">
+        <span class="flex flex-wrap gap-x-3 text-text">
+          <For each={props.cause.pools}>
+            {(pool) => (
+              <ErrorCauseValue
+                mark={<PoolMark hue={pool.hue} name={pool.name} />}
+              >
+                {pool.name}
+              </ErrorCauseValue>
+            )}
+          </For>
         </span>
         <TableSecondary>
-          <span className="flex flex-wrap gap-x-3">
-            {cause.clients.map((client) => (
-              <ErrorCauseValue key={client}>{client}</ErrorCauseValue>
-            ))}
+          <span class="flex flex-wrap gap-x-3">
+            <For each={props.cause.clients}>
+              {(client) => <ErrorCauseValue>{client}</ErrorCauseValue>}
+            </For>
           </span>
         </TableSecondary>
       </TableCell>
-      <TableCell numeric className="align-top">
-        {cause.requests}
+      <TableCell numeric class="align-top">
+        {props.cause.requests}
       </TableCell>
-      <TableCell numeric className="align-top">
-        {cause.last}
+      <TableCell numeric class="align-top">
+        {props.cause.last}
       </TableCell>
-      <TableCell className="align-top">
-        <ErrorCauseLatest render={<a href={`#${cause.id}`} />} />
+      <TableCell class="align-top">
+        <ErrorCauseLatest
+          render={(rendered) => <a {...rendered} href={`#${props.cause.id}`} />}
+        />
       </TableCell>
     </TableRow>
   );
@@ -145,7 +148,7 @@ function Cause({ cause }: { cause: Shape }) {
 
 function List() {
   return (
-    <div className="max-w-4xl rounded-card border bg-surface p-5">
+    <div class="max-w-4xl rounded-card border bg-surface p-5">
       <Table aria-label="Causes">
         <TableHeader>
           <TableRow>
@@ -158,14 +161,12 @@ function List() {
               Last seen
             </TableHead>
             <TableHead scope="col">
-              <span className="sr-only">Latest request</span>
+              <span class="sr-only">Latest request</span>
             </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {causes.map((cause) => (
-            <Cause key={cause.id} cause={cause} />
-          ))}
+          <For each={causes}>{(cause) => <Cause cause={cause} />}</For>
         </TableBody>
       </Table>
     </div>

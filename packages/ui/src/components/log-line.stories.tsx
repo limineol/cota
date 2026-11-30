@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { LogLine, LogLineMark, LogLinePrefix } from "./log-line.tsx";
 
 const meta = {
@@ -23,7 +23,7 @@ export const AsPrinted: Story = {
   render: (args) => (
     <LogLine
       {...args}
-      className="max-w-lg"
+      class="max-w-lg"
       caption="The terminal that runs the hub shows its log, or its container's log does."
     />
   ),
@@ -34,5 +34,5 @@ export const AsPrinted: Story = {
 
 export const Refused: Story = {
   args: { children: line, refused: true },
-  render: (args) => <LogLine {...args} className="max-w-lg" />,
+  render: (args) => <LogLine {...args} class="max-w-lg" />,
 };

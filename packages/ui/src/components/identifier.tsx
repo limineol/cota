@@ -1,25 +1,27 @@
-import { Check, Copy } from "lucide-react";
-import { type ComponentProps, useEffect, useState } from "react";
+import type { ComponentProps } from "@solidjs/web";
+import { createEffect, createSignal, omit } from "solid-js";
 import { cn } from "#lib/utils.ts";
 import { Button } from "./button.tsx";
+import { Check, Copy } from "./icons.tsx";
 
 const shownFor = 1600;
 
 /** An id in mono, as it is typed and copied, with a button that copies it; `label` names what it is. */
-function Identifier({
-  value,
-  label,
-  className,
-  ...props
-}: ComponentProps<"div"> & { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), shownFor);
-    return () => clearTimeout(timer);
-  }, [copied]);
+function Identifier(
+  props: ComponentProps<"div"> & { value: string; label: string },
+) {
+  const rest = omit(props, "value", "label", "class");
+  const [copied, setCopied] = createSignal(false);
+  createEffect(
+    () => copied(),
+    (isCopied) => {
+      if (!isCopied) return;
+      const timer = setTimeout(() => setCopied(false), shownFor);
+      return () => clearTimeout(timer);
+    },
+  );
   const copy = () => {
-    navigator.clipboard?.writeText(value).then(
+    navigator.clipboard?.writeText(props.value).then(
       () => setCopied(true),
       () => setCopied(false),
     );
@@ -27,21 +29,21 @@ function Identifier({
   return (
     <div
       data-slot="identifier"
-      className={cn("flex min-w-0 items-center gap-1 text-text-3", className)}
-      {...props}
+      class={cn("flex min-w-0 items-center gap-1 text-text-3", props.class)}
+      {...rest}
     >
-      <code className="min-w-0 font-mono text-sm wrap-anywhere">{value}</code>
+      <code class="min-w-0 font-mono text-sm wrap-anywhere">{props.value}</code>
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={`Copy the ${label}`}
-        title={`Copy the ${label}`}
+        aria-label={`Copy the ${props.label}`}
+        title={`Copy the ${props.label}`}
         onClick={copy}
       >
-        {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        {copied() ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
       </Button>
-      <span role="status" className="sr-only">
-        {copied ? `The ${label} is copied.` : ""}
+      <span role="status" class="sr-only">
+        {copied() ? `The ${props.label} is copied.` : ""}
       </span>
     </div>
   );

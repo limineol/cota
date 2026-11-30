@@ -1,11 +1,13 @@
 import { Button } from "@cota/ui/components/button";
+import { ChevronsDownUp, ChevronsUpDown } from "@cota/ui/components/icons";
 import { Toggles } from "@cota/ui/components/toggles";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@cota/ui/components/tooltip";
-import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { Dynamic } from "@solidjs/web";
+import { For } from "solid-js";
 import { counted } from "#shared/words.ts";
 import { type Expansion, type Hideable, hideable } from "./transcript.tsx";
 
@@ -21,47 +23,47 @@ const expansions = [
 ] as const;
 
 /** The toggles that choose what a transcript shows, each with how many rows it holds, and the buttons that open or close every row. */
-export function TranscriptControls({
-  counts,
-  hidden,
-  onHiddenChange,
-  onExpansion,
-}: {
+export function TranscriptControls(props: {
   readonly counts: Readonly<Record<Hideable, number>>;
   readonly hidden: ReadonlySet<Hideable>;
   readonly onHiddenChange: (switched: Hideable, hide: boolean) => void;
   readonly onExpansion: (expansion: Expansion) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <Toggles
         label="What the transcript shows"
-        pressed={hideable.filter((each) => !hidden.has(each))}
+        pressed={hideable.filter((each) => !props.hidden.has(each))}
         options={hideable.map((each) => ({
           value: each,
           label: labels[each],
-          count: counted(counts[each]),
+          count: counted(props.counts[each]),
         }))}
-        onPressedChange={(each, pressed) => onHiddenChange(each, !pressed)}
+        onPressedChange={(each, pressed) =>
+          props.onHiddenChange(each, !pressed)
+        }
       />
-      <div className="flex items-center gap-0.5">
-        {expansions.map(({ label, open, Icon }) => (
-          <Tooltip key={label}>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={label}
-                  onClick={() => onExpansion({ open })}
-                />
-              }
-            >
-              <Icon aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>{label}</TooltipContent>
-          </Tooltip>
-        ))}
+      <div class="flex items-center gap-0.5">
+        <For each={expansions}>
+          {(expansion) => (
+            <Tooltip>
+              <TooltipTrigger
+                render={(rendered) => (
+                  <Button
+                    {...rendered}
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={expansion.label}
+                    onClick={() => props.onExpansion({ open: expansion.open })}
+                  />
+                )}
+              >
+                <Dynamic component={expansion.Icon} aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{expansion.label}</TooltipContent>
+            </Tooltip>
+          )}
+        </For>
       </div>
     </div>
   );

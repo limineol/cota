@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { logoOf } from "./providers.tsx";
+import { logoOf } from "./logos.ts";
 
 describe("a provider's logo", () => {
   it("draws the logo of each provider the hub names that has one", () => {

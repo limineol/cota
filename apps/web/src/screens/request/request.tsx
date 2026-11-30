@@ -1,19 +1,20 @@
 import { BackLink } from "@cota/ui/components/back-link";
-import { Button } from "@cota/ui/components/button";
+import { buttonVariants } from "@cota/ui/components/button";
 import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
 import { Identifier } from "@cota/ui/components/identifier";
 import { Page } from "@cota/ui/components/page";
 import { PoolMark } from "@cota/ui/components/pool-mark";
 import { Skeleton } from "@cota/ui/components/skeleton";
 import { Tabs, TabsItem } from "@cota/ui/components/tabs";
+import type { JSX } from "@solidjs/web";
 import {
   Link,
   useNavigate,
   useParams,
   useSearch,
-} from "@tanstack/react-router";
+} from "@tanstack/solid-router";
 import { Predicate } from "effect";
-import { type ReactNode, useMemo } from "react";
+import { createMemo, For, Match, Repeat, Show, Switch } from "solid-js";
 import { poolHues } from "#shared/domain/hues.ts";
 import { rememberedList } from "#shared/last-list.ts";
 import { useNameOf } from "#shared/names.tsx";
@@ -43,42 +44,85 @@ export function Request() {
 
 const withoutSession = "request:";
 
-function Back({ answer }: { readonly answer: Inspected | undefined }) {
-  const session = answer?.request.session;
-  if (session === undefined || session.startsWith(withoutSession)) {
-    return (
-      <BackLink render={<Link to="/sessions" search={rememberedList()} />}>
-        Sessions
-      </BackLink>
-    );
-  }
+function Back(props: { readonly answer: Inspected | undefined }) {
+  const session = () => {
+    const id = props.answer?.request.session;
+    return id === undefined || id.startsWith(withoutSession) ? null : id;
+  };
   return (
-    <BackLink render={<Link to="/sessions/$session" params={{ session }} />}>
-      Session
-    </BackLink>
+    <Show
+      when={session()}
+      fallback={
+        <BackLink
+          render={(rendered) => (
+            <Link {...rendered} to="/sessions" search={rememberedList()} />
+          )}
+        >
+          Sessions
+        </BackLink>
+      }
+    >
+      {(id) => (
+        <BackLink
+          render={(rendered) => (
+            <Link
+              {...rendered}
+              to="/sessions/$session"
+              params={{ session: id() }}
+            />
+          )}
+        >
+          Session
+        </BackLink>
+      )}
+    </Show>
   );
 }
 
 function Loading() {
   return (
     <div role="status" aria-busy="true" aria-label="The request is loading">
-      <Skeleton className="mb-3 h-8 w-1/2" />
-      <Skeleton className="mb-3 w-1/3" />
-      <Skeleton className="mb-8 w-1/4" />
-      <div className="mb-10 grid grid-cols-2 gap-2.5 @3xl:grid-cols-5">
-        {Array.from({ length: 5 }, (_, at) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the tiles held are counted, not named
-          <Skeleton key={at} className="h-20 w-full" />
-        ))}
+      <Skeleton class="mb-3 h-8 w-1/2" />
+      <Skeleton class="mb-3 w-1/3" />
+      <Skeleton class="mb-8 w-1/4" />
+      <div class="mb-10 grid grid-cols-2 gap-2.5 @3xl:grid-cols-5">
+        <Repeat count={5}>{() => <Skeleton class="h-20 w-full" />}</Repeat>
       </div>
-      <Skeleton className="mb-6 h-9 w-full" />
-      <Skeleton className="h-64 w-full" />
+      <Skeleton class="mb-6 h-9 w-full" />
+      <Skeleton class="h-64 w-full" />
     </div>
+  );
+}
+
+function Missing(props: { readonly id: string }) {
+  return (
+    <Page class="@container">
+      <Back answer={undefined} />
+      <Empty class="my-12">
+        <EmptyTitle>There is no such request.</EmptyTitle>
+        <EmptyDescription>
+          The request log has no request with this id. It may have been
+          mistyped, or the request may be older than the log keeps.
+        </EmptyDescription>
+        <Identifier value={props.id} label="request id" class="my-2" />
+        <Link
+          to="/sessions"
+          search={rememberedList()}
+          data-slot="button"
+          class={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          Back to the sessions
+        </Link>
+      </Empty>
+    </Page>
   );
 }
 
 const isMissing = (error: unknown) =>
   Predicate.isTagged(error, "NoSuchRequestProblem");
+
+const countOf = (count: number | undefined) =>
+  count === undefined ? undefined : counted(count);
 
 /** A tab's link is the current page only when its query matches whole, not when it is part of the current one. */
 const exactly = { exact: true } as const;
@@ -120,60 +164,34 @@ const tabsOf = (answer: Inspected) => {
 };
 
 function RequestPage() {
-  const { id } = useParams({ from: "/requests/$id" });
+  const params = useParams({ from: "/requests/$id" });
   const search = useSearch({ from: "/requests/$id" });
   const navigate = useNavigate({ from: "/requests/$id" });
   const nameOf = useNameOf();
-  const inspected = useInspected(id);
+  const inspected = useInspected(() => params().id);
   const pools = usePoolList();
 
-  const poolList = pools.data?.pools;
-  const hues = useMemo(
-    () => poolHues((poolList ?? []).map((pool) => pool.id)),
-    [poolList],
+  const hues = createMemo(() =>
+    poolHues((pools.data?.pools ?? []).map((pool) => pool.id)),
   );
-  const glyphs = useMemo(
+  const glyphs = createMemo(
     () =>
       new Map(
-        (poolList ?? []).map((pool) => [pool.id, glyphOf(pool.provider)]),
+        (pools.data?.pools ?? []).map((pool) => [
+          pool.id,
+          glyphOf(pool.provider),
+        ]),
       ),
-    [poolList],
   );
-  const markOf = (pool: string): ReactNode => (
+  const markOf = (pool: string): JSX.Element => (
     <PoolMark
-      hue={hues.get(pool) ?? "neutral"}
+      hue={hues().get(pool) ?? "neutral"}
       name={nameOf("pool", pool)}
-      glyph={glyphs.get(pool)}
+      glyph={glyphs().get(pool)}
     />
   );
 
-  const answer = inspected.data;
-
-  if (inspected.isError && isMissing(inspected.error)) {
-    return (
-      <Page className="@container">
-        <Back answer={undefined} />
-        <Empty className="my-12">
-          <EmptyTitle>There is no such request.</EmptyTitle>
-          <EmptyDescription>
-            The request log has no request with this id. It may have been
-            mistyped, or the request may be older than the log keeps.
-          </EmptyDescription>
-          <Identifier value={id} label="request id" className="my-2" />
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={<Link to="/sessions" search={rememberedList()} />}
-          >
-            Back to the sessions
-          </Button>
-        </Empty>
-      </Page>
-    );
-  }
-
-  const hidden = new Set(search.hide ?? []);
+  const hidden = createMemo(() => new Set(search().hide ?? []));
   const switchHidden = (key: Hideable, hide: boolean) =>
     navigate({
       search: switched(key, hide),
@@ -182,114 +200,128 @@ function RequestPage() {
     });
 
   return (
-    <Page className="@container">
-      <Back answer={answer} />
-      {inspected.isError ? (
-        <Problem
-          title="The hub could not read this request."
-          error={inspected.error}
-          onRetry={() => inspected.refetch()}
-        />
-      ) : null}
-      {answer === undefined ? (
-        inspected.isError ? null : (
-          <Loading />
-        )
-      ) : (
-        <Inspector
-          answer={answer}
-          asked={search.tab}
-          hidden={hidden}
-          onHiddenChange={switchHidden}
-          markOf={markOf}
-        />
-      )}
-    </Page>
+    <Show
+      when={!(inspected.isError && isMissing(inspected.error))}
+      fallback={<Missing id={params().id} />}
+    >
+      <Page class="@container">
+        <Back answer={inspected.data} />
+        <Show when={inspected.isError}>
+          <Problem
+            title="The hub could not read this request."
+            error={inspected.error}
+            onRetry={() => inspected.refetch()}
+          />
+        </Show>
+        <Show
+          when={inspected.data}
+          fallback={inspected.isError ? null : <Loading />}
+        >
+          {(answer) => (
+            <Inspector
+              answer={answer()}
+              asked={search().tab}
+              hidden={hidden()}
+              onHiddenChange={switchHidden}
+              markOf={markOf}
+            />
+          )}
+        </Show>
+      </Page>
+    </Show>
   );
 }
 
-function Inspector({
-  answer,
-  asked,
-  hidden,
-  onHiddenChange,
-  markOf,
-}: {
+function Inspector(props: {
   readonly answer: Inspected;
   readonly asked: Tab | undefined;
   readonly hidden: ReadonlySet<Hideable>;
   readonly onHiddenChange: (switched: Hideable, hide: boolean) => void;
-  readonly markOf: (pool: string) => ReactNode;
+  readonly markOf: (pool: string) => JSX.Element;
 }) {
-  const { request } = answer;
-  const tabs = tabsOf(answer);
-  const fallback: Tab = failed(request) ? "error" : "output";
-  const tab =
-    tabs.some((each) => each.tab === asked) && asked !== undefined
+  const request = () => props.answer.request;
+  const tabs = createMemo(() => tabsOf(props.answer));
+  const fallback = (): Tab => (failed(request()) ? "error" : "output");
+  const tab = () => {
+    const asked = props.asked;
+    return asked !== undefined && tabs().some((each) => each.tab === asked)
       ? asked
-      : fallback;
-  const input =
-    answer.system === null && answer.input === null
+      : fallback();
+  };
+  const input = () =>
+    props.answer.system === null && props.answer.input === null
       ? null
-      : [...(answer.system ?? []), ...(answer.input ?? [])];
+      : [...(props.answer.system ?? []), ...(props.answer.input ?? [])];
 
   return (
     <>
-      <Header answer={answer} markOf={markOf} />
-      <Figures request={request} />
-      <Tabs aria-label="What the request holds" className="mb-6">
-        {tabs.map((each) => (
-          <TabsItem
-            key={each.tab}
-            current={each.tab === tab}
-            {...(each.count === undefined
-              ? {}
-              : { count: counted(each.count) })}
-            render={
-              <Link
-                to="/requests/$id"
-                params={{ id: request.id }}
-                search={({ tab: _tab, ...rest }) =>
-                  each.tab === fallback ? rest : { ...rest, tab: each.tab }
-                }
-                activeOptions={exactly}
-                replace
-                resetScroll={false}
-              />
-            }
-          >
-            {tabNames[each.tab]}
-          </TabsItem>
-        ))}
+      <Header answer={props.answer} markOf={props.markOf} />
+      <Figures request={request()} />
+      <Tabs aria-label="What the request holds" class="mb-6">
+        <For each={tabs()} keyed={(each) => each.tab}>
+          {(each) => (
+            <TabsItem
+              current={each().tab === tab()}
+              count={countOf(each().count)}
+              render={(rendered) => (
+                <Link
+                  {...rendered}
+                  to="/requests/$id"
+                  params={{ id: request().id }}
+                  search={({ tab: _tab, ...rest }) =>
+                    each().tab === fallback()
+                      ? rest
+                      : { ...rest, tab: each().tab }
+                  }
+                  activeOptions={exactly}
+                  replace
+                  resetScroll={false}
+                />
+              )}
+            >
+              {tabNames[each().tab]}
+            </TabsItem>
+          )}
+        </For>
       </Tabs>
-      <section aria-label={tabNames[tab]} className="min-w-0">
-        {tab === "error" ? <ErrorPanel request={request} /> : null}
-        {tab === "output" ? (
-          <Conversation
-            key="output"
-            part="output"
-            entries={answer.output}
-            request={request}
-            cutCharacters={answer.cutCharacters}
-            hidden={hidden}
-            onHiddenChange={onHiddenChange}
-          />
-        ) : null}
-        {tab === "input" ? (
-          <Conversation
-            key="input"
-            part="input"
-            entries={input}
-            request={request}
-            cutCharacters={answer.cutCharacters}
-            hidden={hidden}
-            onHiddenChange={onHiddenChange}
-          />
-        ) : null}
-        {tab === "tools" ? <ToolsPanel answer={answer} /> : null}
-        {tab === "params" ? <ParamsPanel answer={answer} /> : null}
-        {tab === "metadata" ? <MetadataPanel request={request} /> : null}
-        {tab === "usage" ? <UsagePanel request={request} /> : null}
+      <section aria-label={tabNames[tab()]} class="min-w-0">
+        <Switch>
+          <Match when={tab() === "error"}>
+            <ErrorPanel request={request()} />
+          </Match>
+          <Match when={tab() === "output"}>
+            <Conversation
+              part="output"
+              entries={props.answer.output}
+              request={request()}
+              cutCharacters={props.answer.cutCharacters}
+              hidden={props.hidden}
+              onHiddenChange={props.onHiddenChange}
+            />
+          </Match>
+          <Match when={tab() === "input"}>
+            <Conversation
+              part="input"
+              entries={input()}
+              request={request()}
+              cutCharacters={props.answer.cutCharacters}
+              hidden={props.hidden}
+              onHiddenChange={props.onHiddenChange}
+            />
+          </Match>
+          <Match when={tab() === "tools"}>
+            <ToolsPanel answer={props.answer} />
+          </Match>
+          <Match when={tab() === "params"}>
+            <ParamsPanel answer={props.answer} />
+          </Match>
+          <Match when={tab() === "metadata"}>
+            <MetadataPanel request={request()} />
+          </Match>
+          <Match when={tab() === "usage"}>
+            <UsagePanel request={request()} />
+          </Match>
+        </Switch>
       </section>
     </>
   );

@@ -1,4 +1,4 @@
-import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/solid-router";
 
 function SignedIn() {
   return <Navigate to="/" replace />;

@@ -1,8 +1,9 @@
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
+import type { ComponentProps } from "@solidjs/web";
 import { cva, type VariantProps } from "class-variance-authority";
+import { omit } from "solid-js";
 import { cn } from "#lib/utils.ts";
 
-const buttonVariants = cva(
+const variants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-control border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-state outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
@@ -29,17 +30,25 @@ const buttonVariants = cva(
   },
 );
 
-function Button({
-  className,
-  variant = "default",
-  size = "default",
-  ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+/** A button's classes, merged so a variant's border and colour win over the base's, for a link drawn as a button. */
+const buttonVariants = (
+  asked: VariantProps<typeof variants>,
+  ...more: Parameters<typeof cn>
+) => cn(variants(asked), ...more);
+
+function Button(
+  props: ComponentProps<"button"> & VariantProps<typeof variants>,
+) {
+  const rest = omit(props, "class", "variant", "size");
   return (
-    <ButtonPrimitive
+    <button
+      type="button"
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
+      class={buttonVariants(
+        { variant: props.variant ?? "default", size: props.size ?? "default" },
+        props.class,
+      )}
+      {...rest}
     />
   );
 }

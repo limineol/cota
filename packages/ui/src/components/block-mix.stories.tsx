@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { BlockMix, type MixPart } from "./block-mix.tsx";
 
 const tokens: ReadonlyArray<MixPart> = [
@@ -47,7 +47,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="max-w-3xl rounded-card border bg-surface p-4">
+      <div class="max-w-3xl rounded-card border bg-surface p-4">
         <Story />
       </div>
     ),
@@ -118,7 +118,7 @@ export const Empty: Story = {
 export const Narrow: Story = {
   decorators: [
     (Story) => (
-      <div className="w-72">
+      <div class="w-72">
         <Story />
       </div>
     ),

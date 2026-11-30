@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { PoolMark } from "./pool-mark.tsx";
 import { Switcher, SwitcherItem } from "./switcher.tsx";
 
@@ -23,12 +24,14 @@ export const Pools: Story = {
       <SwitcherItem href="#all" current>
         All pools
       </SwitcherItem>
-      {pools.map((pool) => (
-        <SwitcherItem key={pool.id} href={`#${pool.id}`} current={false}>
-          <PoolMark hue={pool.hue} name={pool.id} />
-          {pool.id}
-        </SwitcherItem>
-      ))}
+      <For each={pools}>
+        {(pool) => (
+          <SwitcherItem href={`#${pool.id}`} current={false}>
+            <PoolMark hue={pool.hue} name={pool.id} />
+            {pool.id}
+          </SwitcherItem>
+        )}
+      </For>
     </Switcher>
   ),
   play: async ({ canvas }) => {
@@ -45,7 +48,7 @@ export const Narrow: Story = {
   ...Pools,
   decorators: [
     (Story) => (
-      <div className="w-60">
+      <div class="w-60">
         <Story />
       </div>
     ),

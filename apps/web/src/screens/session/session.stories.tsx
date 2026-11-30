@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
 type Canvas = ReturnType<typeof within>;
 type UserEvent = Parameters<NonNullable<Story["play"]>>[0]["userEvent"];

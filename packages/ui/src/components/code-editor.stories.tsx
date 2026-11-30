@@ -1,7 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Play } from "lucide-react";
-import { useState } from "react";
+import { createSignal } from "solid-js";
 import { expect, fn } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "./button.tsx";
 import {
   CodeEditor,
@@ -11,6 +10,7 @@ import {
   type CodePiece,
   Kbd,
 } from "./code-editor.tsx";
+import { Play } from "./icons.tsx";
 
 const keywords = new Set(["select", "from", "where", "group", "by", "order"]);
 
@@ -38,29 +38,23 @@ WHERE started_at > today() AND outcome = 'error'
 GROUP BY pool
 ORDER BY requests DESC`;
 
-function Editor({
-  initial,
-  onRun,
-}: {
-  initial: string;
-  onRun: (sql: string) => void;
-}) {
-  const [value, setValue] = useState(initial);
+function Editor(props: { initial: string; onRun: (sql: string) => void }) {
+  const [value, setValue] = createSignal(() => props.initial);
   return (
-    <CodeEditorPanel className="max-w-3xl">
+    <CodeEditorPanel class="max-w-3xl">
       <CodeEditor
         aria-label="SQL"
-        value={value}
-        pieces={piecesOf(value)}
+        value={value()}
+        pieces={piecesOf(value())}
         onValueChange={setValue}
-        onRun={() => onRun(value)}
+        onRun={() => props.onRun(value())}
       />
       <CodeEditorBar>
-        <Button size="sm" onClick={() => onRun(value)}>
+        <Button size="sm" onClick={() => props.onRun(value())}>
           <Play aria-hidden="true" />
           Run <Kbd>⌘↵</Kbd>
         </Button>
-        <CodeEditorStatus>{value.split("\n").length} lines</CodeEditorStatus>
+        <CodeEditorStatus>{value().split("\n").length} lines</CodeEditorStatus>
       </CodeEditorBar>
     </CodeEditorPanel>
   );

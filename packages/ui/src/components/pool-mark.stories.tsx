@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { Hue } from "#lib/hue.ts";
 import { PoolMark } from "./pool-mark.tsx";
 
@@ -24,13 +25,8 @@ const pools: ReadonlyArray<{ hue: Hue; name: string }> = [
   { hue: "neutral", name: "lab" },
 ];
 
-const ring = (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 16 16"
-    fill="currentColor"
-    focusable="false"
-  >
+const ring = () => (
+  <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
     <path d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />
   </svg>
 );
@@ -39,37 +35,40 @@ export const Initial: Story = {};
 
 export const EveryHue: Story = {
   render: () => (
-    <ul className="flex flex-col gap-2 text-base">
-      {pools.map((pool) => (
-        <li key={pool.name} className="flex items-center gap-2">
-          <PoolMark hue={pool.hue} name={pool.name} />
-          {pool.name}
-        </li>
-      ))}
+    <ul class="flex flex-col gap-2 text-base">
+      <For each={pools}>
+        {(pool) => (
+          <li class="flex items-center gap-2">
+            <PoolMark hue={pool.hue} name={pool.name} />
+            {pool.name}
+          </li>
+        )}
+      </For>
     </ul>
   ),
 };
 
 export const WithAGlyph: Story = {
-  args: { glyph: ring },
   render: (args) => (
-    <div className="flex items-center gap-3">
-      {pools.slice(0, 3).map((pool) => (
-        <PoolMark
-          key={pool.name}
-          {...args}
-          hue={pool.hue}
-          name={pool.name}
-          size="md"
-        />
-      ))}
+    <div class="flex items-center gap-3">
+      <For each={pools.slice(0, 3)}>
+        {(pool) => (
+          <PoolMark
+            {...args}
+            hue={pool.hue}
+            name={pool.name}
+            glyph={ring()}
+            size="md"
+          />
+        )}
+      </For>
     </div>
   ),
 };
 
 export const Sizes: Story = {
   render: (args) => (
-    <div className="flex items-center gap-3">
+    <div class="flex items-center gap-3">
       <PoolMark {...args} />
       <PoolMark {...args} size="md" />
     </div>

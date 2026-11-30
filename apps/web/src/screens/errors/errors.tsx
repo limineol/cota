@@ -1,5 +1,6 @@
-import { Button } from "@cota/ui/components/button";
+import { Button, buttonVariants } from "@cota/ui/components/button";
 import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
+import { ArrowUpRight, X } from "@cota/ui/components/icons";
 import {
   ListPanel,
   ListPanelBody,
@@ -18,9 +19,8 @@ import { PoolMark } from "@cota/ui/components/pool-mark";
 import { Segmented } from "@cota/ui/components/segmented";
 import { Skeleton } from "@cota/ui/components/skeleton";
 import { Table, TableBody } from "@cota/ui/components/table";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowUpRight, X } from "lucide-react";
-import { type ReactNode, useMemo } from "react";
+import { Link, useNavigate, useSearch } from "@tanstack/solid-router";
+import { createMemo, For, Match, Repeat, Show, Switch } from "solid-js";
 import { poolHues } from "#shared/domain/hues.ts";
 import { ValuesFilter } from "#shared/filter.tsx";
 import { useLogBegins } from "#shared/log-begins.ts";
@@ -35,6 +35,7 @@ import {
   rangeTitle,
   startOf,
 } from "#shared/range.ts";
+import type { SessionsSearch } from "#shared/sessions-search.ts";
 import { counted, plural } from "#shared/words.ts";
 import {
   CauseItem,
@@ -90,43 +91,47 @@ function ErrorsPage() {
   const now = useNow();
   const nameOf = useNameOf();
 
-  const range: Range = search.range ?? defaultRange;
-  const outcome: Failure = search.outcome ?? "error";
-  const chosen: Chosen = {
-    pool: search.pool ?? [],
-    provider: search.provider ?? [],
-    model: search.model ?? [],
-    client: search.client ?? [],
-  };
-  const someChosen = filtered.some((dimension) => chosen[dimension].length > 0);
+  const range = (): Range => search().range ?? defaultRange;
+  const outcome = (): Failure => search().outcome ?? "error";
+  const chosen = createMemo(
+    (): Chosen => ({
+      pool: search().pool ?? [],
+      provider: search().provider ?? [],
+      model: search().model ?? [],
+      client: search().client ?? [],
+    }),
+  );
+  const someChosen = () =>
+    filtered.some((dimension) => chosen()[dimension].length > 0);
 
-  const log = useLogBegins(range === "all");
-  const first = range === "all" ? log.data : undefined;
-  const start = startOf(range, first);
-  const emptyLog = range === "all" && first === null;
-  const list = useErrors({ chosen, outcome }, start);
-  const facets = useFacets({ chosen, outcome }, start);
+  const log = useLogBegins(() => range() === "all");
+  const first = () => (range() === "all" ? log.data : undefined);
+  const start = createMemo(() => startOf(range(), first()));
+  const emptyLog = () => range() === "all" && first() === null;
+  const selection = () => ({ chosen: chosen(), outcome: outcome() });
+  const list = useErrors(selection, start);
+  const facets = useFacets(selection, start);
   const pools = usePoolList();
 
-  const poolList = pools.data?.pools;
-  const hues = useMemo(
-    () => poolHues((poolList ?? []).map((pool) => pool.id)),
-    [poolList],
+  const hues = createMemo(() =>
+    poolHues((pools.data?.pools ?? []).map((pool) => pool.id)),
   );
-  const glyphs = useMemo(
+  const providers = createMemo(
     () =>
       new Map(
-        (poolList ?? []).map((pool) => [pool.id, glyphOf(pool.provider)]),
+        (pools.data?.pools ?? []).map((pool) => [pool.id, pool.provider]),
       ),
-    [poolList],
   );
-  const markOf = (pool: string): ReactNode => (
-    <PoolMark
-      hue={hues.get(pool) ?? "neutral"}
-      name={nameOf("pool", pool)}
-      glyph={glyphs.get(pool)}
-    />
-  );
+  const markOf = (pool: string) => {
+    const provider = providers().get(pool);
+    return (
+      <PoolMark
+        hue={hues().get(pool) ?? "neutral"}
+        name={nameOf("pool", pool)}
+        glyph={provider === undefined ? undefined : glyphOf(provider)}
+      />
+    );
+  };
   const valueName = (dimension: Filtered) => (value: string) =>
     dimension === "provider" ? value : nameOf(dimension, value);
 
@@ -158,114 +163,49 @@ function ErrorsPage() {
       next === "error" ? rest : { ...rest, outcome: next },
     );
 
-  const answer = list.data;
-  const failed = list.isError && answer === undefined;
-
-  const description = () => {
-    if (emptyLog) return "The request log is empty";
-    if (answer === undefined) {
-      return failed ? (
-        rangeTitle[range]
-      ) : (
-        <Skeleton className="inline-block w-64 align-middle" />
-      );
-    }
-    if (answer.requests === 0) return rangeTitle[range];
-    return `${plural(answer.requests, failedRequest[outcome])} ${during[range]}, of ${plural(answer.distinctGroups, "cause")}`;
+  const sessionsWithErrors = (): SessionsSearch => {
+    const shown = range();
+    return { outcome: "error", ...(shown === "7d" ? {} : { range: shown }) };
   };
 
-  const body = () => {
-    if (failed) {
-      return (
-        <Problem
-          inside
-          title="The hub could not read the errors."
-          error={list.error}
-          onRetry={() => list.refetch()}
-        />
-      );
-    }
-    if (emptyLog) {
-      return (
-        <Empty>
-          <EmptyTitle>The request log is empty.</EmptyTitle>
-          <EmptyDescription>
-            No client has sent a request through this hub yet.
-          </EmptyDescription>
-        </Empty>
-      );
-    }
+  const failed = () => list.isError && list.data === undefined;
+
+  const description = () => {
+    const answer = list.data;
+    if (emptyLog()) return "The request log is empty";
     if (answer === undefined) {
-      return (
-        <Table aria-label="Causes loading">
-          <CausesHead />
-          <TableBody>
-            {Array.from({ length: skeletonRows }, (_, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have nothing else to tell them apart
-              <CauseSkeleton key={index} />
-            ))}
-          </TableBody>
-        </Table>
+      return failed() ? (
+        rangeTitle[range()]
+      ) : (
+        <Skeleton class="inline-block w-64 align-middle" />
       );
     }
-    if (answer.groups.length === 0) {
-      return (
-        <Empty>
-          <EmptyTitle>
-            {noneOf[outcome]} {during[range]}
-            {someChosen ? " under these filters" : ""}.
-          </EmptyTitle>
-        </Empty>
-      );
-    }
-    return (
-      <Table aria-label="Causes">
-        <CausesHead />
-        <TableBody>
-          {answer.groups.map((cause) => (
-            <CauseItem
-              key={cause.latestRequest}
-              cause={cause}
-              now={now}
-              markOf={markOf}
-              onFilter={(dimension, value) => toggle(dimension, value, true)}
-            />
-          ))}
-        </TableBody>
-      </Table>
-    );
+    if (answer.requests === 0) return rangeTitle[range()];
+    return `${plural(answer.requests, failedRequest[outcome()])} ${during[range()]}, of ${plural(answer.distinctGroups, "cause")}`;
   };
 
   return (
-    <Page className="@container">
+    <Page class="@container">
       <PageHeader>
         <div>
           <PageTitle>Errors</PageTitle>
           <PageDescription>{description()}</PageDescription>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {outcome === "error" ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/sessions"
-                  search={{
-                    outcome: "error",
-                    ...(range === "7d" ? {} : { range }),
-                  }}
-                />
-              }
+        <div class="flex flex-wrap items-center gap-3">
+          <Show when={outcome() === "error"}>
+            <Link
+              data-slot="button"
+              class={buttonVariants({ variant: "ghost", size: "sm" })}
+              to="/sessions"
+              search={sessionsWithErrors()}
             >
               Sessions with errors <ArrowUpRight aria-hidden="true" />
-            </Button>
-          ) : null}
+            </Link>
+          </Show>
           <Segmented
             label="Time range"
             size="sm"
-            value={range}
+            value={range()}
             options={rangeOptions}
             onValueChange={chooseRange}
           />
@@ -277,49 +217,121 @@ function ErrorsPage() {
           <Segmented
             label="Outcome"
             size="sm"
-            value={outcome}
+            value={outcome()}
             options={outcomes}
             onValueChange={chooseOutcome}
           />
           <ListPanelFilters
             end={
-              someChosen ? (
+              someChosen() ? (
                 <Button variant="ghost" size="sm" onClick={reset}>
                   Reset <X aria-hidden="true" />
                 </Button>
               ) : null
             }
           >
-            {filtered.map((dimension) => (
-              <ValuesFilter
-                key={dimension}
-                label={dimensionName[dimension]}
-                values={emptyLog ? [] : facets.data?.[dimension]}
-                failed={facets.isError}
-                chosen={chosen[dimension]}
-                nameOf={valueName(dimension)}
-                markOf={dimension === "pool" ? markOf : undefined}
-                onToggle={(value, on) => toggle(dimension, value, on)}
-              />
-            ))}
+            <For each={filtered}>
+              {(dimension) => (
+                <ValuesFilter
+                  label={dimensionName[dimension]}
+                  values={emptyLog() ? [] : facets.data?.[dimension]}
+                  failed={facets.isError}
+                  chosen={chosen()[dimension]}
+                  nameOf={valueName(dimension)}
+                  markOf={dimension === "pool" ? markOf : undefined}
+                  onToggle={(value, on) => toggle(dimension, value, on)}
+                />
+              )}
+            </For>
           </ListPanelFilters>
         </ListPanelHead>
 
-        <ListPanelBody stale={list.isPlaceholderData}>{body()}</ListPanelBody>
+        <ListPanelBody stale={list.isPlaceholderData}>
+          <Switch
+            fallback={
+              <Table aria-label="Causes">
+                <CausesHead />
+                <TableBody>
+                  <For
+                    each={list.data?.groups ?? []}
+                    keyed={(cause) => cause.latestRequest}
+                  >
+                    {(cause) => (
+                      <CauseItem
+                        cause={cause()}
+                        now={now()}
+                        markOf={markOf}
+                        onFilter={(dimension, value) =>
+                          toggle(dimension, value, true)
+                        }
+                      />
+                    )}
+                  </For>
+                </TableBody>
+              </Table>
+            }
+          >
+            <Match when={failed()}>
+              <Problem
+                inside
+                title="The hub could not read the errors."
+                error={list.error}
+                onRetry={() => list.refetch()}
+              />
+            </Match>
+            <Match when={emptyLog()}>
+              <Empty>
+                <EmptyTitle>The request log is empty.</EmptyTitle>
+                <EmptyDescription>
+                  No client has sent a request through this hub yet.
+                </EmptyDescription>
+              </Empty>
+            </Match>
+            <Match when={list.data === undefined}>
+              <Table aria-label="Causes loading">
+                <CausesHead />
+                <TableBody>
+                  <Repeat count={skeletonRows}>
+                    {() => <CauseSkeleton />}
+                  </Repeat>
+                </TableBody>
+              </Table>
+            </Match>
+            <Match when={list.data?.groups.length === 0}>
+              <Empty>
+                <EmptyTitle>
+                  {noneOf[outcome()]} {during[range()]}
+                  {someChosen() ? " under these filters" : ""}.
+                </EmptyTitle>
+              </Empty>
+            </Match>
+          </Switch>
+        </ListPanelBody>
 
-        {answer !== undefined && answer.groups.length > 0 ? (
-          <ListPanelFoot>
-            {answer.distinctGroups > answer.groups.length ? (
-              <Note>
-                The {counted(answer.groups.length)} latest causes are shown, of{" "}
-                {counted(answer.distinctGroups)}. Narrow the range or the
-                filters to see the rest.
-              </Note>
-            ) : (
-              <span>{plural(answer.groups.length, "cause")}</span>
-            )}
-          </ListPanelFoot>
-        ) : null}
+        <Show
+          when={
+            list.data !== undefined && list.data.groups.length > 0
+              ? list.data
+              : undefined
+          }
+        >
+          {(answer) => (
+            <ListPanelFoot>
+              <Show
+                when={answer().distinctGroups > answer().groups.length}
+                fallback={
+                  <span>{plural(answer().groups.length, "cause")}</span>
+                }
+              >
+                <Note>
+                  The {counted(answer().groups.length)} latest causes are shown,
+                  of {counted(answer().distinctGroups)}. Narrow the range or the
+                  filters to see the rest.
+                </Note>
+              </Show>
+            </ListPanelFoot>
+          )}
+        </Show>
       </ListPanel>
     </Page>
   );

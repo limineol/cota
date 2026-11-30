@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal, For, Show } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Chip, Chips, ChipsClear } from "./chip.tsx";
 import { PoolMark } from "./pool-mark.tsx";
 
@@ -13,22 +13,29 @@ const chosen = [
 
 function Chosen() {
   const [left, setLeft] =
-    useState<ReadonlyArray<(typeof chosen)[number]>>(chosen);
-  if (left.length === 0) return <p className="text-text-3">No filters.</p>;
+    createSignal<ReadonlyArray<(typeof chosen)[number]>>(chosen);
   return (
-    <Chips aria-label="Filters chosen">
-      {left.map((each) => (
-        <Chip
-          key={`${each.dimension}:${each.value}`}
-          dimension={each.dimension}
-          onClick={() => setLeft(left.filter((other) => other !== each))}
-        >
-          {"hue" in each ? <PoolMark hue={each.hue} name={each.value} /> : null}
-          <span className="truncate">{each.value}</span>
-        </Chip>
-      ))}
-      <ChipsClear onClick={() => setLeft([])}>Clear</ChipsClear>
-    </Chips>
+    <Show
+      when={left().length > 0}
+      fallback={<p class="text-text-3">No filters.</p>}
+    >
+      <Chips aria-label="Filters chosen">
+        <For each={left()}>
+          {(each) => (
+            <Chip
+              dimension={each.dimension}
+              onClick={() => setLeft(left().filter((other) => other !== each))}
+            >
+              {"hue" in each ? (
+                <PoolMark hue={each.hue} name={each.value} />
+              ) : null}
+              <span class="truncate">{each.value}</span>
+            </Chip>
+          )}
+        </For>
+        <ChipsClear onClick={() => setLeft([])}>Clear</ChipsClear>
+      </Chips>
+    </Show>
   );
 }
 
@@ -57,7 +64,7 @@ export const Filters: Story = {
 export const ALongValue: Story = {
   decorators: [
     (Story) => (
-      <div className="w-64">
+      <div class="w-64">
         <Story />
       </div>
     ),
@@ -65,7 +72,7 @@ export const ALongValue: Story = {
   render: () => (
     <Chips>
       <Chip dimension="Project">
-        <span className="truncate">
+        <span class="truncate">
           acme/a-repository-whose-name-runs-past-the-chip
         </span>
       </Chip>

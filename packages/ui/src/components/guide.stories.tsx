@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "./button.tsx";
 import { Card } from "./card.tsx";
 import { Guide, GuideLead, GuideTitle, GuideWords } from "./guide.tsx";
@@ -25,9 +25,9 @@ const guide = (
       </GuideLead>
     </GuideWords>
     <Card>
-      <form className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="guide-code">Setup code</Label>
+      <form class="flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+          <Label for="guide-code">Setup code</Label>
           <Input id="guide-code" />
         </div>
         <Button type="submit">Set up the hub</Button>
