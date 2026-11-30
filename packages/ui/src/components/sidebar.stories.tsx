@@ -1,4 +1,7 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { createSignal } from "solid-js";
+import { expect, waitFor, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { Button } from "./button.tsx";
 import {
   LayoutGrid,
   LogOut,
@@ -6,10 +9,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-} from "lucide-react";
-import { useState } from "react";
-import { expect, waitFor, within } from "storybook/test";
-import { Button } from "./button.tsx";
+} from "./icons.tsx";
 import { Page, PageTitle } from "./page.tsx";
 import {
   Sidebar,
@@ -24,13 +24,7 @@ import {
   SkipLink,
 } from "./sidebar.tsx";
 
-function Navigation({
-  collapsed,
-  onToggle,
-}: {
-  collapsed: boolean;
-  onToggle?: () => void;
-}) {
+function Navigation(props: { collapsed: boolean; onToggle?: () => void }) {
   return (
     <>
       <SidebarBrand>Cota</SidebarBrand>
@@ -39,21 +33,25 @@ function Navigation({
         label="Search"
         shortcut="⌘K"
         aria-keyshortcuts="Meta+K"
-        className="mt-3"
+        class="mt-3"
       />
       <SidebarNav aria-label="Primary">
         <SidebarItem
-          render={<a href="#overview" aria-current="page" />}
+          render={(rendered) => (
+            <a {...rendered} href="#overview" aria-current="page" />
+          )}
           icon={<LayoutGrid />}
           label="Overview"
         />
       </SidebarNav>
       <SidebarFooter>
-        {onToggle === undefined ? null : (
+        {props.onToggle === undefined ? null : (
           <SidebarItem
-            icon={collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
-            onClick={onToggle}
+            icon={props.collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            label={
+              props.collapsed ? "Expand the sidebar" : "Collapse the sidebar"
+            }
+            onClick={() => props.onToggle?.()}
           />
         )}
         <SidebarItem icon={<LogOut />} label="Sign out" />
@@ -62,30 +60,37 @@ function Navigation({
   );
 }
 
-function Shell({ initiallyCollapsed }: { initiallyCollapsed: boolean }) {
-  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
-  const [drawer, setDrawer] = useState(false);
+function Shell(props: { initiallyCollapsed: boolean }) {
+  const [collapsed, setCollapsed] = createSignal(
+    () => props.initiallyCollapsed,
+  );
+  const [drawer, setDrawer] = createSignal(false);
   return (
     <SidebarLayout>
       <SkipLink href="#main">Skip to content</SkipLink>
       <SidebarTopBar>
         <SidebarDrawer
-          open={drawer}
+          open={drawer()}
           onOpenChange={setDrawer}
           title="Navigation"
-          trigger={
-            <Button variant="ghost" size="icon" aria-label="Open navigation">
+          trigger={(rendered) => (
+            <Button
+              {...rendered}
+              variant="ghost"
+              size="icon"
+              aria-label="Open navigation"
+            >
               <Menu />
             </Button>
-          }
+          )}
         >
           <Navigation collapsed={false} />
         </SidebarDrawer>
         <SidebarBrand>Cota</SidebarBrand>
       </SidebarTopBar>
-      <Sidebar collapsed={collapsed}>
+      <Sidebar collapsed={collapsed()}>
         <Navigation
-          collapsed={collapsed}
+          collapsed={collapsed()}
           onToggle={() => setCollapsed((value) => !value)}
         />
       </Sidebar>

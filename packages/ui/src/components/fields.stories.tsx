@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Field, FieldGroup, FieldNone, Fields } from "./fields.tsx";
 
 const meta = {
@@ -12,7 +12,7 @@ type Story = StoryObj<typeof meta>;
 
 export const TwoGroups: Story = {
   render: () => (
-    <div className="@container">
+    <div class="@container">
       <Fields>
         <FieldGroup title="Where it went">
           <Field name="Pool">work</Field>

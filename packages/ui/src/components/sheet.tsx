@@ -1,40 +1,67 @@
-import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
+import {
+  type DialogContentProps,
+  type DialogRootProps,
+  type DialogTitleProps,
+  type DialogTriggerProps,
+  Dialog as SheetPrimitive,
+} from "@kobalte/core/dialog";
+import type { PolymorphicProps } from "@kobalte/core/polymorphic";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+import { type Render, Rendering } from "#lib/render.tsx";
 import { cn } from "#lib/utils.ts";
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
+function Sheet(props: DialogRootProps) {
+  return <SheetPrimitive {...props} />;
 }
 
-function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
+function SheetTrigger(
+  props: Omit<JSX.ButtonHTMLAttributes<HTMLElement>, keyof DialogTriggerProps> &
+    DialogTriggerProps<HTMLElement> & { render?: Render | undefined },
+) {
+  const rest = omit(props, "render");
+  return (
+    <SheetPrimitive.Trigger
+      as={Rendering}
+      tag="button"
+      render={props.render}
+      type={props.render === undefined ? "button" : undefined}
+      data-slot="sheet-trigger"
+      {...rest}
+    />
+  );
 }
 
 /** A panel that slides in from the left over a scrim, holding focus until it closes. */
-function SheetContent({ className, ...props }: SheetPrimitive.Popup.Props) {
+function SheetContent(
+  props: PolymorphicProps<"div", DialogContentProps<"div">>,
+) {
+  const rest = omit(props, "class");
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Backdrop
+      <SheetPrimitive.Overlay
         data-slot="sheet-overlay"
-        className="fixed inset-0 z-40 bg-bg/70 transition-state data-ending-style:opacity-0 data-starting-style:opacity-0"
+        class="fixed inset-0 z-40 bg-bg/70 data-expanded:animate-in data-expanded:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
       />
-      <SheetPrimitive.Popup
+      <SheetPrimitive.Content
         data-slot="sheet-content"
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[min(280px,84vw)] flex-col border-r border-border-strong bg-rail text-text-2 transition-move outline-none data-ending-style:-translate-x-full data-starting-style:-translate-x-full",
-          className,
+        class={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-[min(280px,84vw)] flex-col border-r border-border-strong bg-rail text-text-2 outline-none data-expanded:animate-in data-expanded:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left",
+          props.class,
         )}
-        {...props}
+        {...rest}
       />
     </SheetPrimitive.Portal>
   );
 }
 
-function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
+function SheetTitle(props: PolymorphicProps<"h2", DialogTitleProps<"h2">>) {
+  const rest = omit(props, "class");
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("text-base font-medium text-text", className)}
-      {...props}
+      class={cn("text-base font-medium text-text", props.class)}
+      {...rest}
     />
   );
 }

@@ -1,22 +1,16 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Checkbox } from "./checkbox.tsx";
 
-function Labelled({
-  initial = false,
-  disabled = false,
-}: {
-  initial?: boolean;
-  disabled?: boolean;
-}) {
-  const [checked, setChecked] = useState(initial);
+function Labelled(props: { initial?: boolean; disabled?: boolean }) {
+  const [checked, setChecked] = createSignal(() => props.initial ?? false);
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label class="flex items-center gap-2 text-sm">
       <Checkbox
-        checked={checked}
+        checked={checked()}
         onCheckedChange={setChecked}
-        disabled={disabled}
+        disabled={props.disabled ?? false}
       />
       Only sessions with errors
     </label>

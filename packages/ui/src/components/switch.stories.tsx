@@ -1,24 +1,20 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { SwitchField } from "./switch.tsx";
 
-function Labelled({
-  initial = true,
-  disabled = false,
-  count,
-}: {
+function Labelled(props: {
   initial?: boolean;
   disabled?: boolean;
   count?: string;
 }) {
-  const [checked, setChecked] = useState(initial);
+  const [checked, setChecked] = createSignal(() => props.initial ?? true);
   return (
     <SwitchField
-      checked={checked}
+      checked={checked()}
       onCheckedChange={setChecked}
-      disabled={disabled}
-      {...(count === undefined ? {} : { count })}
+      disabled={props.disabled ?? false}
+      count={props.count}
     >
       Reasoning
     </SwitchField>
