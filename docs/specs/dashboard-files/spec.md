@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-18
+last_verified: 2026-11-30
 review_by: 2027-02-15
 supersedes: []
 code:
