@@ -5,11 +5,11 @@ import {
   RouterProvider,
 } from "@tanstack/solid-router";
 import type { Decorator, StoryObj } from "storybook-solidjs-vite";
-import { QueryClientProvider } from "#shared/query.tsx";
 import { makeQueryClient } from "#app/query-client.ts";
 import { makeRouter } from "#app/router.tsx";
 import { ApiCaller } from "#shared/api.ts";
 import { type Passkeys, PasskeysOfTheBrowser } from "#shared/passkeys.ts";
+import { QueryClientProvider } from "#shared/query.tsx";
 import { type Fixture, fakeCaller } from "./fake-api.ts";
 import { standIn } from "./passkeys.ts";
 
@@ -31,6 +31,12 @@ const apiOf = (
   );
 };
 
+/* The router and the API are made in a loader, outside any component, as the app makes its router before it renders. */
+interface PageDrawn {
+  readonly router: ReturnType<typeof makeRouter>;
+  readonly Api: ReturnType<typeof apiOf>;
+}
+
 let shown: { readonly location: () => ParsedLocation } | null = null;
 
 /** Where the page story drawn last has gone, as its router holds it. */
@@ -44,19 +50,30 @@ export const page = (
   path: string,
   fixtures: ReadonlyArray<Fixture>,
   passkeys?: Passkeys,
-): StoryObj => ({
-  tags: ["page"],
-  render: () => {
-    const Api = apiOf(fixtures, passkeys);
-    const router = makeRouter(createMemoryHistory({ initialEntries: [path] }));
-    shown = { location: () => router.state.location };
-    return (
-      <Api>
-        <RouterProvider router={router} />
-      </Api>
-    );
-  },
-});
+): StoryObj => {
+  let drawn: PageDrawn | undefined;
+  return {
+    tags: ["page"],
+    loaders: [
+      () => {
+        const router = makeRouter(
+          createMemoryHistory({ initialEntries: [path] }),
+        );
+        shown = { location: () => router.state.location };
+        drawn = { router, Api: apiOf(fixtures, passkeys) };
+      },
+    ],
+    render: () => {
+      if (drawn === undefined) throw new Error("The page was not loaded.");
+      const { router, Api } = drawn;
+      return (
+        <Api>
+          <RouterProvider router={router} />
+        </Api>
+      );
+    },
+  };
+};
 
 /** A decorator for a story of something that calls the API, which answers from fixtures. */
 export const withApi =

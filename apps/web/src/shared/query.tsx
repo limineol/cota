@@ -70,9 +70,12 @@ export const useQuery = <A, E>(
   createRenderEffect(defaulted, (asked) => {
     observerOf(asked).setOptions(asked);
   });
-  onSettled(() =>
-    observerOf(defaulted()).subscribe(notifyManager.batchCalls(setResult)),
-  );
+  onSettled(() => {
+    const observer = observerOf(defaulted());
+    return observer.subscribe(
+      notifyManager.batchCalls(() => setResult(observer.getCurrentResult())),
+    );
+  });
   return {
     get data() {
       return result().data;
@@ -126,7 +129,11 @@ export const useMutation = <A, E, V>(
   const [result, setResult] = createSignal<MutationObserverResult<A, E, V>>(
     observer.getCurrentResult(),
   );
-  onSettled(() => observer.subscribe(notifyManager.batchCalls(setResult)));
+  onSettled(() =>
+    observer.subscribe(
+      notifyManager.batchCalls(() => setResult(observer.getCurrentResult())),
+    ),
+  );
   return {
     get data() {
       return result().data;
