@@ -226,10 +226,13 @@ function RoutesPanel(props: {
     );
   };
 
+  /* A getter, so that the trigger and the list each draw a mark of their own: one element can stand in one place only. */
   const optionOf = (id: string): SelectOption<string | null> => ({
     value: id,
     label: nameOf("pool", id),
-    mark: markOf(id),
+    get mark() {
+      return markOf(id);
+    },
   });
 
   const optionsFor = (chosen: string | null) => {
