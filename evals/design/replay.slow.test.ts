@@ -30,7 +30,7 @@ const rules = [
 
 /** A judge that reads the patch as a person would at a glance: a restyled card breaks two rules, a table follows them. */
 const scriptedJudge = async (judged: Judged): Promise<Judgement> => {
-  const restyled = judged.patch.includes('className="rounded-xl');
+  const restyled = judged.patch.includes('class="rounded-xl');
   return {
     status: "judged",
     error: null,
