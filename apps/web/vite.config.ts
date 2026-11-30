@@ -13,7 +13,7 @@ const runsInBun = (source: string) =>
   source === "bun" ||
   builtinModules.includes(source);
 
-/** Fails on an import only Node or Bun can load, which Vite would otherwise stub out (ADR-0019). */
+/** Fails on an import only Node or Bun can load, which Vite would otherwise stub out (ADR-0031). */
 const browserOnly: Plugin = {
   name: "cota:browser-only",
   enforce: "pre",

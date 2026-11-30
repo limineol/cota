@@ -71,8 +71,8 @@ const theDocument: ReadonlyArray<Change> = [
   { remove: "DESIGN.md" },
   {
     file: "AGENTS.md",
-    replace: "| ADR-0020 and `DESIGN.md`. Add a component",
-    with: "| ADR-0020. Add a component",
+    replace: "| ADR-0032 and `DESIGN.md`. Add a component",
+    with: "| ADR-0032. Add a component",
   },
   {
     file: "AGENTS.md",
@@ -148,22 +148,22 @@ const theDocument: ReadonlyArray<Change> = [
 `,
   },
   {
-    file: "docs/adr/ADR-0020-design-system.md",
+    file: "docs/adr/ADR-0032-solid-design-system.md",
     replace: "  - DESIGN.md\n",
     with: "",
   },
   {
-    file: "docs/adr/ADR-0020-design-system.md",
+    file: "docs/adr/ADR-0032-solid-design-system.md",
     dropLine: "- **`DESIGN.md` is the rules, in two parts.**",
   },
   {
-    file: "docs/adr/ADR-0020-design-system.md",
+    file: "docs/adr/ADR-0032-solid-design-system.md",
     replace:
       "The test over `DESIGN.md` (`tooling/design.test.ts`) fails a colour the theme does not have, or has differently, and a pair below its contrast.",
     with: "The test over the theme's colours (`tooling/design.test.ts`) fails a pool hue below its contrast or too near its neighbour.",
   },
   {
-    file: "docs/adr/ADR-0020-design-system.md",
+    file: "docs/adr/ADR-0032-solid-design-system.md",
     dropLine: "- Design evals (whether an agent given `DESIGN.md`",
   },
   {
