@@ -30,8 +30,9 @@ import {
   StatUnit,
   StatValue,
 } from "@cota/ui/components/stat";
-import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { Link } from "@tanstack/solid-router";
+import { createMemo, For, Match, Repeat, Show, Switch } from "solid-js";
 import type { Hue } from "#shared/domain/hues.ts";
 import { meter } from "#shared/domain/meter.ts";
 import { ago, share, span, tokens } from "#shared/domain/quantities.ts";
@@ -66,12 +67,7 @@ export interface Figures {
 }
 
 /** One quota window: its name, how much is used, the countdown to its reset, and its block meter. */
-export function WindowLine({
-  window,
-  pool,
-  hue,
-  detailed,
-}: {
+export function WindowLine(props: {
   readonly window: Window;
   readonly pool: string;
   readonly hue: Hue;
@@ -79,80 +75,93 @@ export function WindowLine({
 }) {
   const now = useNow();
   const nameOf = useNameOf();
-  const name = windowName(window);
-  const pace = paceOf(window, now);
-  const {
-    blocks,
-    severity,
-    pace: marker,
-  } = meter({
-    usedPercent: window.usedPercent,
-    elapsed: window.standing?.elapsed ?? null,
-  });
-  const resetsAt = window.resetsAt === null ? null : millis(window.resetsAt);
-  const used = usedText(window);
+  const name = () => windowName(props.window);
+  const pace = createMemo(() => paceOf(props.window, now()));
+  const meterOf = createMemo(() =>
+    meter({
+      usedPercent: props.window.usedPercent,
+      elapsed: props.window.standing?.elapsed ?? null,
+    }),
+  );
+  const resetsAt = () =>
+    props.window.resetsAt === null ? null : millis(props.window.resetsAt);
+  const used = () => usedText(props.window);
+  const resetTitle = () => {
+    const at = resetsAt();
+    return at === null ? undefined : `Resets ${when(at, now())}`;
+  };
+  const resetText = () => {
+    const at = resetsAt();
+    return at === null ? "Not started" : `Resets in ${span(at - now())}`;
+  };
+  const valueText = () => {
+    const reading = pace();
+    return reading === null ? used() : `${used()}, ${reading.text}`;
+  };
   return (
-    <QuotaWindow size={detailed ? "detail" : "card"}>
+    <QuotaWindow size={props.detailed ? "detail" : "card"}>
       <QuotaWindowHead>
-        <QuotaWindowLabel>{name}</QuotaWindowLabel>
-        <QuotaWindowUsed>{used}</QuotaWindowUsed>
-        <QuotaWindowReset
-          title={
-            resetsAt === null ? undefined : `Resets ${when(resetsAt, now)}`
-          }
-        >
-          {resetsAt === null
-            ? "Not started"
-            : `Resets in ${span(resetsAt - now)}`}
-        </QuotaWindowReset>
+        <QuotaWindowLabel>{name()}</QuotaWindowLabel>
+        <QuotaWindowUsed>{used()}</QuotaWindowUsed>
+        <QuotaWindowReset title={resetTitle()}>{resetText()}</QuotaWindowReset>
       </QuotaWindowHead>
       <BlockMeter
-        blocks={blocks}
-        pace={marker}
-        severity={severity}
-        hue={hue}
-        size={detailed ? "detail" : "card"}
-        label={`${nameOf("pool", pool)}, ${name} window`}
-        valueText={pace === null ? used : `${used}, ${pace.text}`}
+        blocks={meterOf().blocks}
+        pace={meterOf().pace}
+        severity={meterOf().severity}
+        hue={props.hue}
+        size={props.detailed ? "detail" : "card"}
+        label={`${nameOf("pool", props.pool)}, ${name()} window`}
+        valueText={valueText()}
       />
-      {detailed && (pace !== null || resetsAt !== null) ? (
+      <Show when={props.detailed && (pace() !== null || resetsAt() !== null)}>
         <QuotaWindowFoot>
-          {pace === null ? null : <Pace tone={pace.tone}>{pace.text}</Pace>}
-          {resetsAt === null ? null : <span>Resets {when(resetsAt, now)}</span>}
+          <Show when={pace()}>
+            {(reading) => <Pace tone={reading().tone}>{reading().text}</Pace>}
+          </Show>
+          <Show when={resetsAt()}>
+            {(at) => <span>Resets {when(at(), now())}</span>}
+          </Show>
         </QuotaWindowFoot>
-      ) : null}
+      </Show>
     </QuotaWindow>
   );
 }
 
 /** Whether the pool is busy now, else when it was last asked anything. */
-export function LiveState({
-  figures,
-  since,
-}: {
+export function LiveState(props: {
   readonly figures: Figures;
   readonly since: string | null;
 }) {
   const now = useNow();
-  if (!figures.loaded) return <Skeleton className="w-28" />;
-  const sessions = figures.active?.sessions ?? 0;
-  if (sessions > 0) {
-    return (
-      <Badge
-        variant="live"
-        title="Sessions with a request in the last 15 minutes"
-      >
-        {plural(sessions, "active session")}
-      </Badge>
-    );
-  }
-  if (figures.month !== undefined) {
-    return <span>Last request {ago(now - millis(figures.month.lastAt))}</span>;
-  }
+  const sessions = () => props.figures.active?.sessions ?? 0;
   return (
-    <span>
-      {since === null ? "No requests in 30 days" : `No requests since ${since}`}
-    </span>
+    <Switch
+      fallback={
+        <span>
+          {props.since === null
+            ? "No requests in 30 days"
+            : `No requests since ${props.since}`}
+        </span>
+      }
+    >
+      <Match when={!props.figures.loaded}>
+        <Skeleton class="w-28" />
+      </Match>
+      <Match when={sessions() > 0}>
+        <Badge
+          variant="live"
+          title="Sessions with a request in the last 15 minutes"
+        >
+          {plural(sessions(), "active session")}
+        </Badge>
+      </Match>
+      <Match when={props.figures.month}>
+        {(month) => (
+          <span>Last request {ago(now() - millis(month().lastAt))}</span>
+        )}
+      </Match>
+    </Switch>
   );
 }
 
@@ -164,24 +173,20 @@ export const usageOf = (figures: Figures): number =>
 export const allTimeOf = (figures: Figures): number =>
   figures.allTime?.tokens ?? 0;
 
-const figureOf = (sum: Sum) => (
-  <>
-    <strong>{tokens(sum.tokens)}</strong>
-    {costText(sum.dollars, sum.unpriced)}
-  </>
-);
+function SumFigure(props: { readonly sum: Sum }) {
+  return (
+    <>
+      <strong>{tokens(props.sum.tokens)}</strong>
+      {costText(props.sum.dollars, props.sum.unpriced)}
+    </>
+  );
+}
 
-const rowFigure = (row: BreakdownRow | undefined) =>
-  figureOf(sumOf(row === undefined ? [] : [row]));
+const rowSum = (row: BreakdownRow | undefined) =>
+  sumOf(row === undefined ? [] : [row]);
 
 /** A pool in the All view: its state, up to three windows and its traffic. It opens the pool. */
-export function PoolCardView({
-  pool,
-  hue,
-  figures,
-  since,
-  showAllTime,
-}: {
+export function PoolCardView(props: {
   readonly pool: Pool;
   readonly hue: Hue;
   readonly figures: Figures;
@@ -189,102 +194,112 @@ export function PoolCardView({
   /** Whether the figure since the request log began stands apart from the 30 days', which it is not while the log is younger. */
   readonly showAllTime: boolean;
 }) {
-  const hidden = pool.windows.length - cardWindows;
-  const observed = pool.kind === "observed";
-  const none = pool.windows.length === 0 && !observed ? noWindows(pool) : null;
+  const hidden = () => props.pool.windows.length - cardWindows;
+  const observed = () => props.pool.kind === "observed";
+  const none = () =>
+    props.pool.windows.length === 0 && !observed()
+      ? noWindows(props.pool)
+      : null;
   return (
     <PoolCard
-      render={
+      render={(rendered) => (
         <Link
+          {...rendered}
           from="/"
           to="/"
-          search={(previous) => ({ ...previous, pool: pool.id })}
+          search={(previous) => ({ ...previous, pool: props.pool.id })}
         />
-      }
-      idle={figures.loaded && figures.month === undefined}
+      )}
+      idle={props.figures.loaded && props.figures.month === undefined}
     >
       <PoolCardHead>
         <PoolMark
-          hue={hue}
-          name={pool.id}
-          glyph={glyphOf(pool.provider)}
+          hue={props.hue}
+          name={props.pool.id}
+          glyph={glyphOf(props.pool.provider)}
           size="md"
         />
         <PoolCardName>
-          <Name kind="pool" value={pool.id} />
+          <Name kind="pool" value={props.pool.id} />
         </PoolCardName>
-        <Badge>{pool.plan ?? kindName[pool.kind]}</Badge>
+        <Badge>{props.pool.plan ?? kindName[props.pool.kind]}</Badge>
         <PoolCardState>
-          <LiveState figures={figures} since={since} />
+          <LiveState figures={props.figures} since={props.since} />
         </PoolCardState>
       </PoolCardHead>
       <PoolCardWindows>
-        {pool.windows.slice(0, cardWindows).map((window) => (
-          <WindowLine
-            key={`${window.lengthMs}-${window.scope ?? ""}`}
-            window={window}
-            pool={pool.id}
-            hue={hue}
-            detailed={false}
-          />
-        ))}
-        {observed ? <CardReportedThrough pool={pool} /> : null}
-        {none === null ? null : (
-          <PoolCardNote title={none.long}>{none.short}</PoolCardNote>
-        )}
-        {hidden > 0 ? (
-          <PoolCardNote>+{plural(hidden, "more window")}</PoolCardNote>
-        ) : null}
+        <For each={props.pool.windows.slice(0, cardWindows)}>
+          {(window) => (
+            <WindowLine
+              window={window}
+              pool={props.pool.id}
+              hue={props.hue}
+              detailed={false}
+            />
+          )}
+        </For>
+        <Show when={observed()}>
+          <CardReportedThrough pool={props.pool} />
+        </Show>
+        <Show when={none()}>
+          {(reason) => (
+            <PoolCardNote title={reason().long}>{reason().short}</PoolCardNote>
+          )}
+        </Show>
+        <Show when={hidden() > 0}>
+          <PoolCardNote>+{plural(hidden(), "more window")}</PoolCardNote>
+        </Show>
       </PoolCardWindows>
       <PoolCardFoot>
         <PoolCardFigure label="Today">
-          {figures.loaded ? (
-            rowFigure(figures.today)
+          {props.figures.loaded ? (
+            <SumFigure sum={rowSum(props.figures.today)} />
           ) : (
-            <Skeleton className="mt-1 w-24" />
+            <Skeleton class="mt-1 w-24" />
           )}
         </PoolCardFigure>
         <PoolCardFigure
-          label={since === null ? "Last 30 days" : `Since ${since}`}
+          label={props.since === null ? "Last 30 days" : `Since ${props.since}`}
         >
-          {figures.loaded ? (
-            rowFigure(figures.month)
+          {props.figures.loaded ? (
+            <SumFigure sum={rowSum(props.figures.month)} />
           ) : (
-            <Skeleton className="mt-1 w-24" />
+            <Skeleton class="mt-1 w-24" />
           )}
         </PoolCardFigure>
-        {showAllTime ? (
+        <Show when={props.showAllTime}>
           <PoolCardFigure label={allTimeLabel}>
-            {figures.allTime === undefined ? (
-              <Skeleton className="mt-1 w-24" />
-            ) : (
-              figureOf(figures.allTime)
-            )}
+            <Show
+              when={props.figures.allTime}
+              fallback={<Skeleton class="mt-1 w-24" />}
+            >
+              {(sum) => <SumFigure sum={sum()} />}
+            </Show>
           </PoolCardFigure>
-        ) : null}
+        </Show>
       </PoolCardFoot>
     </PoolCard>
   );
 }
 
-export function PoolCardsSkeleton({
-  layout,
-}: {
-  readonly layout: "grid" | "list";
-}) {
+export function PoolCardsSkeleton(props: { readonly layout: "grid" | "list" }) {
   return (
-    <PoolCards layout={layout} aria-label="Pools" aria-busy>
-      {Array.from({ length: 6 }, (_, index) => (
-        <PoolCard
-          // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have nothing else to tell them apart
-          key={index}
-          render={<div aria-hidden="true" />}
-        >
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="w-3/4" />
-        </PoolCard>
-      ))}
+    <PoolCards layout={props.layout} aria-label="Pools" aria-busy="true">
+      <Repeat count={6}>
+        {() => (
+          <PoolCard
+            render={(rendered) => (
+              <div aria-hidden="true" class={rendered.class}>
+                {rendered.children}
+              </div>
+            )}
+          >
+            <Skeleton class="h-4 w-40" />
+            <Skeleton class="h-14 w-full" />
+            <Skeleton class="w-3/4" />
+          </PoolCard>
+        )}
+      </Repeat>
     </PoolCards>
   );
 }
@@ -312,13 +327,7 @@ export const sumOf = (rows: ReadonlyArray<BreakdownRow>): Sum =>
   );
 
 /** A window's traffic as a large figure: its tokens, then its cost, requests and the share read from cache. */
-export function UsageFigure({
-  label,
-  sum,
-  size,
-  variant,
-  note,
-}: {
+export function UsageFigure(props: {
   readonly label: string;
   readonly sum: Sum;
   readonly size: "lg" | "xl";
@@ -326,20 +335,20 @@ export function UsageFigure({
   readonly note?: string | undefined;
 }) {
   return (
-    <Stat variant={variant}>
-      <StatLabel>{label}</StatLabel>
-      <StatValue size={size}>
-        {tokens(sum.tokens)}
+    <Stat variant={props.variant}>
+      <StatLabel>{props.label}</StatLabel>
+      <StatValue size={props.size}>
+        {tokens(props.sum.tokens)}
         <StatUnit>tokens</StatUnit>
       </StatValue>
       <StatMeta>
-        <strong>{costText(sum.dollars, sum.unpriced)}</strong> ·{" "}
-        {plural(sum.requests, "request")}
-        {sum.input > 0
-          ? ` · ${share(sum.cacheRead / sum.input)} from cache`
+        <strong>{costText(props.sum.dollars, props.sum.unpriced)}</strong> ·{" "}
+        {plural(props.sum.requests, "request")}
+        {props.sum.input > 0
+          ? ` · ${share(props.sum.cacheRead / props.sum.input)} from cache`
           : ""}
       </StatMeta>
-      {note === undefined ? null : <StatNote>{note}</StatNote>}
+      <Show when={props.note}>{(note) => <StatNote>{note()}</StatNote>}</Show>
     </Stat>
   );
 }
@@ -392,16 +401,7 @@ const summaryGrid = {
 } as const;
 
 /** Every pool together: today, the last 30 days, since the request log began when that is longer, and now. */
-export function FleetSummary({
-  pools,
-  today,
-  month,
-  allTime,
-  active,
-  sessions,
-  since,
-  first,
-}: {
+export function FleetSummary(props: {
   readonly pools: ReadonlyArray<Pool>;
   readonly today: ReadonlyArray<BreakdownRow>;
   readonly month: ReadonlyArray<BreakdownRow>;
@@ -413,52 +413,56 @@ export function FleetSummary({
   readonly first: number | null;
 }) {
   const now = useNow();
-  const daySum = sumOf(today);
-  const monthSum = sumOf(month);
-  const busy = active.filter((row) => row.sessions > 0).length;
-  const next = soonestReset(pools, now);
-  const cards = allTime === null ? "three" : "four";
+  const daySum = createMemo(() => sumOf(props.today));
+  const monthSum = createMemo(() => sumOf(props.month));
+  const busy = () => props.active.filter((row) => row.sessions > 0).length;
+  const next = () => soonestReset(props.pools, now());
+  const cards = () => (props.allTime === null ? "three" : "four");
   return (
-    <div className={summaryGrid[cards]}>
-      <UsageFigure label="Today" sum={daySum} size="lg" variant="panel" />
+    <div class={summaryGrid[cards()]}>
+      <UsageFigure label="Today" sum={daySum()} size="lg" variant="panel" />
       <UsageFigure
-        label={since === null ? "Last 30 days" : `Since ${since}`}
-        sum={monthSum}
+        label={props.since === null ? "Last 30 days" : `Since ${props.since}`}
+        sum={monthSum()}
         size="lg"
         variant="panel"
-        note={monthNote(daySum, monthSum, since)}
+        note={monthNote(daySum(), monthSum(), props.since)}
       />
-      {allTime === null ? null : allTime === undefined ? (
-        <UsageFigureSkeleton />
-      ) : (
-        <UsageFigure
-          label={allTimeLabel}
-          sum={allTime}
-          size="lg"
-          variant="panel"
-          note={first === null ? undefined : allTimeNote(first)}
-        />
-      )}
-      <NowStat wide={cards === "three"}>
+      <Show when={props.allTime !== null}>
+        <Show when={props.allTime} fallback={<UsageFigureSkeleton />}>
+          {(allTime) => (
+            <UsageFigure
+              label={allTimeLabel}
+              sum={allTime()}
+              size="lg"
+              variant="panel"
+              note={props.first === null ? undefined : allTimeNote(props.first)}
+            />
+          )}
+        </Show>
+      </Show>
+      <NowStat wide={cards() === "three"}>
         <StatLabel>Now</StatLabel>
         <StatValue size="lg">
-          {sessions}
+          {props.sessions}
           <StatUnit>
-            {sessions === 1 ? "active session" : "active sessions"}
+            {props.sessions === 1 ? "active session" : "active sessions"}
           </StatUnit>
         </StatValue>
         <StatMeta>
-          {busy > 0 ? `${plural(busy, "pool")} busy` : "Nothing running"}
-          {next === null ? null : (
-            <>
-              {" · "}next reset{" "}
-              <strong>
-                <Name kind="pool" value={next.pool} />
-              </strong>{" "}
-              {windowName(next.window)} in{" "}
-              <strong>{span(next.at - now)}</strong>
-            </>
-          )}
+          {busy() > 0 ? `${plural(busy(), "pool")} busy` : "Nothing running"}
+          <Show when={next()}>
+            {(reset) => (
+              <>
+                {" · "}next reset{" "}
+                <strong>
+                  <Name kind="pool" value={reset().pool} />
+                </strong>{" "}
+                {windowName(reset().window)} in{" "}
+                <strong>{span(reset().at - now())}</strong>
+              </>
+            )}
+          </Show>
         </StatMeta>
       </NowStat>
     </div>
@@ -466,53 +470,53 @@ export function FleetSummary({
 }
 
 /** The Now card, across both columns of a phone's summary when it is the third of three. */
-function NowStat({
-  wide,
-  children,
-}: {
+function NowStat(props: {
   readonly wide: boolean;
-  readonly children: ReactNode;
+  readonly children: JSX.Element;
 }) {
-  return wide ? (
-    <Stat variant="panel" className="col-span-2 @3xl:col-span-1">
-      {children}
+  return (
+    <Stat
+      variant="panel"
+      class={props.wide ? "col-span-2 @3xl:col-span-1" : undefined}
+    >
+      {props.children}
     </Stat>
-  ) : (
-    <Stat variant="panel">{children}</Stat>
   );
 }
 
-const skeletonLines = (
-  <>
-    <Skeleton className="w-20" />
-    <Skeleton className="h-7 w-36" />
-    <Skeleton className="w-44" />
-  </>
-);
+function SkeletonLines() {
+  return (
+    <>
+      <Skeleton class="w-20" />
+      <Skeleton class="h-7 w-36" />
+      <Skeleton class="w-44" />
+    </>
+  );
+}
 
 function UsageFigureSkeleton() {
   return (
     <Stat variant="panel" aria-hidden="true">
-      {skeletonLines}
+      <SkeletonLines />
     </Stat>
   );
 }
 
 /** The summary while it is read, with as many cards as it will have when that is known. */
-export function FleetSummarySkeleton({
-  showAllTime,
-}: {
-  readonly showAllTime: boolean;
-}) {
+export function FleetSummarySkeleton(props: { readonly showAllTime: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className={summaryGrid[showAllTime ? "four" : "three"]}
+      class={summaryGrid[props.showAllTime ? "four" : "three"]}
     >
       <UsageFigureSkeleton />
       <UsageFigureSkeleton />
-      {showAllTime ? <UsageFigureSkeleton /> : null}
-      <NowStat wide={!showAllTime}>{skeletonLines}</NowStat>
+      <Show when={props.showAllTime}>
+        <UsageFigureSkeleton />
+      </Show>
+      <NowStat wide={!props.showAllTime}>
+        <SkeletonLines />
+      </NowStat>
     </div>
   );
 }
