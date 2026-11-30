@@ -1,5 +1,6 @@
 import { Button } from "@cota/ui/components/button";
 import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
+import { ChevronLeft, ChevronRight, X } from "@cota/ui/components/icons";
 import {
   ListPanel,
   ListPanelBody,
@@ -27,9 +28,19 @@ import { SearchField } from "@cota/ui/components/search-field";
 import { Segmented } from "@cota/ui/components/segmented";
 import { Skeleton } from "@cota/ui/components/skeleton";
 import { Table } from "@cota/ui/components/table";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import type { Render } from "@cota/ui/lib/render";
+import type { JSX } from "@solidjs/web";
+import { Link, useNavigate, useSearch } from "@tanstack/solid-router";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  Repeat,
+  Show,
+  Switch,
+} from "solid-js";
 import { poolHues } from "#shared/domain/hues.ts";
 import { pageOf } from "#shared/domain/pages.ts";
 import { exact } from "#shared/domain/snippet.ts";
@@ -85,10 +96,10 @@ const dimensionName: Record<Dimension, string> = {
   model: "Model",
 };
 
-type Match = "exact" | "loose";
+type Matching = "exact" | "loose";
 
 const matches: ReadonlyArray<{
-  readonly value: Match;
+  readonly value: Matching;
   readonly label: string;
 }> = [
   { value: "exact", label: "Exact" },
@@ -102,36 +113,32 @@ const listOf = (parts: ReadonlyArray<string>) =>
     ? parts.join("")
     : `${parts.slice(0, -1).join(", ")} or ${parts.at(-1)}`;
 
-function SearchBox({
-  q,
-  onSearch,
-  end,
-}: {
+function SearchBox(props: {
   readonly q: string | null;
   readonly onSearch: (q: string) => void;
-  readonly end: ReactNode;
+  readonly end: JSX.Element;
 }) {
-  const [typed, setTyped] = useState(q ?? "");
-  const [seen, setSeen] = useState(q);
-  if (seen !== q) {
-    setSeen(q);
-    if ((q ?? "") !== typed.trim()) setTyped(q ?? "");
-  }
-  useEffect(() => {
-    const wanted = typed.trim();
-    if (wanted === (q ?? "")) return;
-    const timer = setTimeout(() => onSearch(wanted), typingPause);
-    return () => clearTimeout(timer);
-  }, [typed, q, onSearch]);
+  const [typed, setTyped] = createSignal<string>((previous) => {
+    const q = props.q ?? "";
+    return previous !== undefined && previous.trim() === q ? previous : q;
+  });
+  createEffect(
+    () => ({ wanted: typed().trim(), q: props.q ?? "" }),
+    (asked) => {
+      if (asked.wanted === asked.q) return;
+      const timer = setTimeout(() => props.onSearch(asked.wanted), typingPause);
+      return () => clearTimeout(timer);
+    },
+  );
   return (
     <SearchField
       aria-label="Search the sessions"
       placeholder="Search prompts, replies and tool output"
-      value={typed}
-      onChange={(event) => setTyped(event.target.value)}
-      onSubmit={() => onSearch(typed.trim())}
-      end={end}
-      className="w-full @2xl/panel:w-80 @5xl/panel:w-96"
+      value={typed()}
+      onInput={(event) => setTyped(event.currentTarget.value)}
+      onSubmit={() => props.onSearch(typed().trim())}
+      end={props.end}
+      class="w-full @2xl/panel:w-80 @5xl/panel:w-96"
     />
   );
 }
@@ -149,61 +156,72 @@ function SessionsPage() {
   const navigate = useNavigate({ from: "/sessions" });
   const now = useNow();
   const nameOf = useNameOf();
-  useEffect(() => rememberList(search), [search]);
+  createEffect(search, (shownSearch) => rememberList(shownSearch));
 
-  const range: Range = search.range ?? defaultRange;
-  const q = search.q ?? null;
-  const isLoose = q !== null && search.match === "loose";
-  const outcome = search.outcome ?? null;
-  const sort: Sort = search.sort ?? "recent";
-  const page = search.page ?? 1;
-  const chosen: Chosen = {
-    pool: search.pool ?? [],
-    project: search.project ?? [],
-    machine: search.machine ?? [],
-    client: search.client ?? [],
-    provider: search.provider ?? [],
-    model: search.model ?? [],
+  const range = (): Range => search().range ?? defaultRange;
+  const q = () => search().q ?? null;
+  const isLoose = () => q() !== null && search().match === "loose";
+  const outcome = () => search().outcome ?? null;
+  const sort = (): Sort => search().sort ?? "recent";
+  const page = () => search().page ?? 1;
+  const chosen = createMemo(
+    (): Chosen => ({
+      pool: search().pool ?? [],
+      project: search().project ?? [],
+      machine: search().machine ?? [],
+      client: search().client ?? [],
+      provider: search().provider ?? [],
+      model: search().model ?? [],
+    }),
+  );
+  const outcomeChosen = () => {
+    const shownOutcome = outcome();
+    return shownOutcome === null ? [] : [shownOutcome];
   };
-  const filtered =
-    dimensions.some((dimension) => chosen[dimension].length > 0) ||
-    outcome !== null;
+  const filtered = () =>
+    dimensions.some((dimension) => chosen()[dimension].length > 0) ||
+    outcome() !== null;
 
-  const log = useLogBegins(range === "all");
-  const first = range === "all" ? log.data : undefined;
-  const start = startOf(range, first);
-  const emptyLog = range === "all" && first === null;
-  const listing = {
-    chosen,
-    outcome,
-    q,
-    loose: isLoose,
-    sort,
-    page,
-  };
-  const list = useSessions(listing, start);
-  const facets = useFacets({ chosen, outcome }, start);
+  const log = useLogBegins(() => range() === "all");
+  const first = () => (range() === "all" ? log.data : undefined);
+  const start = createMemo(() => startOf(range(), first()));
+  const emptyLog = () => range() === "all" && first() === null;
+  const list = useSessions(
+    () => ({
+      chosen: chosen(),
+      outcome: outcome(),
+      q: q(),
+      loose: isLoose(),
+      sort: sort(),
+      page: page(),
+    }),
+    start,
+  );
+  const facets = useFacets(
+    () => ({ chosen: chosen(), outcome: outcome() }),
+    start,
+  );
   const pools = usePoolList();
 
-  const poolList = pools.data?.pools;
-  const hues = useMemo(
-    () => poolHues((poolList ?? []).map((pool) => pool.id)),
-    [poolList],
+  const hues = createMemo(() =>
+    poolHues((pools.data?.pools ?? []).map((pool) => pool.id)),
   );
-  const glyphs = useMemo(
+  const providers = createMemo(
     () =>
       new Map(
-        (poolList ?? []).map((pool) => [pool.id, glyphOf(pool.provider)]),
+        (pools.data?.pools ?? []).map((pool) => [pool.id, pool.provider]),
       ),
-    [poolList],
   );
-  const markOf = (pool: string): ReactNode => (
-    <PoolMark
-      hue={hues.get(pool) ?? "neutral"}
-      name={nameOf("pool", pool)}
-      glyph={glyphs.get(pool)}
-    />
-  );
+  const markOf = (pool: string) => {
+    const provider = providers().get(pool);
+    return (
+      <PoolMark
+        hue={hues().get(pool) ?? "neutral"}
+        name={nameOf("pool", pool)}
+        glyph={provider === undefined ? undefined : glyphOf(provider)}
+      />
+    );
+  };
   const valueName = (dimension: Dimension) => (value: string) =>
     dimension === "provider" ? value : nameOf(dimension, value);
 
@@ -237,16 +255,16 @@ function SessionsPage() {
       }) => rest,
     );
   const searchFor = (next: string) =>
-    choose(({ q: _q, match: _match, ...rest }) =>
+    choose(({ q: _q, match, ...rest }) =>
       next === ""
         ? rest
         : {
             ...rest,
             q: next,
-            ...(search.match === undefined ? {} : { match: search.match }),
+            ...(match === undefined ? {} : { match }),
           },
     );
-  const chooseMatch = (next: Match) =>
+  const chooseMatch = (next: Matching) =>
     choose(({ match: _match, ...rest }) =>
       next === "exact" ? rest : { ...rest, match: next },
     );
@@ -259,171 +277,105 @@ function SessionsPage() {
       on && isOutcome(value) ? { ...rest, outcome: value } : rest,
     );
 
-  const answer = list.data;
-  const shown =
-    answer === undefined ? undefined : pageOf(page, answer.total, limit);
-  const tolerance = isLoose ? loose : exact;
-  const failed = list.isError && answer === undefined;
-  const refused = failed && isUnreadable(list.error, q);
-  const facetsFailed = facets.isError && facets.data === undefined;
-  const peak = Math.max(
-    1,
-    ...(answer?.sessions ?? []).map((row) => tokensIn(row.usage)),
+  const shown = createMemo(() => {
+    const answer = list.data;
+    return answer === undefined
+      ? undefined
+      : pageOf(page(), answer.total, limit);
+  });
+  const tolerance = () => (isLoose() ? loose : exact);
+  const failed = () => list.isError && list.data === undefined;
+  const refused = () => failed() && isUnreadable(list.error, q());
+  const facetsFailed = () => facets.isError && facets.data === undefined;
+  const peak = createMemo(() =>
+    Math.max(
+      1,
+      ...(list.data?.sessions ?? []).map((row) => tokensIn(row.usage)),
+    ),
   );
 
   const description = () => {
-    if (emptyLog) return "The request log is empty";
+    const answer = list.data;
+    if (emptyLog()) return "The request log is empty";
     if (answer === undefined) {
-      return failed ? (
-        rangeTitle[range]
+      return failed() ? (
+        rangeTitle[range()]
       ) : (
-        <Skeleton className="inline-block w-64 align-middle" />
+        <Skeleton class="inline-block w-64 align-middle" />
       );
     }
     return (
       <>
-        {plural(answer.total, "session")} {during[range]}
-        {q === null ? null : <> mentioning “{q}”</>}
+        {plural(answer.total, "session")} {during[range()]}
+        <Show when={q()}>{(asked) => <> mentioning “{asked()}”</>}</Show>
       </>
     );
   };
 
-  const nothing = () => {
+  const nothingTitle = () => {
+    const asked = q();
+    if (asked !== null) return `Nothing mentions “${asked}”.`;
+    return filtered()
+      ? "No sessions match."
+      : `No sessions ${during[range()]}.`;
+  };
+  const nothingHint = () => {
     const tries = [
-      ...(range === "all" ? [] : ["a longer range"]),
-      ...(filtered ? ["fewer filters"] : []),
-      ...(q !== null && !isLoose
+      ...(range() === "all" ? [] : ["a longer range"]),
+      ...(filtered() ? ["fewer filters"] : []),
+      ...(q() !== null && !isLoose()
         ? [
             "Loose, which also finds words that begin with these or are spelt nearly so",
           ]
         : []),
     ];
-    const title =
-      q !== null
-        ? `Nothing mentions “${q}”.`
-        : filtered
-          ? "No sessions match."
-          : `No sessions ${during[range]}.`;
-    const hint =
-      tries.length > 0
-        ? `Try ${listOf(tries)}.`
-        : q !== null
-          ? "Try other words."
-          : "No client has sent a request through this hub in this range.";
-    return (
-      <Empty>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{hint}</EmptyDescription>
-      </Empty>
-    );
+    if (tries.length > 0) return `Try ${listOf(tries)}.`;
+    return q() !== null
+      ? "Try other words."
+      : "No client has sent a request through this hub in this range.";
   };
 
-  const pageLink = (to: number) => (
-    <Link
-      from="/sessions"
-      to="/sessions"
-      search={({ page: _page, ...rest }) =>
-        to === 1 ? rest : { ...rest, page: to }
-      }
-    />
-  );
-  const sortLink = (by: Sort) => (
-    <Link
-      from="/sessions"
-      to="/sessions"
-      search={({ page: _page, sort: _sort, ...rest }) =>
-        by === "recent" ? rest : { ...rest, sort: by }
-      }
-      replace
-      resetScroll={false}
-    />
-  );
-
-  const body = () => {
-    if (refused) {
-      return (
-        <Empty role="alert">
-          <EmptyTitle>The hub cannot run this search.</EmptyTitle>
-          <EmptyDescription>
-            {q === null ? null : unreadable(q)}
-          </EmptyDescription>
-        </Empty>
-      );
-    }
-    if (failed) {
-      return (
-        <Problem
-          inside
-          title="The hub could not read the sessions."
-          error={list.error}
-          onRetry={() => list.refetch()}
-        />
-      );
-    }
-    if (emptyLog) {
-      return (
-        <Empty>
-          <EmptyTitle>The request log is empty.</EmptyTitle>
-          <EmptyDescription>
-            No client has sent a request through this hub yet. Point a client at
-            one of its pools to see its sessions here.
-          </EmptyDescription>
-        </Empty>
-      );
-    }
-    if (answer === undefined) {
-      return (
-        <Table aria-label="Sessions loading">
-          <SessionsHead sort={sort} sortLink={sortLink} />
-          {Array.from({ length: skeletonRows }, (_, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have nothing else to tell them apart
-            <SessionSkeleton key={index} />
-          ))}
-        </Table>
-      );
-    }
-    if (answer.total === 0) return nothing();
-    if (answer.sessions.length === 0 && shown !== undefined) {
-      return (
-        <Empty>
-          <EmptyTitle>There is no page {counted(page)}.</EmptyTitle>
-          <EmptyDescription>
-            The list has {plural(shown.pages, "page")} now.{" "}
-            <Link
-              from="/sessions"
-              to="/sessions"
-              search={({ page: _page, ...rest }) =>
-                shown.reachable === 1
-                  ? rest
-                  : { ...rest, page: shown.reachable }
-              }
-            >
-              Go to the last page
-            </Link>
-          </EmptyDescription>
-        </Empty>
-      );
-    }
-    return (
-      <Table aria-label="Sessions">
-        <SessionsHead sort={sort} sortLink={sortLink} />
-        {answer.sessions.map((row) => (
-          <SessionItem
-            key={row.id}
-            row={row}
-            now={now}
-            q={q}
-            tolerance={tolerance}
-            peak={peak}
-            markOf={markOf}
-          />
-        ))}
-      </Table>
+  const pageLink =
+    (to: number): Render<HTMLAnchorElement> =>
+    (rendered) => (
+      <Link
+        {...rendered}
+        from="/sessions"
+        to="/sessions"
+        search={({ page: _page, ...rest }) =>
+          to === 1 ? rest : { ...rest, page: to }
+        }
+      />
     );
-  };
+  const sortLink =
+    (by: Sort): Render<HTMLButtonElement> =>
+    (rendered) => (
+      <Link
+        class={rendered.class}
+        from="/sessions"
+        to="/sessions"
+        search={({ page: _page, sort: _sort, ...rest }) =>
+          by === "recent" ? rest : { ...rest, sort: by }
+        }
+        replace
+        resetScroll={false}
+      >
+        {rendered.children}
+      </Link>
+    );
+
+  const foot = createMemo(() => {
+    const answer = list.data;
+    const pages = shown();
+    return answer !== undefined &&
+      pages !== undefined &&
+      answer.sessions.length > 0
+      ? { answer, shown: pages }
+      : undefined;
+  });
 
   return (
-    <Page className="@container">
+    <Page class="@container">
       <PageHeader>
         <div>
           <PageTitle>Sessions</PageTitle>
@@ -432,7 +384,7 @@ function SessionsPage() {
         <Segmented
           label="Time range"
           size="sm"
-          value={range}
+          value={range()}
           options={rangeOptions}
           onValueChange={chooseRange}
         />
@@ -441,14 +393,14 @@ function SessionsPage() {
       <ListPanel aria-label="The sessions found">
         <ListPanelHead>
           <SearchBox
-            q={q}
+            q={q()}
             onSearch={searchFor}
             end={
-              q === null ? null : (
+              q() === null ? null : (
                 <Segmented
                   label="How the search matches words"
                   size="xs"
-                  value={isLoose ? "loose" : "exact"}
+                  value={isLoose() ? "loose" : "exact"}
                   options={matches}
                   onValueChange={chooseMatch}
                 />
@@ -457,35 +409,36 @@ function SessionsPage() {
           />
           <ListPanelFilters
             end={
-              filtered ? (
+              filtered() ? (
                 <Button variant="ghost" size="sm" onClick={reset}>
                   Reset <X aria-hidden="true" />
                 </Button>
               ) : null
             }
           >
-            {dimensions.map((dimension) => (
-              <ValuesFilter
-                key={dimension}
-                label={dimensionName[dimension]}
-                values={emptyLog ? [] : facets.data?.[dimension]}
-                failed={facetsFailed}
-                chosen={chosen[dimension]}
-                nameOf={valueName(dimension)}
-                markOf={dimension === "pool" ? markOf : undefined}
-                onToggle={(value, on) => toggle(dimension, value, on)}
-                note={countedIn}
-              />
-            ))}
+            <For each={dimensions}>
+              {(dimension) => (
+                <ValuesFilter
+                  label={dimensionName[dimension]}
+                  values={emptyLog() ? [] : facets.data?.[dimension]}
+                  failed={facetsFailed()}
+                  chosen={chosen()[dimension]}
+                  nameOf={valueName(dimension)}
+                  markOf={dimension === "pool" ? markOf : undefined}
+                  onToggle={(value, on) => toggle(dimension, value, on)}
+                  note={countedIn}
+                />
+              )}
+            </For>
             <ValuesFilter
               label="Outcome"
               values={
-                emptyLog
+                emptyLog()
                   ? []
                   : facets.data?.outcome.filter((each) => isOutcome(each.value))
               }
-              failed={facetsFailed}
-              chosen={outcome === null ? [] : [outcome]}
+              failed={facetsFailed()}
+              chosen={outcomeChosen()}
               nameOf={(value) =>
                 isOutcome(value) ? outcomeName[value] : value
               }
@@ -493,8 +446,8 @@ function SessionsPage() {
               note={countedIn}
             />
           </ListPanelFilters>
-          {facetsFailed ? (
-            <div role="alert" className="flex items-center gap-2">
+          <Show when={facetsFailed()}>
+            <div role="alert" class="flex items-center gap-2">
               <Note>The hub could not read the filters.</Note>
               <Button
                 variant="ghost"
@@ -504,55 +457,146 @@ function SessionsPage() {
                 Try again
               </Button>
             </div>
-          ) : null}
+          </Show>
         </ListPanelHead>
 
-        <ListPanelBody stale={list.isPlaceholderData}>{body()}</ListPanelBody>
+        <ListPanelBody stale={list.isPlaceholderData}>
+          <Switch
+            fallback={
+              <Table aria-label="Sessions">
+                <SessionsHead sort={sort()} sortLink={sortLink} />
+                <For each={list.data?.sessions ?? []} keyed={(row) => row.id}>
+                  {(row) => (
+                    <SessionItem
+                      row={row()}
+                      now={now()}
+                      q={q()}
+                      tolerance={tolerance()}
+                      peak={peak()}
+                      markOf={markOf}
+                    />
+                  )}
+                </For>
+              </Table>
+            }
+          >
+            <Match when={refused()}>
+              <Empty role="alert">
+                <EmptyTitle>The hub cannot run this search.</EmptyTitle>
+                <EmptyDescription>
+                  <Show when={q()}>{(asked) => unreadable(asked())}</Show>
+                </EmptyDescription>
+              </Empty>
+            </Match>
+            <Match when={failed()}>
+              <Problem
+                inside
+                title="The hub could not read the sessions."
+                error={list.error}
+                onRetry={() => list.refetch()}
+              />
+            </Match>
+            <Match when={emptyLog()}>
+              <Empty>
+                <EmptyTitle>The request log is empty.</EmptyTitle>
+                <EmptyDescription>
+                  No client has sent a request through this hub yet. Point a
+                  client at one of its pools to see its sessions here.
+                </EmptyDescription>
+              </Empty>
+            </Match>
+            <Match when={list.data === undefined}>
+              <Table aria-label="Sessions loading">
+                <SessionsHead sort={sort()} sortLink={sortLink} />
+                <Repeat count={skeletonRows}>
+                  {() => <SessionSkeleton />}
+                </Repeat>
+              </Table>
+            </Match>
+            <Match when={list.data?.total === 0}>
+              <Empty>
+                <EmptyTitle>{nothingTitle()}</EmptyTitle>
+                <EmptyDescription>{nothingHint()}</EmptyDescription>
+              </Empty>
+            </Match>
+            <Match
+              when={list.data?.sessions.length === 0 ? shown() : undefined}
+            >
+              {(pages) => (
+                <Empty>
+                  <EmptyTitle>There is no page {counted(page())}.</EmptyTitle>
+                  <EmptyDescription>
+                    The list has {plural(pages().pages, "page")} now.{" "}
+                    <Link
+                      from="/sessions"
+                      to="/sessions"
+                      search={({ page: _page, ...rest }) =>
+                        pages().reachable === 1
+                          ? rest
+                          : { ...rest, page: pages().reachable }
+                      }
+                    >
+                      Go to the last page
+                    </Link>
+                  </EmptyDescription>
+                </Empty>
+              )}
+            </Match>
+          </Switch>
+        </ListPanelBody>
 
-        {answer !== undefined &&
-        shown !== undefined &&
-        answer.sessions.length > 0 ? (
-          <ListPanelFoot>
-            <Pager aria-label="Pages">
-              <PagerCount>
-                {shown.pages > 1 ? (
-                  <>
-                    {counted(shown.first)}–{counted(shown.last)} of{" "}
-                    {counted(answer.total)}
-                  </>
-                ) : (
-                  plural(answer.total, "session")
-                )}
-              </PagerCount>
-              {shown.pages > 1 ? (
-                <PagerControls>
-                  <PagerPage>
-                    Page {counted(shown.page)} of {counted(shown.pages)}
-                  </PagerPage>
-                  <PagerStep
-                    disabled={shown.page === 1}
-                    render={pageLink(shown.page - 1)}
+        <Show when={foot()}>
+          {(shownFoot) => (
+            <ListPanelFoot>
+              <Pager aria-label="Pages">
+                <PagerCount>
+                  <Show
+                    when={shownFoot().shown.pages > 1}
+                    fallback={plural(shownFoot().answer.total, "session")}
                   >
-                    <ChevronLeft /> Newer
-                  </PagerStep>
-                  <PagerStep
-                    disabled={shown.page >= shown.reachable}
-                    render={pageLink(shown.page + 1)}
-                  >
-                    Older <ChevronRight />
-                  </PagerStep>
-                </PagerControls>
-              ) : null}
-              {shown.page === shown.reachable &&
-              shown.reachable < shown.pages ? (
-                <PagerNote>
-                  The hub lists the first {plural(shown.last, "session")}.
-                  Narrow the range or the filters to see the rest.
-                </PagerNote>
-              ) : null}
-            </Pager>
-          </ListPanelFoot>
-        ) : null}
+                    {counted(shownFoot().shown.first)}–
+                    {counted(shownFoot().shown.last)} of{" "}
+                    {counted(shownFoot().answer.total)}
+                  </Show>
+                </PagerCount>
+                <Show when={shownFoot().shown.pages > 1}>
+                  <PagerControls>
+                    <PagerPage>
+                      Page {counted(shownFoot().shown.page)} of{" "}
+                      {counted(shownFoot().shown.pages)}
+                    </PagerPage>
+                    <PagerStep
+                      disabled={shownFoot().shown.page === 1}
+                      render={pageLink(shownFoot().shown.page - 1)}
+                    >
+                      <ChevronLeft /> Newer
+                    </PagerStep>
+                    <PagerStep
+                      disabled={
+                        shownFoot().shown.page >= shownFoot().shown.reachable
+                      }
+                      render={pageLink(shownFoot().shown.page + 1)}
+                    >
+                      Older <ChevronRight />
+                    </PagerStep>
+                  </PagerControls>
+                </Show>
+                <Show
+                  when={
+                    shownFoot().shown.page === shownFoot().shown.reachable &&
+                    shownFoot().shown.reachable < shownFoot().shown.pages
+                  }
+                >
+                  <PagerNote>
+                    The hub lists the first{" "}
+                    {plural(shownFoot().shown.last, "session")}. Narrow the
+                    range or the filters to see the rest.
+                  </PagerNote>
+                </Show>
+              </Pager>
+            </ListPanelFoot>
+          )}
+        </Show>
       </ListPanel>
     </Page>
   );

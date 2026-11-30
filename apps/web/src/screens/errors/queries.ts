@@ -30,51 +30,70 @@ const listPools = (client: Client) => client.pools.list();
 
 /** The pools of the configuration, for their hues and marks. */
 export const usePoolList = () =>
-  useApiQuery(["errors", "pools"], listPools, {
+  useApiQuery(() => ({
+    key: ["errors", "pools"],
+    call: listPools,
     refetchInterval: 5 * 60_000,
-  });
+  }));
 
 /** The causes of the selected failures in the range, latest first. */
-export const useErrors = (selection: Selection, start: Start | null) =>
-  useApiQuery(
-    ["errors", "list", start?.key ?? null, ...keyOf(selection)],
-    start === null
-      ? null
-      : (client) =>
-          Effect.gen(function* () {
-            const now = yield* Clock.currentTimeMillis;
-            return yield* client.traffic.errors({
-              query: {
-                from: instant(start.at(now)),
-                to: instant(now),
-                ...filtersOf(selection),
-              },
-            });
-          }),
-    { keepPrevious: true, refetchInterval: 60_000 },
-  );
+export const useErrors = (
+  selection: () => Selection,
+  start: () => Start | null,
+) =>
+  useApiQuery(() => {
+    const asked = selection();
+    const from = start();
+    return {
+      key: ["errors", "list", from?.key ?? null, ...keyOf(asked)],
+      call:
+        from === null
+          ? null
+          : (client: Client) =>
+              Effect.gen(function* () {
+                const now = yield* Clock.currentTimeMillis;
+                return yield* client.traffic.errors({
+                  query: {
+                    from: instant(from.at(now)),
+                    to: instant(now),
+                    ...filtersOf(asked),
+                  },
+                });
+              }),
+      keepPrevious: true,
+      refetchInterval: 60_000,
+    };
+  });
 
 export type ErrorsAnswer = NonNullable<ReturnType<typeof useErrors>["data"]>;
 export type Cause = ErrorsAnswer["groups"][number];
 
 /** Each dimension's values among the failures in the range, counted under the other dimensions' choices. */
-export const useFacets = (selection: Selection, start: Start | null) =>
-  useApiQuery(
-    ["errors", "facets", start?.key ?? null, ...keyOf(selection)],
-    start === null
-      ? null
-      : (client) =>
-          Effect.gen(function* () {
-            const now = yield* Clock.currentTimeMillis;
-            return yield* client.traffic.facets({
-              query: {
-                from: instant(start.at(now)),
-                to: instant(now),
-                ...filtersOf(selection),
-              },
-            });
-          }),
-    { keepPrevious: true },
-  );
+export const useFacets = (
+  selection: () => Selection,
+  start: () => Start | null,
+) =>
+  useApiQuery(() => {
+    const asked = selection();
+    const from = start();
+    return {
+      key: ["errors", "facets", from?.key ?? null, ...keyOf(asked)],
+      call:
+        from === null
+          ? null
+          : (client: Client) =>
+              Effect.gen(function* () {
+                const now = yield* Clock.currentTimeMillis;
+                return yield* client.traffic.facets({
+                  query: {
+                    from: instant(from.at(now)),
+                    to: instant(now),
+                    ...filtersOf(asked),
+                  },
+                });
+              }),
+      keepPrevious: true,
+    };
+  });
 
 export type FacetsAnswer = NonNullable<ReturnType<typeof useFacets>["data"]>;

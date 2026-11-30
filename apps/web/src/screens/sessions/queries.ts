@@ -45,9 +45,11 @@ const listPools = (client: Client) => client.pools.list();
 
 /** The pools of the configuration, for their hues and marks. */
 export const usePoolList = () =>
-  useApiQuery(["sessions", "pools"], listPools, {
+  useApiQuery(() => ({
+    key: ["sessions", "pools"],
+    call: listPools,
     refetchInterval: 5 * 60_000,
-  });
+  }));
 
 export interface Listing extends Selection {
   readonly q: string | null;
@@ -57,43 +59,54 @@ export interface Listing extends Selection {
 }
 
 /** A page of the sessions the selection holds in the range, found by the search when there is one. */
-export const useSessions = (listing: Listing, start: Start | null) =>
-  useApiQuery(
-    [
-      "sessions",
-      "list",
-      start?.key ?? null,
-      listing.q,
-      listing.loose,
-      listing.sort,
-      listing.page,
-      ...keyOf(listing),
-    ],
-    start === null
-      ? null
-      : (client) =>
-          Effect.gen(function* () {
-            const q = listing.q === null ? undefined : searchQueryOf(listing.q);
-            if (listing.q !== null && q === undefined) {
-              return yield* new UnreadableSearch({ q: listing.q });
-            }
-            const now = yield* Clock.currentTimeMillis;
-            return yield* client.sessions.sessions({
-              query: {
-                from: instant(start.at(now)),
-                to: instant(now),
-                ...filtersOf(listing),
-                ...(q === undefined ? {} : { q }),
-                ...(q !== undefined && listing.loose ? loose : {}),
-                ...(listing.sort === "recent" ? {} : { sort: listing.sort }),
-                limit,
-                offset: pageOf(listing.page, Number.POSITIVE_INFINITY, limit)
-                  .offset,
-              },
-            });
-          }),
-    { keepPrevious: true },
-  );
+export const useSessions = (asked: () => Listing, start: () => Start | null) =>
+  useApiQuery(() => {
+    const listing = asked();
+    const from = start();
+    return {
+      key: [
+        "sessions",
+        "list",
+        from?.key ?? null,
+        listing.q,
+        listing.loose,
+        listing.sort,
+        listing.page,
+        ...keyOf(listing),
+      ],
+      call:
+        from === null
+          ? null
+          : (client: Client) =>
+              Effect.gen(function* () {
+                const q =
+                  listing.q === null ? undefined : searchQueryOf(listing.q);
+                if (listing.q !== null && q === undefined) {
+                  return yield* new UnreadableSearch({ q: listing.q });
+                }
+                const now = yield* Clock.currentTimeMillis;
+                return yield* client.sessions.sessions({
+                  query: {
+                    from: instant(from.at(now)),
+                    to: instant(now),
+                    ...filtersOf(listing),
+                    ...(q === undefined ? {} : { q }),
+                    ...(q !== undefined && listing.loose ? loose : {}),
+                    ...(listing.sort === "recent"
+                      ? {}
+                      : { sort: listing.sort }),
+                    limit,
+                    offset: pageOf(
+                      listing.page,
+                      Number.POSITIVE_INFINITY,
+                      limit,
+                    ).offset,
+                  },
+                });
+              }),
+      keepPrevious: true,
+    };
+  });
 
 export type SessionsAnswer = NonNullable<
   ReturnType<typeof useSessions>["data"]
@@ -101,23 +114,28 @@ export type SessionsAnswer = NonNullable<
 export type SessionRow = SessionsAnswer["sessions"][number];
 
 /** Each dimension's values in the range, counted under the other dimensions' choices and the outcome. */
-export const useFacets = (selection: Selection, start: Start | null) =>
-  useApiQuery(
-    ["sessions", "facets", start?.key ?? null, ...keyOf(selection)],
-    start === null
-      ? null
-      : (client) =>
-          Effect.gen(function* () {
-            const now = yield* Clock.currentTimeMillis;
-            return yield* client.traffic.facets({
-              query: {
-                from: instant(start.at(now)),
-                to: instant(now),
-                ...filtersOf(selection),
-              },
-            });
-          }),
-    { keepPrevious: true },
-  );
+export const useFacets = (asked: () => Selection, start: () => Start | null) =>
+  useApiQuery(() => {
+    const selection = asked();
+    const from = start();
+    return {
+      key: ["sessions", "facets", from?.key ?? null, ...keyOf(selection)],
+      call:
+        from === null
+          ? null
+          : (client: Client) =>
+              Effect.gen(function* () {
+                const now = yield* Clock.currentTimeMillis;
+                return yield* client.traffic.facets({
+                  query: {
+                    from: instant(from.at(now)),
+                    to: instant(now),
+                    ...filtersOf(selection),
+                  },
+                });
+              }),
+      keepPrevious: true,
+    };
+  });
 
 export type FacetsAnswer = NonNullable<ReturnType<typeof useFacets>["data"]>;
