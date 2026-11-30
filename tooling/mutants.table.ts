@@ -7789,9 +7789,9 @@ export const layer = (policy: Admission.Policy) =>
     name: "the reader key sent in a header the hub does not read",
     law: "O3",
     file: `${cli}/04-infrastructure/http-hub.ts`,
-    find: '              HttpClientRequest.setHeader("x-cota-key", Redacted.value(key)),',
+    find: '                "x-cota-key": Redacted.value(key),\n                "x-cota-machine": tagOf(machine),',
     replace:
-      '              HttpClientRequest.setHeader("x-cota-reader", Redacted.value(key)),',
+      '                "x-cota-reader": Redacted.value(key),\n                "x-cota-machine": tagOf(machine),',
     killedBy: o3Kept,
   },
   {

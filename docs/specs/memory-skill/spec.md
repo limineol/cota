@@ -2,7 +2,7 @@
 status: active
 scope: repository
 owner: limineol
-last_verified: 2026-11-24
+last_verified: 2026-11-30
 review_by: 2027-02-19
 supersedes: []
 code:
@@ -75,7 +75,7 @@ A warning is not a failure: doctor's exit and `--json`'s `ok` are as they were, 
 
 ## `cota memory`
 
-Every subcommand needs a machine that has joined (`config.toml` with `hub`), and all but `key` the reader key. `key` waits 5 seconds for the hub, as a join does; the others 40 seconds, longer than the SQL console gives a query. `get`, `sql` and `transcript` print the answer on standard output and every problem on stderr, starting `cota: `; each subcommand exits 0 when the hub answered with success, 1 otherwise, and 2 when used wrongly (`sql` given no query among them).
+Every subcommand needs a machine that has joined (`config.toml` with `hub`), and all but `key` the reader key, which `get` and `sql` send with the machine's name in `x-cota-machine`. `key` waits 5 seconds for the hub, as a join does; the others 40 seconds, longer than the SQL console gives a query. `get`, `sql` and `transcript` print the answer on standard output and every problem on stderr, starting `cota: `; each subcommand exits 0 when the hub answered with success, 1 otherwise, and 2 when used wrongly (`sql` given no query among them).
 
 | Subcommand | Does |
 | --- | --- |

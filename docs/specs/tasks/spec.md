@@ -2,7 +2,7 @@
 status: draft
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-29
+last_verified: 2026-11-30
 review_by: 2027-02-28
 supersedes: []
 code:
@@ -10,13 +10,16 @@ code:
   - apps/hub/src/hub.ts
   - apps/hub/src/api.ts
   - apps/hub/src/modules/request-log/03-domain/activity.ts
+  - apps/cli/src/03-domain/tasks.ts
+  - apps/cli/src/01-presentation/command-line.ts
+  - skills/cota-tasks/SKILL.md
 ---
 
 # Tasks
 
 What the hub keeps of the owner's work: tasks and their subtasks, their todos and links, the sessions filed under them, and every change made to them and by whom. And how a session shows what it is waiting for, which the board puts beside its task. ADR-0030 gives the reasons. How agents should use tasks is the tasks skill's, not this spec's.
 
-**What is built.** The module `tasks` (`apps/hub/src/modules/tasks`) over the hub store (`docs/specs/hub-store/spec.md`, its tables `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`): the values, the changes and the history, with no IO, in its `03-domain` (`task.ts`, `rank.ts`, `link.ts`, `change.ts`, which applies changes to a state, `request.ts`, which decides the changes one call makes, `history.ts` and `listing.ts`); the command `ChangeTasks` and the queries `ListTasks`, `ReadTask` and `ReadHistory` over the port `TasksRepository`, its SQLite adapter and its in-memory fake; and the `tasks` group of the API (`docs/specs/api/spec.md`, Tasks), open to the reader key but for removing a task or subtask; with the laws TK1 to TK6. Activity: its rules in the request log's domain (`apps/hub/src/modules/request-log/03-domain/activity.ts`), read by the sessions' queries over both readers, and `activity` in the sessions' endpoints (`docs/specs/api/spec.md`), with TK7 and TK8. Not built yet: `cota tasks` and the tasks skill (milestone 7d), and the board (7e). The spec stays a draft until the board is built.
+**What is built.** The module `tasks` (`apps/hub/src/modules/tasks`) over the hub store (`docs/specs/hub-store/spec.md`, its tables `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`): the values, the changes and the history, with no IO, in its `03-domain` (`task.ts`, `rank.ts`, `link.ts`, `change.ts`, which applies changes to a state, `request.ts`, which decides the changes one call makes, `history.ts` and `listing.ts`); the command `ChangeTasks` and the queries `ListTasks`, `ReadTask` and `ReadHistory` over the port `TasksRepository`, its SQLite adapter and its in-memory fake; and the `tasks` group of the API (`docs/specs/api/spec.md`, Tasks), open to the reader key but for removing a task or subtask; with the laws TK1 to TK6. Activity: its rules in the request log's domain (`apps/hub/src/modules/request-log/03-domain/activity.ts`), read by the sessions' queries over both readers, and `activity` in the sessions' endpoints (`docs/specs/api/spec.md`), with TK7 and TK8. `cota tasks` and the tasks skill (`cota tasks` and the tasks skill, below). Not built yet: the board (milestone 7e). The spec stays a draft until the board is built.
 
 ## Values
 
@@ -106,6 +109,33 @@ Where every subtask of a task, and every todo of it and its subtasks, is done, d
 ## Backfill
 
 A backfill is an agent's run, under the tasks skill, that makes the tasks of the owner's past sessions. It changes tasks only through the tasks' endpoints, as any agent does, so everything it made is in the history under its hub key and session. Since filing a filed session without `move` is refused, a backfill run again files only what the runs before left unfiled. It spends the subscription of the client that runs it and is run on the owner's go.
+
+## `cota tasks` and the tasks skill
+
+An agent changes tasks through `cota tasks`, which sends the machine's reader key (`docs/specs/memory-skill/spec.md`, `cota memory`), and learns when and how from the **tasks skill**, `skills/cota-tasks/SKILL.md`. It is the owner's endpoints, unchanged, with the key, the machine and the session filled in by `cota`, so that the agent never handles the key and never types its session.
+
+| Subcommand | Does |
+| --- | --- |
+| `cota tasks get <path> [<name>=<value>…]` | `GET <hub><path>`, its parameters as `cota memory get` sends them. Prints the answer's body as the hub gave it. |
+| `cota tasks send <method> <path>` | Sends `<method>` (`POST`, `PATCH`, `PUT` or `DELETE`, in any case) to `<hub><path>`, with standard input, trimmed, as its JSON body, or none when it is empty or a terminal. Prints the answer's body as the hub gave it, or nothing when it is empty (a removal's 204). |
+| `cota tasks session` | Prints the session it names (below), or says that the client gave none and exits 1. |
+
+`<path>` is a path `cota memory get` takes, of a tasks' endpoint: `/api/tasks`, `/api/tasks/<n>`, `/api/tasks/<n>/todos`, `/api/tasks/<n>/links`, `/api/todos/<id>`, `/api/task-links/<id>`, `/api/filings/<session>` or `/api/task-changes`; any other is used wrongly, as is a method that changes nothing (`GET`). Every ask of `cota tasks`, and of `cota memory get` and `sql`, sends the machine's name from `config.toml` in `x-cota-machine`; `send` sends the session in `x-cota-session` when it has one. Exits, waits and problems are `cota memory`'s, the reader key in none of them; a refusal of the hub's, a hub key removing a task among them, is `cota: the hub answered <status>: <its body>`.
+
+**The session** is what the client running the command says it is, the first of these variables that is set and not blank:
+
+| Variable | Client | Seen |
+| --- | --- | --- |
+| `CLAUDE_CODE_SESSION_ID` | Claude Code, in the commands it runs | seen: in the owner's request log on 2026-11-30, each command's output that printed it (five sessions read) showed the id of the session it ran in, as the request log has it (`x-claude-code-session-id`); a subagent's commands not yet seen |
+| `CODEX_SESSION_ID` | Codex, in every command it runs | read in Codex's source (`codex-rs/core/src/exec_env.rs`, the same id Codex sends as `session-id`, which the request log reads first); not yet seen from a real client |
+
+OpenCode and Pi give none that is known, so a change made from them names no session, and `cota tasks session` says so.
+
+**The tasks skill** begins with front matter, `name: cota-tasks` and a `description` that says when to use it: starting, continuing or finishing a piece of the owner's work, or being asked to make, change, file or backfill tasks, or who changed one and why. Then, in this order, it says: what tasks are and that every change is kept and attributed; the check before anything (`cota tasks get /api/tasks`), and that without a reader key the agent says so once and works on without tasks; what a task is, in the API's shape; when it starts a piece of work, finding its task, making one only for a piece of work, setting it in progress and filing its session, moving one filed elsewhere only when sure, and telling an agent it starts the task's number; while it works, todos the owner would want ticked, links as soon as they exist, notes kept current, and places in a list, the owner's order of tasks left to the owner; when it finishes, `done` only when the work is finished as the owner asked, `dropped` only on the owner's word; the history and how to ask a change's session why; the backfill, as the steps below; and what it never does: handle the reader key or call the hub another way, move a filed session without being sure, write a secret into a task, or stop its work over tasks.
+
+**A backfill's steps**, as the skill gives them: read the tasks there are; list the sessions of the stretch the owner gave, a week at a time; find the pull requests and Linear issues each session's model wrote of, in SQL over the request log's items (the memory skill's); group sessions into pieces of work, a stack of pull requests for one aim being one task with a subtask each, and leave unfiled a session it cannot place; make each task, or use the one there is, with the status its work has now, attach its links and file its sessions without `move`; and tell the owner what it made and what it left.
+
+The skill is copied as the memory skill is (`docs/specs/memory-skill/spec.md`, Installing it), onto the machines whose agents keep a reader key, from a checkout with `cp -R skills/cota-tasks ~/.claude/skills/`. No release holds `cota tasks` yet, so the install prompt and `docs/operating.md`, which describe the latest release (ADR-0028), name the skill with the release that ships it. Its commands are held by a contract test against the harness's hub (`apps/cli/src/01-presentation/tasks.contract.test.ts`): making, changing, filing, ticking and removing a todo as the reader key, each change named by the hub key, the machine and the session the client gave, Claude Code's before Codex's; the history read back; a removal refused; a path or method used wrongly; a machine without a reader key; and the key in nothing printed.
 
 ## Laws
 
