@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ArrowUpRight } from "lucide-react";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { ArrowUpRight } from "./icons.tsx";
 import {
   Stat,
   StatDelta,
@@ -21,7 +21,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Totals: Story = {
   render: () => (
-    <div className="grid max-w-4xl grid-cols-3 gap-3">
+    <div class="grid max-w-4xl grid-cols-3 gap-3">
       <Stat variant="tile">
         <StatLabel>Requests</StatLabel>
         <StatValue>
@@ -35,7 +35,7 @@ export const Totals: Story = {
         </StatValue>
         <StatNote>91% cache reads</StatNote>
       </Stat>
-      <Stat variant="tile" render={<a href="#errors" />}>
+      <Stat variant="tile" render={(props) => <a {...props} href="#errors" />}>
         <StatLabel>
           Errors <ArrowUpRight aria-hidden="true" />
         </StatLabel>
@@ -47,7 +47,10 @@ export const Totals: Story = {
         </StatValue>
         <StatNote>1% of requests</StatNote>
       </Stat>
-      <Stat variant="tile" render={<a href="#sessions" />}>
+      <Stat
+        variant="tile"
+        render={(props) => <a {...props} href="#sessions" />}
+      >
         <StatLabel>
           Sessions <ArrowUpRight aria-hidden="true" />
         </StatLabel>
@@ -78,7 +81,7 @@ export const Totals: Story = {
 
 export const Panels: Story = {
   render: () => (
-    <div className="grid max-w-4xl grid-cols-3 gap-3">
+    <div class="grid max-w-4xl grid-cols-3 gap-3">
       <Stat variant="panel">
         <StatLabel>Today</StatLabel>
         <StatValue size="lg">

@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { RankItem, RankList } from "./rank-list.tsx";
 
 const meta = {
@@ -7,7 +7,7 @@ const meta = {
   component: RankList,
   decorators: [
     (Story) => (
-      <div className="max-w-sm rounded-card border bg-surface p-5">
+      <div class="max-w-sm rounded-card border bg-surface p-5">
         <Story />
       </div>
     ),

@@ -7,42 +7,38 @@ import { cn } from "#lib/utils.ts";
  * largest. In a pool's `hue`, or neutral; from the track's `end` under a
  * figure aligned right.
  */
-function MagnitudeBar({
-  fraction,
-  hue,
-  from = "start",
-  className,
-}: {
+function MagnitudeBar(props: {
   fraction: number;
-  hue?: Hue;
-  from?: "start" | "end";
-  className?: string;
+  hue?: Hue | undefined;
+  from?: "start" | "end" | undefined;
+  class?: string | undefined;
 }) {
-  const shown = Math.min(1, Math.max(0, fraction));
+  const shown = () => Math.min(1, Math.max(0, props.fraction));
+  const fromEnd = () => props.from === "end";
   return (
     <svg
       data-slot="magnitude-bar"
       aria-hidden="true"
-      focusable="false"
-      className={cn(
+      class={cn(
         "block h-0.5 w-full",
-        hue === undefined ? "fill-text-3/60" : cn("fill-hue", tintClass[hue]),
-        className,
+        props.hue === undefined
+          ? "fill-text-3/60"
+          : cn("fill-hue", tintClass[props.hue]),
+        props.class,
       )}
     >
-      {shown > 0 ? (
+      {shown() > 0 ? (
         <>
           <rect
-            {...(from === "end"
-              ? { x: "100%", transform: "translate(-4 0)" }
-              : {})}
+            x={fromEnd() ? "100%" : undefined}
+            transform={fromEnd() ? "translate(-4 0)" : undefined}
             width="4"
             height="100%"
             rx="1"
           />
           <rect
-            x={from === "end" ? `${(1 - shown) * 100}%` : 0}
-            width={`${shown * 100}%`}
+            x={fromEnd() ? `${(1 - shown()) * 100}%` : 0}
+            width={`${shown() * 100}%`}
             height="100%"
             rx="1"
           />

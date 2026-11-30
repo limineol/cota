@@ -1,6 +1,6 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
-import type { ComponentProps } from "react";
+import type { ComponentProps } from "@solidjs/web";
+import { omit } from "solid-js";
+import { type Render, Rendering } from "#lib/render.tsx";
 import { cn } from "#lib/utils.ts";
 
 const sizes = {
@@ -9,71 +9,69 @@ const sizes = {
 };
 
 /** A panel on `surface`; `compact` for one of several panels in a section. */
-function Card({
-  className,
-  size = "default",
-  ...props
-}: ComponentProps<"div"> & { size?: keyof typeof sizes }) {
+function Card(
+  props: ComponentProps<"div"> & { size?: keyof typeof sizes | undefined },
+) {
+  const rest = omit(props, "class", "size");
   return (
     <div
       data-slot="card"
-      className={cn(
+      class={cn(
         "flex min-w-0 flex-col rounded-card border border-border bg-surface text-text",
-        sizes[size],
-        className,
+        sizes[props.size ?? "default"],
+        props.class,
       )}
-      {...props}
+      {...rest}
     />
   );
 }
 
-function CardHeader({ className, ...props }: ComponentProps<"div">) {
+function CardHeader(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="card-header"
-      className={cn("flex flex-col gap-0.5", className)}
-      {...props}
+      class={cn("flex flex-col gap-0.5", props.class)}
+      {...rest}
     />
   );
 }
 
 /** A card's title, an `h2` unless `render` gives another heading. */
-function CardTitle({
-  render,
-  className,
-  ...props
-}: useRender.ComponentProps<"h2">) {
-  return useRender({
-    defaultTagName: "h2",
-    render,
-    props: mergeProps<"h2">(
-      {
-        className: cn(
-          "text-xl font-semibold tracking-tight text-text",
-          className,
-        ),
-      },
-      props,
-    ),
-  });
-}
-
-function CardDescription({ className, ...props }: ComponentProps<"p">) {
+function CardTitle(
+  props: ComponentProps<"h2"> & {
+    render?: Render<HTMLHeadingElement> | undefined;
+  },
+) {
+  const rest = omit(props, "render", "class");
   return (
-    <p
-      data-slot="card-description"
-      className={cn("text-sm text-text-3", className)}
-      {...props}
+    <Rendering
+      tag="h2"
+      render={props.render}
+      class={cn("text-xl font-semibold tracking-tight text-text", props.class)}
+      {...rest}
     />
   );
 }
 
-function CardContent({ className, ...props }: ComponentProps<"div">) {
+function CardDescription(props: ComponentProps<"p">) {
+  const rest = omit(props, "class");
+  return (
+    <p
+      data-slot="card-description"
+      class={cn("text-sm text-text-3", props.class)}
+      {...rest}
+    />
+  );
+}
+
+function CardContent(props: ComponentProps<"div">) {
+  const rest = omit(props, "class");
   return (
     <div
       data-slot="card-content"
-      className={cn("flex flex-col gap-4", className)}
-      {...props}
+      class={cn("flex flex-col gap-4", props.class)}
+      {...rest}
     />
   );
 }

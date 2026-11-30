@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { MagnitudeBar } from "./magnitude-bar.tsx";
 import {
   Table,
@@ -24,7 +25,7 @@ const meta = {
   component: Table,
   decorators: [
     (Story) => (
-      <div className="max-w-xl rounded-card border bg-surface p-5">
+      <div class="max-w-xl rounded-card border bg-surface p-5">
         <Story />
       </div>
     ),
@@ -52,24 +53,26 @@ export const Breakdown: Story = {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.key}>
-            <TableCell className="w-full max-w-0">
-              <span className="flex items-center gap-1.75">
-                <TableLabel>{row.key}</TableLabel>
-                {row.errors > 0 ? (
-                  <TableFlag>{row.errors} errors</TableFlag>
-                ) : null}
-              </span>
-              <MagnitudeBar fraction={row.f} className="mt-1.25 max-w-55" />
-            </TableCell>
-            <TableCell numeric>{row.requests}</TableCell>
-            <TableCell numeric wide>
-              12
-            </TableCell>
-            <TableCell numeric>{row.tokens}</TableCell>
-          </TableRow>
-        ))}
+        <For each={rows}>
+          {(row) => (
+            <TableRow>
+              <TableCell class="w-full max-w-0">
+                <span class="flex items-center gap-1.75">
+                  <TableLabel>{row.key}</TableLabel>
+                  {row.errors > 0 ? (
+                    <TableFlag>{row.errors} errors</TableFlag>
+                  ) : null}
+                </span>
+                <MagnitudeBar fraction={row.f} class="mt-1.25 max-w-55" />
+              </TableCell>
+              <TableCell numeric>{row.requests}</TableCell>
+              <TableCell numeric wide>
+                12
+              </TableCell>
+              <TableCell numeric>{row.tokens}</TableCell>
+            </TableRow>
+          )}
+        </For>
       </TableBody>
     </Table>
   ),

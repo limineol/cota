@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ListPanel, ListPanelBody } from "./list-panel.tsx";
 import { RequestEnded, RequestRole } from "./request-table.tsx";
 import {
@@ -19,7 +20,7 @@ const requests = [
     role: "Main",
     main: true,
     prompt: "182.4K",
-    ended: <RequestEnded tone="unseen">answered</RequestEnded>,
+    ended: () => <RequestEnded tone="unseen">answered</RequestEnded>,
   },
   {
     id: "b",
@@ -27,7 +28,7 @@ const requests = [
     role: "Utility",
     main: false,
     prompt: "1.2K",
-    ended: <RequestEnded>refused</RequestEnded>,
+    ended: () => <RequestEnded>refused</RequestEnded>,
   },
   {
     id: "c",
@@ -35,7 +36,7 @@ const requests = [
     role: "Main",
     main: true,
     prompt: "181.9K",
-    ended: <RequestEnded tone="danger">error 529</RequestEnded>,
+    ended: () => <RequestEnded tone="danger">error 529</RequestEnded>,
   },
   {
     id: "d",
@@ -43,13 +44,13 @@ const requests = [
     role: "Subagent",
     main: false,
     prompt: "24.8K",
-    ended: <RequestEnded>cancelled</RequestEnded>,
+    ended: () => <RequestEnded>cancelled</RequestEnded>,
   },
 ];
 
 function Requests() {
   return (
-    <ListPanel className="max-w-2xl">
+    <ListPanel class="max-w-2xl">
       <ListPanelBody>
         <Table aria-label="Requests, newest first">
           <TableHeader>
@@ -64,22 +65,30 @@ function Requests() {
               </TableHead>
             </TableRow>
           </TableHeader>
-          {requests.map((request) => (
-            <TableBody key={request.id} linked marked={request.id === "c"}>
-              <TableRow>
-                <TableCell>
-                  <TableLabel render={<a href={`#${request.id}`} />}>
-                    {request.time}
-                  </TableLabel>
-                </TableCell>
-                <TableCell>
-                  <RequestRole main={request.main}>{request.role}</RequestRole>
-                </TableCell>
-                <TableCell numeric>{request.prompt}</TableCell>
-                <TableCell numeric>{request.ended}</TableCell>
-              </TableRow>
-            </TableBody>
-          ))}
+          <For each={requests}>
+            {(request) => (
+              <TableBody linked marked={request.id === "c"}>
+                <TableRow>
+                  <TableCell>
+                    <TableLabel
+                      render={(props) => (
+                        <a {...props} href={`#${request.id}`} />
+                      )}
+                    >
+                      {request.time}
+                    </TableLabel>
+                  </TableCell>
+                  <TableCell>
+                    <RequestRole main={request.main}>
+                      {request.role}
+                    </RequestRole>
+                  </TableCell>
+                  <TableCell numeric>{request.prompt}</TableCell>
+                  <TableCell numeric>{request.ended()}</TableCell>
+                </TableRow>
+              </TableBody>
+            )}
+          </For>
         </Table>
       </ListPanelBody>
     </ListPanel>

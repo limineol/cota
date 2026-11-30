@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { ChevronLeft, ChevronRight } from "./icons.tsx";
 import {
   Pager,
   PagerControls,
@@ -10,13 +10,7 @@ import {
   PagerStep,
 } from "./pager.tsx";
 
-function Pages({
-  count,
-  page,
-  newer,
-  older,
-  note,
-}: {
+function Pages(props: {
   count: string;
   page: string;
   newer: boolean;
@@ -25,17 +19,17 @@ function Pages({
 }) {
   return (
     <Pager aria-label="Pages">
-      <PagerCount>{count}</PagerCount>
+      <PagerCount>{props.count}</PagerCount>
       <PagerControls>
-        <PagerStep href="#newer" disabled={!newer}>
+        <PagerStep href="#newer" disabled={!props.newer}>
           <ChevronLeft /> Newer
         </PagerStep>
-        <PagerPage>{page}</PagerPage>
-        <PagerStep href="#older" disabled={!older}>
+        <PagerPage>{props.page}</PagerPage>
+        <PagerStep href="#older" disabled={!props.older}>
           Older <ChevronRight />
         </PagerStep>
       </PagerControls>
-      {note === undefined ? null : <PagerNote>{note}</PagerNote>}
+      {props.note === undefined ? null : <PagerNote>{props.note}</PagerNote>}
     </Pager>
   );
 }
@@ -45,7 +39,7 @@ const meta = {
   component: Pages,
   decorators: [
     (Story) => (
-      <div className="max-w-3xl">
+      <div class="max-w-3xl">
         <Story />
       </div>
     ),

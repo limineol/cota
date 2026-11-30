@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal, Show } from "solid-js";
 import { expect, fn, waitFor, within } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { CopyButton } from "./copy-button.tsx";
 import {
   DataGrid,
@@ -70,64 +70,62 @@ const drawnOf =
     ),
   });
 
-function Answer({
-  rows,
-  onInspect,
-}: {
+const inspectedValue = (raw: Raw | undefined) =>
+  typeof raw === "string" && raw.startsWith("{") ? (
+    <JsonView value={JSON.parse(raw)} class="max-h-80 overflow-auto" />
+  ) : (
+    <DataGridText>{raw === null ? "NULL" : String(raw)}</DataGridText>
+  );
+
+function Answer(props: {
   rows: ReadonlyArray<ReadonlyArray<Raw>>;
   onInspect: (cell: DataGridCell) => void;
 }) {
-  const [inspected, setInspected] = useState<DataGridCell | null>(null);
-  const raw =
-    inspected === null ? undefined : rows[inspected.row]?.[inspected.column];
+  const [inspected, setInspected] = createSignal<DataGridCell | null>(null);
+  const rawOf = (cell: DataGridCell) => props.rows[cell.row]?.[cell.column];
   return (
-    <DataGridPanel className="max-w-4xl">
+    <DataGridPanel class="max-w-4xl">
       <DataGrid
         label="The answer"
         columns={columns}
-        rows={rows.length}
-        drawn={drawnOf(rows.length)}
-        cell={(row, column) => shown(rows[row]?.[column] ?? null)}
-        inspected={inspected}
+        rows={props.rows.length}
+        drawn={(view) => drawnOf(props.rows.length)(view)}
+        cell={(row, column) => shown(props.rows[row]?.[column] ?? null)}
+        inspected={inspected()}
         onInspect={(cell) => {
           setInspected(cell);
-          onInspect(cell);
+          props.onInspect(cell);
         }}
       />
       <DataGridFoot>
         <span>
-          <strong>{rows.length.toLocaleString("en-US")}</strong> rows
+          <strong>{props.rows.length.toLocaleString("en-US")}</strong> rows
         </span>
         <span>84 ms</span>
       </DataGridFoot>
-      {inspected === null ? null : (
-        <DataGridInspector
-          title={
-            <>
-              Row {inspected.row + 1} ·{" "}
-              <strong>{columns[inspected.column]?.name}</strong>{" "}
-              <code>{columns[inspected.column]?.type}</code>
-            </>
-          }
-          actions={
-            <CopyButton
-              label="Copy the value"
-              copied="The value is copied."
-              value={() => String(raw ?? "")}
-            />
-          }
-          onClose={() => setInspected(null)}
-        >
-          {typeof raw === "string" && raw.startsWith("{") ? (
-            <JsonView
-              value={JSON.parse(raw)}
-              className="max-h-80 overflow-auto"
-            />
-          ) : (
-            <DataGridText>{raw === null ? "NULL" : String(raw)}</DataGridText>
-          )}
-        </DataGridInspector>
-      )}
+      <Show when={inspected()}>
+        {(cell) => (
+          <DataGridInspector
+            title={
+              <>
+                Row {cell().row + 1} ·{" "}
+                <strong>{columns[cell().column]?.name}</strong>{" "}
+                <code>{columns[cell().column]?.type}</code>
+              </>
+            }
+            actions={
+              <CopyButton
+                label="Copy the value"
+                copied="The value is copied."
+                value={() => String(rawOf(cell()) ?? "")}
+              />
+            }
+            onClose={() => setInspected(null)}
+          >
+            {inspectedValue(rawOf(cell()))}
+          </DataGridInspector>
+        )}
+      </Show>
     </DataGridPanel>
   );
 }
@@ -215,7 +213,7 @@ export const AJsonValueInspected: Story = {
 
 export const NoRows: Story = {
   render: () => (
-    <DataGridPanel className="max-w-4xl">
+    <DataGridPanel class="max-w-4xl">
       <DataGridMessage>
         <p>The query answered no rows.</p>
       </DataGridMessage>

@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "./button.tsx";
 import { Confirm } from "./confirm.tsx";
 import { ListPanel, ListPanelBody } from "./list-panel.tsx";
@@ -38,38 +39,40 @@ export const AQuestionUnderItsRow: Story = {
               <TableHead scope="col">Pool</TableHead>
               <TableHead scope="col">Quota login</TableHead>
               <TableHead scope="col" numeric>
-                <span className="sr-only">Actions</span>
+                <span class="sr-only">Actions</span>
               </TableHead>
             </TableRow>
           </TableHeader>
-          {pools.map((pool) => (
-            <TableItem key={pool.id}>
-              <TableRow>
-                <TableCell>
-                  <TableLabel>{pool.id}</TableLabel>
-                </TableCell>
-                <TableCell>{pool.state}</TableCell>
-                <TableCell numeric>
-                  {pool.id === "solo" ? null : (
-                    <Button variant="outline" size="sm">
-                      Forget
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-              {pool.id === "solo" ? (
-                <TableMore columns={3}>
-                  <Confirm
-                    question="Forget the quota login of solo?"
-                    confirm="Forget it"
-                    cancel="Keep it"
-                    onConfirm={() => {}}
-                    onCancel={() => {}}
-                  />
-                </TableMore>
-              ) : null}
-            </TableItem>
-          ))}
+          <For each={pools}>
+            {(pool) => (
+              <TableItem>
+                <TableRow>
+                  <TableCell>
+                    <TableLabel>{pool.id}</TableLabel>
+                  </TableCell>
+                  <TableCell>{pool.state}</TableCell>
+                  <TableCell numeric>
+                    {pool.id === "solo" ? null : (
+                      <Button variant="outline" size="sm">
+                        Forget
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+                {pool.id === "solo" ? (
+                  <TableMore columns={3}>
+                    <Confirm
+                      question="Forget the quota login of solo?"
+                      confirm="Forget it"
+                      cancel="Keep it"
+                      onConfirm={() => {}}
+                      onCancel={() => {}}
+                    />
+                  </TableMore>
+                ) : null}
+              </TableItem>
+            )}
+          </For>
         </Table>
       </ListPanelBody>
     </ListPanel>

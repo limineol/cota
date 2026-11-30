@@ -1,9 +1,13 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { BackLink } from "./back-link.tsx";
 
 function ToSessions() {
-  return <BackLink render={<a href="/sessions?q=relay" />}>Sessions</BackLink>;
+  return (
+    <BackLink render={(props) => <a {...props} href="/sessions?q=relay" />}>
+      Sessions
+    </BackLink>
+  );
 }
 
 const meta = {

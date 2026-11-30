@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Button } from "./button.tsx";
 import {
   Card,
@@ -16,7 +16,7 @@ const meta = {
   component: Card,
   decorators: [
     (Story) => (
-      <div className="max-w-sm">
+      <div class="max-w-sm">
         <Story />
       </div>
     ),
@@ -36,8 +36,8 @@ export const WithAForm: Story = {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="password">Password</Label>
+        <div class="flex flex-col gap-1.5">
+          <Label for="password">Password</Label>
           <Input id="password" type="password" />
         </div>
         <Button>Sign in</Button>
@@ -50,12 +50,7 @@ export const AsThePageHeading: Story = {
   render: () => (
     <Card>
       <CardHeader>
-        <CardTitle
-          // biome-ignore lint/a11y/useHeadingContent: CardTitle gives the heading its children
-          render={<h1 />}
-        >
-          Cota
-        </CardTitle>
+        <CardTitle render={(props) => <h1 {...props} />}>Cota</CardTitle>
         <CardDescription>
           Sign in to read this hub's pools, quota windows and request log.
         </CardDescription>
@@ -71,7 +66,7 @@ export const AsThePageHeading: Story = {
 
 export const Compact: Story = {
   render: () => (
-    <Card size="compact" className="max-w-md">
+    <Card size="compact" class="max-w-md">
       <CardTitle>Where the tokens went</CardTitle>
       <CardDescription>
         A compact card is one of several in a section.
