@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import { For } from "solid-js";
 import { expect } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Input } from "./input.tsx";
 import { ListPanel, ListPanelBody } from "./list-panel.tsx";
 import { PoolMark } from "./pool-mark.tsx";
@@ -28,7 +29,7 @@ const routes = [
   { pattern: "notes", pool: "Personal", hue: 2 },
 ] as const;
 
-function Routes({ edited }: { edited: boolean }) {
+function Routes(props: { edited: boolean }) {
   return (
     <ListPanel aria-label="Routes">
       <ListPanelBody>
@@ -41,47 +42,51 @@ function Routes({ edited }: { edited: boolean }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {routes.map((route, index) => (
-              <TableRow key={route.pattern}>
-                <TableCell className="w-full max-w-0">
-                  <RouteFields
-                    match={
-                      edited ? (
-                        <Input
-                          aria-label={`Pattern of route ${index + 1}`}
-                          defaultValue={route.pattern}
-                        />
-                      ) : (
-                        <TableLabel>
-                          <code>{route.pattern}</code>
-                        </TableLabel>
-                      )
-                    }
-                    target={
-                      edited ? (
-                        <Select
-                          label={`Pool of route ${index + 1}`}
-                          size="field"
-                          className="w-full"
-                          value={route.pool}
-                          options={routes.map((each) => ({
-                            value: each.pool,
-                            label: each.pool,
-                            mark: <PoolMark hue={each.hue} name={each.pool} />,
-                          }))}
-                          onValueChange={() => {}}
-                        />
-                      ) : (
-                        <span className="flex min-w-0 items-center gap-1.75">
-                          <PoolMark hue={route.hue} name={route.pool} />
-                          <TableLabel>{route.pool}</TableLabel>
-                        </span>
-                      )
-                    }
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
+            <For each={routes}>
+              {(route, index) => (
+                <TableRow>
+                  <TableCell class="w-full max-w-0">
+                    <RouteFields
+                      match={
+                        props.edited ? (
+                          <Input
+                            aria-label={`Pattern of route ${index() + 1}`}
+                            defaultValue={route.pattern}
+                          />
+                        ) : (
+                          <TableLabel>
+                            <code>{route.pattern}</code>
+                          </TableLabel>
+                        )
+                      }
+                      target={
+                        props.edited ? (
+                          <Select
+                            label={`Pool of route ${index() + 1}`}
+                            size="field"
+                            class="w-full"
+                            value={route.pool}
+                            options={routes.map((each) => ({
+                              value: each.pool,
+                              label: each.pool,
+                              mark: (
+                                <PoolMark hue={each.hue} name={each.pool} />
+                              ),
+                            }))}
+                            onValueChange={() => {}}
+                          />
+                        ) : (
+                          <span class="flex min-w-0 items-center gap-1.75">
+                            <PoolMark hue={route.hue} name={route.pool} />
+                            <TableLabel>{route.pool}</TableLabel>
+                          </span>
+                        )
+                      }
+                    />
+                  </TableCell>
+                </TableRow>
+              )}
+            </For>
           </TableBody>
         </Table>
       </ListPanelBody>
