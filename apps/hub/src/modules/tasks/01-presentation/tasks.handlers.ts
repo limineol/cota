@@ -180,6 +180,16 @@ export const build = (
           Effect.catchTag("HubStoreUnavailable", hubStoreProblem),
         ),
       )
+      .handle("board", () =>
+        listTasks.execute.pipe(
+          Effect.map((tasks) => ({
+            tasks: tasks.map(taskOf),
+            sessions: [],
+            unfiled: [],
+          })),
+          Effect.catchTag("HubStoreUnavailable", hubStoreProblem),
+        ),
+      )
       .handle("read", ({ params }) =>
         readTask.execute(params.number).pipe(
           Effect.map(taskOf),
