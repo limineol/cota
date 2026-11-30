@@ -13,6 +13,7 @@ import * as Relay from "#modules/relay/module.ts";
 import * as RequestLog from "#modules/request-log/module.ts";
 import * as Routes from "#modules/routes/module.ts";
 import * as SignIn from "#modules/sign-in/module.ts";
+import * as Tasks from "#modules/tasks/module.ts";
 import * as JsonBody from "#shared/01-presentation/json-body.middleware.ts";
 import * as Pool from "#shared/03-domain/pool.entity.ts";
 import type * as HubStore from "#shared/04-infrastructure/hub-store/hub-store.ts";
@@ -30,6 +31,7 @@ export const storeSteps: ReadonlyArray<HubStore.Step> = [
   ...Quota.steps,
   ...Routes.steps,
   ...RequestLog.steps,
+  ...Tasks.steps,
 ];
 
 /**
@@ -45,6 +47,7 @@ const api = (config: HubConfig.HubConfig, quota: Quota.Endpoints | undefined) =>
       Quota.api,
       Admission.api,
       Routes.api,
+      Tasks.api,
     ]),
     Layer.provide([
       SignIn.callers,
@@ -63,6 +66,7 @@ const api = (config: HubConfig.HubConfig, quota: Quota.Endpoints | undefined) =>
       Quota.layer({ pools: config.pools, endpoints: quota }),
       Routes.layer(config.pools),
       RequestLog.reports(config.pools),
+      Tasks.layer,
     ]),
   );
 

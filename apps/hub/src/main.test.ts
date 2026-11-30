@@ -95,6 +95,11 @@ describe("main", () => {
           ["route_lists"],
           ["routes"],
           ["sign_ins"],
+          ["task_changes"],
+          ["task_filings"],
+          ["task_links"],
+          ["task_todos"],
+          ["tasks"],
         ],
         "600",
       ]);

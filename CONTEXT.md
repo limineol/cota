@@ -148,11 +148,11 @@ The provider's key for a keyed pool. The hub holds it; no client ever sees it.
 _Avoid_: API key (a hub key is also a key), provider key, upstream key
 
 **Hub key scope**:
-What a hub key opens: the pools of one kind (subscription or keyed), or, for the reader scope, no pool at all but the request log through the hub's API. A hub key has one scope. No scope opens an observed pool, which nothing is forwarded to.
+What a hub key opens: the pools of one kind (subscription or keyed), or, for the reader scope, no pool at all but the request log and the owner's tasks through the hub's API. A hub key has one scope. No scope opens an observed pool, which nothing is forwarded to.
 _Avoid_: permission, role
 
 **Reader key**:
-A hub key of the reader scope: what an agent the owner trusts sends to read the request log through the API. It spends nothing and changes nothing but what any hub key may report: session titles and reported requests. A machine keeps one for its agents only when the owner gives it with `cota memory key`, and only `cota memory` sends it.
+A hub key of the reader scope: what an agent the owner trusts sends to read the request log through the API, and to change the owner's tasks. It spends nothing, and changes nothing but what any hub key may report (session titles and reported requests) and the owner's **tasks**, each **task change** kept under its name; it never removes a task or subtask. A machine keeps one for its agents only when the owner gives it with `cota memory key`, and only `cota memory` sends it.
 _Avoid_: API key, read token, agent key
 
 **Tag**:
@@ -727,6 +727,10 @@ _Avoid_: checklist item, subtask, step, plan
 **Task status**:
 What a task or subtask's maker or the owner says of it: `to do`, `in progress`, `done` or `dropped`. Only the owner or an agent sets it, never the hub. Waiting on the owner is not a status but a session's **activity**.
 _Avoid_: state, stage, column, blocked
+
+**Rank**:
+A task's, subtask's or todo's place in its list: the owner's order of every task, a task's order of its subtasks, a task's or subtask's order of its todos. Lists are read in rank order, never by time; placing one is a change of its rank alone.
+_Avoid_: priority (a task's rank is how the owner prioritises it, but a todo's is only its order), position, index
 
 **Task link**:
 A URL attached to a task or subtask, with an optional label, whose kind (a Linear issue, a GitHub pull request or issue, a Notion page, or a plain link) is read from the URL alone. Nothing is fetched through it.
