@@ -1,13 +1,21 @@
 import { Option, Result, Schema } from "effect";
+import type { Method } from "#03-domain/tasks.ts";
 
-/** What `cota memory get` and `cota memory sql` ask the hub, as the reader key. */
+/** What `cota memory get`, `cota memory sql`, `cota tasks get` and `cota tasks send` ask the hub, as the reader key. */
 export type Ask =
   | {
       readonly _tag: "Get";
       readonly path: string;
       readonly query: ReadonlyArray<readonly [string, string]>;
     }
-  | { readonly _tag: "Sql"; readonly sql: string };
+  | { readonly _tag: "Sql"; readonly sql: string }
+  | {
+      readonly _tag: "Send";
+      readonly method: Method;
+      readonly path: string;
+      readonly body: Option.Option<string>;
+      readonly session: Option.Option<string>;
+    };
 
 /** The hub's answer to an ask, its bytes as it gave them. */
 export interface Answered {
@@ -63,6 +71,7 @@ export const parameterOf = (
 /** The URL an ask is sent to, its parameters encoded in order. */
 export const urlOf = (hub: string, ask: Ask): string => {
   if (ask._tag === "Sql") return `${hub}/api/sql`;
+  if (ask._tag === "Send") return `${hub}${ask.path}`;
   const query = ask.query
     .map(
       ([name, value]) =>

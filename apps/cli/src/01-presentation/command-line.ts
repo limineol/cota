@@ -2,6 +2,7 @@ import { Option, Result } from "effect";
 import type { TranscriptOf } from "#02-application/interfaces/hub.ts";
 import * as Client from "#03-domain/client.ts";
 import * as Memory from "#03-domain/memory.ts";
+import * as Tasks from "#03-domain/tasks.ts";
 
 /** What a command line asks `cota` to do (`docs/specs/cli/spec.md`, Commands). */
 export type Invocation =
@@ -65,7 +66,18 @@ export type Invocation =
       readonly _tag: "MemoryTranscript";
       readonly of: TranscriptOf;
       readonly page: Memory.PageAsked;
-    };
+    }
+  | {
+      readonly _tag: "TasksGet";
+      readonly path: string;
+      readonly query: ReadonlyArray<readonly [string, string]>;
+    }
+  | {
+      readonly _tag: "TasksSend";
+      readonly method: Tasks.Method;
+      readonly path: string;
+    }
+  | { readonly _tag: "TasksSession" };
 
 export const usage = `Usage:
   cota join <hub> [--machine <name>] [--no-shims] [--allow-plain-http]
@@ -92,6 +104,9 @@ export const usage = `Usage:
   cota memory sql
   cota memory transcript <session> [--from <n>] [--entries <n>] [--cut <n>]
   cota memory transcript --request <id> [--from <n>] [--entries <n>] [--cut <n>]
+  cota tasks get <path> [<name>=<value>…]
+  cota tasks send <POST|PATCH|PUT|DELETE> <path>
+  cota tasks session
   cota --version
   cota --help
 `;
@@ -354,6 +369,55 @@ const memory = (
   }
 };
 
+const tasks = (
+  args: ReadonlyArray<string>,
+): Result.Result<Invocation, string> => {
+  const [action, ...rest] = args;
+  switch (action) {
+    case "session":
+      return Result.map(argumentsOf("tasks session", rest, {}, 0), () => ({
+        _tag: "TasksSession",
+      }));
+    case "get":
+      return Result.flatMap(
+        argumentsOf("tasks get", rest, {}, Number.POSITIVE_INFINITY),
+        (parsed) => {
+          const [path, ...parameters] = parsed.positionals;
+          if (path === undefined) {
+            return Result.fail("cota tasks get needs a path, /api/tasks…");
+          }
+          return Result.flatMap(Tasks.taskPathOf(path), (checked) =>
+            Result.map(
+              Result.all(parameters.map(Memory.parameterOf)),
+              (query) => ({ _tag: "TasksGet", path: checked, query }),
+            ),
+          );
+        },
+      );
+    case "send":
+      return Result.flatMap(
+        argumentsOf("tasks send", rest, {}, 2),
+        (parsed): Result.Result<Invocation, string> => {
+          const [method, path] = parsed.positionals;
+          if (method === undefined || path === undefined) {
+            return Result.fail(
+              "cota tasks send needs a method and a path, POST /api/tasks…",
+            );
+          }
+          return Result.map(
+            Result.all({
+              method: Tasks.methodOf(method),
+              path: Tasks.taskPathOf(path),
+            }),
+            (checked) => ({ _tag: "TasksSend", ...checked }),
+          );
+        },
+      );
+    default:
+      return Result.fail("cota tasks needs get, send or session");
+  }
+};
+
 const named = (
   command: string,
   args: ReadonlyArray<string>,
@@ -462,6 +526,8 @@ const named = (
       );
     case "memory":
       return memory(args);
+    case "tasks":
+      return tasks(args);
     default:
       return Result.fail(`cota has no command ${command}`);
   }

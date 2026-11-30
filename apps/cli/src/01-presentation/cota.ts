@@ -23,6 +23,7 @@ import {
   type Sent,
 } from "#02-application/commands/send-reported-requests.command.ts";
 import { SetRoutes } from "#02-application/commands/set-routes.command.ts";
+import { Environment } from "#02-application/interfaces/environment.ts";
 import type { FilesFailed } from "#02-application/interfaces/files.ts";
 import { MachineSteps } from "#02-application/interfaces/machine-steps.ts";
 import { Terminal } from "#02-application/interfaces/terminal.ts";
@@ -46,6 +47,7 @@ import * as Memory from "#03-domain/memory.ts";
 import type { DirectoryUnknown, Paths } from "#03-domain/paths.ts";
 import * as RouteList from "#03-domain/route-list.ts";
 import type { Reporter } from "#03-domain/schedule.ts";
+import * as Tasks from "#03-domain/tasks.ts";
 import cli from "#package.json" with { type: "json" };
 import * as CommandLine from "./command-line.ts";
 import * as DoctorReport from "./doctor-report.ts";
@@ -614,6 +616,52 @@ const memory = Effect.fn("cota.memory")(function* (
   return succeeded;
 });
 
+const tasks = Effect.fn("cota.tasks")(function* (
+  invocation: Extract<
+    CommandLine.Invocation,
+    { readonly _tag: "TasksGet" | "TasksSend" | "TasksSession" }
+  >,
+) {
+  const terminal = yield* Terminal;
+  const session = Tasks.sessionOf((yield* Environment).variables);
+  if (invocation._tag === "TasksSession") {
+    if (Option.isNone(session)) {
+      yield* terminal.printError(
+        `cota: this command was not run by a client that says its session: ${Tasks.sessionVariables.join(" and ")} are not set.\n`,
+      );
+      return failed;
+    }
+    yield* terminal.print(`${session.value}\n`);
+    return succeeded;
+  }
+  let ask: Memory.Ask;
+  if (invocation._tag === "TasksGet") {
+    ask = { _tag: "Get", path: invocation.path, query: invocation.query };
+  } else {
+    const body = terminal.interactive ? "" : (yield* terminal.input).trim();
+    ask = {
+      _tag: "Send",
+      method: invocation.method,
+      path: invocation.path,
+      body: body === "" ? Option.none() : Option.some(body),
+      session,
+    };
+  }
+  const answered = yield* Effect.result((yield* ReadMemory).ask(ask));
+  if (Result.isFailure(answered)) {
+    yield* terminal.printError(`cota: ${answered.failure.problem}\n`);
+    return failed;
+  }
+  if (answered.success !== "") {
+    yield* terminal.print(
+      answered.success.endsWith("\n")
+        ? answered.success
+        : `${answered.success}\n`,
+    );
+  }
+  return succeeded;
+});
+
 /** Runs `cota` with its arguments, without the program's own path, and gives its exit status. */
 export const run = Effect.fn("cota")(function* (argv: ReadonlyArray<string>) {
   const terminal = yield* Terminal;
@@ -668,5 +716,9 @@ export const run = Effect.fn("cota")(function* (argv: ReadonlyArray<string>) {
     case "MemorySql":
     case "MemoryTranscript":
       return yield* memory(invocation);
+    case "TasksGet":
+    case "TasksSend":
+    case "TasksSession":
+      return yield* tasks(invocation);
   }
 });

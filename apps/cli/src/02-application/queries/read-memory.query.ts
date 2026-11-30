@@ -16,7 +16,7 @@ import {
   type TranscriptRead,
 } from "#03-domain/memory.ts";
 
-/** What `cota memory` could not read, and why; the problem never holds the reader key. */
+/** What `cota memory` or `cota tasks` could not ask, and why; the problem never holds the reader key. */
 export class MemoryUnread extends Schema.TaggedError<
   MemoryUnread,
   { readonly brand: unique symbol }
@@ -25,7 +25,7 @@ export class MemoryUnread extends Schema.TaggedError<
 export class ReadMemory extends Context.Service<
   ReadMemory,
   {
-    /** Sends an ask to the machine's hub with its reader key, and gives the body of a successful answer as the hub gave it. */
+    /** Sends an ask to the machine's hub with its reader key, and gives the body of a successful answer as the hub gave it, empty for 204. */
     readonly ask: (ask: Ask) => Effect.Effect<string, MemoryUnread>;
     /** Reads a session's or a request's transcript with the machine's reader key. */
     readonly transcript: (
@@ -74,10 +74,7 @@ export const layer: Layer.Layer<
       );
       const configuration = yield* readConfiguration.execute(paths).pipe(
         Effect.catchTags({
-          NotJoined: () =>
-            refuse(
-              "this machine has not joined a hub, so it has no memory to read.",
-            ),
+          NotJoined: () => refuse("this machine has not joined a hub."),
           ConfigurationInvalid: (error) =>
             refuse(`${error.file} does not read:\n${error.problems}`),
           FilesFailed: (error) =>
@@ -96,7 +93,11 @@ export const layer: Layer.Layer<
           "this machine keeps no reader key; the owner gives it one with cota memory key.",
         );
       }
-      return { hub: configuration.hub, key: key.value };
+      return {
+        hub: configuration.hub,
+        machine: configuration.machine,
+        key: key.value,
+      };
     });
 
     const inTime = <A, E>(effect: Effect.Effect<A, E>) =>
@@ -109,8 +110,10 @@ export const layer: Layer.Layer<
 
     return ReadMemory.of({
       ask: Effect.fn("ReadMemory.ask")(function* (ask: Ask) {
-        const { hub: address, key } = yield* withReaderKey;
-        const answered = yield* inTime(hub.ask(address, key, ask)).pipe(
+        const { hub: address, machine, key } = yield* withReaderKey;
+        const answered = yield* inTime(
+          hub.ask(address, key, machine, ask),
+        ).pipe(
           Effect.mapError(
             (error) => new MemoryUnread({ problem: problemOf(address, error) }),
           ),

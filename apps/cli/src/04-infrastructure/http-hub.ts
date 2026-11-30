@@ -15,6 +15,7 @@ import {
 } from "#02-application/interfaces/hub.ts";
 import type { RoutedClient } from "#03-domain/client.ts";
 import type { HubAddress } from "#03-domain/hub-address.ts";
+import { tagOf } from "#03-domain/launch.ts";
 import {
   HubFailed,
   HubKeyUnknown,
@@ -102,6 +103,35 @@ const transcriptOf = (transcript: Transcript): Transcript => ({
 });
 
 /** The hub over HTTP: its API through the typed client of `@cota/hub/api`, as the dashboard calls it. */
+const requestOf = (
+  url: string,
+  ask: Ask,
+): HttpClientRequest.HttpClientRequest => {
+  switch (ask._tag) {
+    case "Get":
+      return HttpClientRequest.get(url);
+    case "Sql":
+      return HttpClientRequest.post(url).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ sql: ask.sql }),
+      );
+    case "Send": {
+      const request = HttpClientRequest.make(ask.method)(url);
+      const withBody = Option.match(ask.body, {
+        onNone: () => request,
+        onSome: (body) =>
+          request.pipe(HttpClientRequest.bodyText(body, "application/json")),
+      });
+      return Option.match(ask.session, {
+        onNone: () => withBody,
+        onSome: (session) =>
+          withBody.pipe(
+            HttpClientRequest.setHeader("x-cota-session", tagOf(session)),
+          ),
+      });
+    }
+  }
+};
+
 export const layer: Layer.Layer<Hub> = Layer.effect(
   Hub,
   Effect.gen(function* () {
@@ -237,16 +267,19 @@ export const layer: Layer.Layer<Hub> = Layer.effect(
         return listing.data.map(({ id }) => id);
       }),
       ask: Effect.fn("Hub.ask")(
-        function* (hub: HubAddress, key: Redacted.Redacted<string>, ask: Ask) {
-          const request =
-            ask._tag === "Get"
-              ? HttpClientRequest.get(urlOf(hub, ask))
-              : HttpClientRequest.post(urlOf(hub, ask)).pipe(
-                  HttpClientRequest.bodyJsonUnsafe({ sql: ask.sql }),
-                );
+        function* (
+          hub: HubAddress,
+          key: Redacted.Redacted<string>,
+          machine: string,
+          ask: Ask,
+        ) {
+          const request = requestOf(urlOf(hub, ask), ask);
           const response = yield* http.execute(
             request.pipe(
-              HttpClientRequest.setHeader("x-cota-key", Redacted.value(key)),
+              HttpClientRequest.setHeaders({
+                "x-cota-key": Redacted.value(key),
+                "x-cota-machine": tagOf(machine),
+              }),
             ),
           );
           return { status: response.status, body: yield* response.text };
