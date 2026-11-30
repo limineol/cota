@@ -470,6 +470,10 @@ const sessionSql = `SELECT ${sessionColumns}, toUInt64(1) AS total
   FROM requests WHERE session = {session:String} AND ${traffic}
   GROUP BY session`;
 
+const sessionsOfSql = `SELECT ${sessionColumns}, toUInt64(1) AS total
+  FROM requests WHERE session IN {sessions:Array(String)} AND ${traffic}
+  GROUP BY session ORDER BY session`;
+
 const sessionsCountSql = (matching: Option.Option<string>) =>
   `SELECT uniqExact(session) AS total FROM (${sessionsIn(matching)})`;
 
@@ -1166,6 +1170,17 @@ export const layerWith = (
         Effect.catchTag("ClickHouseError", unavailable),
       );
 
+      const sessionsOf = Effect.fn("ClickHouseRequestLogReader.sessionsOf")(
+        function* (ids: ReadonlyArray<string>) {
+          if (ids.length === 0) return [];
+          const rows = yield* clickHouse.select(sessionsOfSql, SessionRow, {
+            sessions: Param.strings(ids),
+          });
+          return rows.map(sessionRowOf);
+        },
+        Effect.catchTag("ClickHouseError", unavailable),
+      );
+
       const summaries = Effect.fn("ClickHouseRequestLogReader.summaries")(
         function* (id: string, limit: number) {
           const rows = yield* clickHouse.select(summariesSql, SummaryRow, {
@@ -1318,6 +1333,7 @@ export const layerWith = (
         newestHits,
         contents,
         session,
+        sessionsOf,
         summaries,
         request,
         sessionRequests,

@@ -146,6 +146,13 @@ export class RequestLogReader extends Context.Service<
       Option.Option<Session.SessionRow>,
       RequestLogUnavailable
     >;
+    /** The row of each session given that has a traffic request, over all its traffic, in order of id, each once. */
+    readonly sessionsOf: (
+      sessions: ReadonlyArray<string>,
+    ) => Effect.Effect<
+      ReadonlyArray<Session.SessionRow>,
+      RequestLogUnavailable
+    >;
     /** The latest `limit` of a session's traffic requests, in the session's order, and how many older ones there are. */
     readonly summaries: (
       session: string,
