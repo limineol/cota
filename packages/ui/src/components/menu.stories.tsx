@@ -1,21 +1,21 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { BookOpen, History } from "lucide-react";
 import { expect, fn, screen, waitFor } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { BookOpen, History } from "./icons.tsx";
 import { Menu, MenuGroup, MenuItem, MenuNote } from "./menu.tsx";
 
-function Menus({ onChoose }: { onChoose: (what: string) => void }) {
+function Menus(props: { onChoose: (what: string) => void }) {
   return (
-    <div className="flex items-center gap-2">
+    <div class="flex items-center gap-2">
       <Menu label="Examples" icon={<BookOpen aria-hidden="true" />}>
         <MenuItem
           title="Requests in the last day"
           detail="The latest 100, newest first"
-          onClick={() => onChoose("requests")}
+          onClick={() => props.onChoose("requests")}
         />
         <MenuItem
           title="Usage by pool and day"
           detail="Requests, tokens and cost over 30 days"
-          onClick={() => onChoose("usage")}
+          onClick={() => props.onChoose("usage")}
         />
       </Menu>
       <Menu label="History" icon={<History aria-hidden="true" />}>
@@ -24,13 +24,13 @@ function Menus({ onChoose }: { onChoose: (what: string) => void }) {
             code
             title="SELECT pool, count() FROM requests GROUP BY pool"
             detail="14:05 · 4 rows · 38 ms"
-            onClick={() => onChoose("history")}
+            onClick={() => props.onChoose("history")}
           />
           <MenuItem
             code
             title="SELECT * FROM items LIMIT 10"
             detail="Yesterday 18:40 · failed"
-            onClick={() => onChoose("failed")}
+            onClick={() => props.onChoose("failed")}
           />
         </MenuGroup>
       </Menu>

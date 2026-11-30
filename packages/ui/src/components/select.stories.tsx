@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal } from "solid-js";
 import { expect, screen, waitFor } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { Input } from "./input.tsx";
 import { PoolMark } from "./pool-mark.tsx";
 import { Select } from "./select.tsx";
@@ -15,16 +15,16 @@ const sorts = [
 type Sort = (typeof sorts)[number]["value"];
 
 function Sorting() {
-  const [sort, setSort] = useState<Sort>("recent");
+  const [sort, setSort] = createSignal<Sort>("recent");
   return (
-    <div className="flex items-center gap-3">
+    <div class="flex items-center gap-3">
       <Select
         label="Sort the sessions"
-        value={sort}
+        value={sort()}
         options={sorts}
         onValueChange={setSort}
       />
-      <span className="text-sm text-text-3">Sorted by {sort}</span>
+      <span class="text-sm text-text-3">Sorted by {sort()}</span>
     </div>
   );
 }
@@ -47,7 +47,6 @@ export const Closed: Story = {
     );
     await waitFor(() => expect(trigger).toHaveTextContent("Most tokens"));
     await expect(canvas.getByText("Sorted by tokens")).toBeVisible();
-    // Base UI keeps the popup's focus guards (aria-hidden, yet tabbable) until its closing transition ends; axe runs once the story does, so the story waits.
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
   },
 };
@@ -67,24 +66,18 @@ const pools = [
   { value: "personal", label: "Personal", hue: 2 },
 ] as const;
 
-function PoolField({
-  initial,
-  invalid = false,
-}: {
-  initial: string | null;
-  invalid?: boolean;
-}) {
-  const [pool, setPool] = useState<string | null>(initial);
+function PoolField(props: { initial: string | null; invalid?: boolean }) {
+  const [pool, setPool] = createSignal<string | null>(() => props.initial);
   return (
-    <div className="flex w-72 items-center gap-2">
+    <div class="flex w-72 items-center gap-2">
       <Input aria-label="Project pattern" defaultValue="acme/*" />
       <Select
         label="Pool of route 1"
         size="field"
-        value={pool}
+        value={pool()}
         placeholder="Choose a pool"
-        invalid={invalid}
-        className="w-44"
+        invalid={props.invalid ?? false}
+        class="w-44"
         options={[
           { value: null, label: "None" },
           ...pools.map((each) => ({

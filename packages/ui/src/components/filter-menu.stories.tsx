@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { createSignal, For } from "solid-js";
 import { expect, screen, waitFor } from "storybook/test";
+import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { FilterMenu, FilterMenuItem, FilterMenuNote } from "./filter-menu.tsx";
 import { PoolMark } from "./pool-mark.tsx";
 
@@ -11,29 +11,32 @@ const pools = [
   { value: "zai", requests: 4, hue: 5 },
 ] as const;
 
-function Pools({ initial = [] }: { initial?: ReadonlyArray<string> }) {
-  const [chosen, setChosen] = useState<ReadonlyArray<string>>(initial);
+function Pools(props: { initial?: ReadonlyArray<string> }) {
+  const [chosen, setChosen] = createSignal<ReadonlyArray<string>>(
+    () => props.initial ?? [],
+  );
   return (
-    <div className="flex items-center gap-2">
-      <FilterMenu label="Pool" chosen={chosen} note="Counted in requests">
-        {pools.map((pool) => (
-          <FilterMenuItem
-            key={pool.value}
-            checked={chosen.includes(pool.value)}
-            onCheckedChange={(on) =>
-              setChosen(
-                on
-                  ? [...chosen, pool.value]
-                  : chosen.filter((each) => each !== pool.value),
-              )
-            }
-            mark={<PoolMark hue={pool.hue} name={pool.value} />}
-            count={pool.requests}
-            fraction={pool.requests / 212}
-          >
-            {pool.value}
-          </FilterMenuItem>
-        ))}
+    <div class="flex items-center gap-2">
+      <FilterMenu label="Pool" chosen={chosen()} note="Counted in requests">
+        <For each={pools}>
+          {(pool) => (
+            <FilterMenuItem
+              checked={chosen().includes(pool.value)}
+              onCheckedChange={(on) =>
+                setChosen(
+                  on
+                    ? [...chosen(), pool.value]
+                    : chosen().filter((each) => each !== pool.value),
+                )
+              }
+              mark={<PoolMark hue={pool.hue} name={pool.value} />}
+              count={pool.requests}
+              fraction={pool.requests / 212}
+            >
+              {pool.value}
+            </FilterMenuItem>
+          )}
+        </For>
       </FilterMenu>
       <FilterMenu label="Client">
         <FilterMenuNote>None in range</FilterMenuNote>
