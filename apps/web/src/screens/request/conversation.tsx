@@ -1,6 +1,7 @@
 import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
 import { Note } from "@cota/ui/components/note";
-import { type ReactNode, useState } from "react";
+import type { JSX } from "@solidjs/web";
+import { createSignal, Match, Show, Switch } from "solid-js";
 import { TranscriptControls } from "#shared/transcript/controls.tsx";
 import {
   type Entry,
@@ -29,7 +30,7 @@ export const bodyWords = (request: RequestRecord) => {
 };
 
 /** The link to where a cut text is whole: the body the hub rebuilds. */
-const bodyLinkOf = (request: RequestRecord): ReactNode => (
+const bodyLinkOf = (request: RequestRecord): JSX.Element => (
   <a href={bodyPath(request.id)} target="_blank" rel="noreferrer">
     {bodyWords(request)}
   </a>
@@ -48,14 +49,7 @@ const whyNone = (request: RequestRecord) =>
   operationsWithout[request.operation] ??
   "The request log stored no conversation for this request: its body could not be read as one, or it never reached the provider.";
 
-export function Conversation({
-  part,
-  entries,
-  request,
-  cutCharacters,
-  hidden,
-  onHiddenChange,
-}: {
+export function Conversation(props: {
   readonly part: "input" | "output";
   readonly entries: ReadonlyArray<Entry> | null;
   readonly request: RequestRecord;
@@ -63,54 +57,58 @@ export function Conversation({
   readonly hidden: ReadonlySet<Hideable>;
   readonly onHiddenChange: (switched: Hideable, hide: boolean) => void;
 }) {
-  const [expansion, setExpansion] = useState<Expansion>({ open: false });
-  if (entries === null) {
-    return (
-      <Empty>
-        <EmptyTitle>There is no conversation.</EmptyTitle>
-        <EmptyDescription>{whyNone(request)}</EmptyDescription>
-      </Empty>
-    );
-  }
-  if (entries.length === 0) {
-    return (
-      <Empty>
-        <EmptyTitle>
-          {part === "output" ? "Nothing came back." : "Nothing was sent."}
-        </EmptyTitle>
-        <EmptyDescription>
-          {part === "output"
-            ? request.outcome === "ok"
-              ? "The provider answered with no output item."
-              : "The request ended before the provider gave any output."
-            : "The request carried no system prompt and no input item."}
-        </EmptyDescription>
-      </Empty>
-    );
-  }
+  const [expansion, setExpansion] = createSignal<Expansion>({ open: false });
   return (
-    <div className="flex min-w-0 flex-col gap-5">
-      <TranscriptControls
-        counts={hiddenCounts(entries)}
-        hidden={hidden}
-        onHiddenChange={onHiddenChange}
-        onExpansion={setExpansion}
-      />
-      {cutCharacters > 0 ? (
-        <Note>
-          Each text is shown up to 100,000 characters;{" "}
-          {plural(cutCharacters, "character")} were left out of this request's
-          texts, and {bodyLinkOf(request)} has them.
-        </Note>
-      ) : null}
-      <TranscriptView
-        entries={entries}
-        request={request.id}
-        uncut={bodyLinkOf(request)}
-        cutCharacters={0}
-        hidden={hidden}
-        expansion={expansion}
-      />
-    </div>
+    <Switch>
+      <Match when={props.entries === null}>
+        <Empty>
+          <EmptyTitle>There is no conversation.</EmptyTitle>
+          <EmptyDescription>{whyNone(props.request)}</EmptyDescription>
+        </Empty>
+      </Match>
+      <Match when={props.entries?.length === 0}>
+        <Empty>
+          <EmptyTitle>
+            {props.part === "output"
+              ? "Nothing came back."
+              : "Nothing was sent."}
+          </EmptyTitle>
+          <EmptyDescription>
+            {props.part === "output"
+              ? props.request.outcome === "ok"
+                ? "The provider answered with no output item."
+                : "The request ended before the provider gave any output."
+              : "The request carried no system prompt and no input item."}
+          </EmptyDescription>
+        </Empty>
+      </Match>
+      <Match when={props.entries}>
+        {(entries) => (
+          <div class="flex min-w-0 flex-col gap-5">
+            <TranscriptControls
+              counts={hiddenCounts(entries())}
+              hidden={props.hidden}
+              onHiddenChange={props.onHiddenChange}
+              onExpansion={setExpansion}
+            />
+            <Show when={props.cutCharacters > 0}>
+              <Note>
+                Each text is shown up to 100,000 characters;{" "}
+                {plural(props.cutCharacters, "character")} were left out of this
+                request's texts, and {bodyLinkOf(props.request)} has them.
+              </Note>
+            </Show>
+            <TranscriptView
+              entries={entries()}
+              request={props.request.id}
+              uncut={() => bodyLinkOf(props.request)}
+              cutCharacters={0}
+              hidden={props.hidden}
+              expansion={expansion()}
+            />
+          </div>
+        )}
+      </Match>
+    </Switch>
   );
 }
