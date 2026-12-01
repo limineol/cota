@@ -26,7 +26,7 @@ export const Expanded: Story = {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Overview", "Sessions", "Errors", "SQL", "Settings"]);
+    ).toEqual(["Overview", "Sessions", "Board", "Errors", "SQL", "Settings"]);
     await expect(
       within(nav).getByRole("link", { name: "Sessions" }),
     ).not.toHaveAttribute("aria-current");

@@ -538,6 +538,13 @@ export const make = (
           ? Option.none()
           : Option.some(sessionRowOf(session, priced));
       }),
+    sessionsOf: (sessions) =>
+      answer(() =>
+        [...new Set(sessions)].sort(compareText).flatMap((session) => {
+          const priced = sessionTraffic(session);
+          return priced.length === 0 ? [] : [sessionRowOf(session, priced)];
+        }),
+      ),
     summaries: (session, limit) =>
       answer(() => {
         const ordered = sessionTraffic(session)

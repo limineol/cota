@@ -127,6 +127,37 @@ describe("DESIGN.md", () => {
     expect(close).toEqual([]);
   });
 
+  it("gives every task state's colour at least 3:1 contrast against the surface in both themes, and keeps in progress, done and asked you apart from each other and from danger by at least 12", () => {
+    const states = ["progress", "done", "asked"];
+    const below = themes.flatMap(({ theme, colors }) =>
+      states
+        .map((token) => ({
+          theme,
+          token,
+          ratio: contrast(colourOf(colors, token), colourOf(colors, "surface")),
+        }))
+        .filter(({ ratio }) => ratio < 3),
+    );
+    expect(below).toEqual([]);
+    const close = themes.flatMap(({ theme, colors }) =>
+      [...states, "danger"].flatMap((token, index, all) =>
+        all
+          .slice(index + 1)
+          .map((other) => ({
+            theme,
+            pair: `${token} and ${other}`,
+            difference: apart(
+              "normal",
+              colourOf(colors, token),
+              colourOf(colors, other),
+            ),
+          }))
+          .filter(({ difference }) => difference < 12),
+      ),
+    );
+    expect(close).toEqual([]);
+  });
+
   it("orders the token ramp from the least contrast against the surface to the most, in both themes", () => {
     for (const { colors } of themes) {
       const ratios = [1, 2, 3, 4].map((step) =>

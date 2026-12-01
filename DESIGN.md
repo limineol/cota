@@ -17,6 +17,9 @@ colors:
   danger: "#c22f2b"
   warn: "#8f5300"
   ok: "#1a7346"
+  progress: "#b07a00"
+  done: "#6f52d9"
+  asked: "#1a5ec8"
   pool-1: "#c75a14"
   pool-2: "#2f7bd6"
   pool-3: "#14855e"
@@ -44,6 +47,9 @@ colors:
   danger-dark: "#f26d6a"
   warn-dark: "#e3a54a"
   ok-dark: "#4cc38a"
+  progress-dark: "#e0ad35"
+  done-dark: "#8f8cf5"
+  asked-dark: "#4d9cf7"
   pool-1-dark: "#d95926"
   pool-2-dark: "#3987e5"
   pool-3-dark: "#199e70"
@@ -281,9 +287,11 @@ A graphite console: monochrome, with colour kept for data, and every quantity dr
 
 ## Colors
 
-Tokens are named for their role, never their value: `bg`, `rail`, `surface` to `surface-3`, `border` and `border-strong`, `text` to `text-3`, `on-text`, and `danger`, `warn` and `ok` for state. Red means an error and amber a window near its limit.
+Tokens are named for their role, never their value: `bg`, `rail`, `surface` to `surface-3`, `border` and `border-strong`, `text` to `text-3`, `on-text`, `danger`, `warn` and `ok` for state, and `progress`, `done` and `asked` for a task's and a session's. Red means an error and amber a window near its limit.
 
 **Pool hues.** `pool-1` to `pool-8` are the categorical set a pool's blocks, meter fill and mark are drawn in; pools take them in the order of the configuration, and a pool beyond the eighth takes `pool-neutral`, a grey (`docs/specs/dashboard/spec.md`, Pool hues). Dark keeps the prototype's hues but the fourth, a purple in place of its amber, which is what a meter turns near its limit; light darkens each to hold its contrast on white. `tooling/design.test.ts` holds the set: every hue, and the neutral one, has at least 3:1 contrast against `surface` in its theme (WCAG 1.4.11, for graphics); each hue stays apart from the next by a CIEDE2000 difference of at least 8 in normal vision and under protanopia, deuteranopia and tritanopia (Machado et al., full severity), in both themes; and every hue stays apart from `warn` and from `danger` by at least 12 in normal vision, in both themes, so a meter's warning never looks like a pool. Red and amber are not in the set: they mean an error and a window near its limit.
+
+**Task states.** `progress`, `done` and `asked` are the board's states, beside `danger` and `ok`: a task in progress is amber and a done one violet, a dropped one `text-3`; a session that asked the owner is blue, a stalled one `danger`, a working one `ok` and live, and one whose turn it is or that is idle a grey. They answer "what state?" as `danger`, `warn` and `ok` do, never "which pool?", and appear only on the board and a task's page. `tooling/design.test.ts` holds each at 3:1 or more against `surface` in both themes, and in progress, done, asked you and `danger` apart from each other by a CIEDE2000 difference of at least 12. A word set on a tint of one of them is `text`, so it reads at AA on any surface.
 
 **Token ramp.** `ramp-1` to `ramp-4` are one ordinal ramp for the kinds of tokens, cheapest to dearest: cache read, cache write, uncached input, output. The bulk, cache reads, recedes into the surface and output stands out most; the test holds each step at more contrast against `surface` than the one before, in both themes.
 
@@ -406,7 +414,7 @@ Each rule has an id to cite in a review, the scope it applies to, what holds it,
 
 **Scope:** every screen and component. **Held by:** the theme (there is no accent token to reach for), review.
 
-The interface is monochrome: `text` on `surface`, and the selected state is `text` itself. A hue on screen always answers "which pool?", and `danger`, `warn` and `ok` answer "what state?". Nothing is coloured to look inviting.
+The interface is monochrome: `text` on `surface`, and the selected state is `text` itself. A hue on screen always answers "which pool?", and `danger`, `warn` and `ok`, and on the board `progress`, `done` and `asked`, answer "what state?". Nothing is coloured to look inviting.
 
 **Bad:** an accent that means nothing.
 

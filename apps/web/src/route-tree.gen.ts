@@ -10,12 +10,14 @@
 
 import { Route as rootRouteImport } from './app/root.tsx'
 import { Route as screensOverviewOverviewDotrouteRouteImport } from './screens/overview/overview.route.tsx'
+import { Route as screensBoardBoardDotrouteRouteImport } from './screens/board/board.route.tsx'
 import { Route as screensErrorsErrorsDotrouteRouteImport } from './screens/errors/errors.route.tsx'
 import { Route as screensSessionsSessionsDotrouteRouteImport } from './screens/sessions/sessions.route.tsx'
 import { Route as screensSettingsSettingsDotrouteRouteImport } from './screens/settings/settings.route.tsx'
 import { Route as screensSetupSetupDotrouteRouteImport } from './screens/setup/setup.route.tsx'
 import { Route as screensSignInSignInDotrouteRouteImport } from './screens/sign-in/sign-in.route.tsx'
 import { Route as screensSqlSqlDotrouteRouteImport } from './screens/sql/sql.route.tsx'
+import { Route as screensBoardTaskDotrouteRouteImport } from './screens/board/task.route.tsx'
 import { Route as screensRequestRequestDotrouteRouteImport } from './screens/request/request.route.tsx'
 import { Route as screensSessionSessionDotrouteRouteImport } from './screens/session/session.route.tsx'
 import { Route as screensSettingsIndexDotrouteRouteImport } from './screens/settings/index.route.tsx'
@@ -28,6 +30,12 @@ const screensOverviewOverviewDotrouteRoute =
   screensOverviewOverviewDotrouteRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const screensBoardBoardDotrouteRoute =
+  screensBoardBoardDotrouteRouteImport.update({
+    id: '/board',
+    path: '/board',
     getParentRoute: () => rootRouteImport,
   } as any)
 const screensErrorsErrorsDotrouteRoute =
@@ -65,6 +73,12 @@ const screensSqlSqlDotrouteRoute = screensSqlSqlDotrouteRouteImport.update({
   path: '/sql',
   getParentRoute: () => rootRouteImport,
 } as any)
+const screensBoardTaskDotrouteRoute =
+  screensBoardTaskDotrouteRouteImport.update({
+    id: '/board/$task',
+    path: '/board/$task',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const screensRequestRequestDotrouteRoute =
   screensRequestRequestDotrouteRouteImport.update({
     id: '/requests/$id',
@@ -110,12 +124,14 @@ const screensSettingsSignInsDotrouteRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof screensOverviewOverviewDotrouteRoute
+  '/board': typeof screensBoardBoardDotrouteRoute
   '/errors': typeof screensErrorsErrorsDotrouteRoute
   '/sessions': typeof screensSessionsSessionsDotrouteRoute
   '/settings': typeof screensSettingsSettingsDotrouteRouteWithChildren
   '/setup': typeof screensSetupSetupDotrouteRoute
   '/sign-in': typeof screensSignInSignInDotrouteRoute
   '/sql': typeof screensSqlSqlDotrouteRoute
+  '/board/$task': typeof screensBoardTaskDotrouteRoute
   '/requests/$id': typeof screensRequestRequestDotrouteRoute
   '/sessions/$session': typeof screensSessionSessionDotrouteRoute
   '/settings/names': typeof screensSettingsNamesDotrouteRoute
@@ -126,11 +142,13 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof screensOverviewOverviewDotrouteRoute
+  '/board': typeof screensBoardBoardDotrouteRoute
   '/errors': typeof screensErrorsErrorsDotrouteRoute
   '/sessions': typeof screensSessionsSessionsDotrouteRoute
   '/setup': typeof screensSetupSetupDotrouteRoute
   '/sign-in': typeof screensSignInSignInDotrouteRoute
   '/sql': typeof screensSqlSqlDotrouteRoute
+  '/board/$task': typeof screensBoardTaskDotrouteRoute
   '/requests/$id': typeof screensRequestRequestDotrouteRoute
   '/sessions/$session': typeof screensSessionSessionDotrouteRoute
   '/settings/names': typeof screensSettingsNamesDotrouteRoute
@@ -142,12 +160,14 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof screensOverviewOverviewDotrouteRoute
+  '/board': typeof screensBoardBoardDotrouteRoute
   '/errors': typeof screensErrorsErrorsDotrouteRoute
   '/sessions': typeof screensSessionsSessionsDotrouteRoute
   '/settings': typeof screensSettingsSettingsDotrouteRouteWithChildren
   '/setup': typeof screensSetupSetupDotrouteRoute
   '/sign-in': typeof screensSignInSignInDotrouteRoute
   '/sql': typeof screensSqlSqlDotrouteRoute
+  '/board/$task': typeof screensBoardTaskDotrouteRoute
   '/requests/$id': typeof screensRequestRequestDotrouteRoute
   '/sessions/$session': typeof screensSessionSessionDotrouteRoute
   '/settings/names': typeof screensSettingsNamesDotrouteRoute
@@ -160,12 +180,14 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/board'
     | '/errors'
     | '/sessions'
     | '/settings'
     | '/setup'
     | '/sign-in'
     | '/sql'
+    | '/board/$task'
     | '/requests/$id'
     | '/sessions/$session'
     | '/settings/names'
@@ -176,11 +198,13 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/board'
     | '/errors'
     | '/sessions'
     | '/setup'
     | '/sign-in'
     | '/sql'
+    | '/board/$task'
     | '/requests/$id'
     | '/sessions/$session'
     | '/settings/names'
@@ -191,12 +215,14 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/board'
     | '/errors'
     | '/sessions'
     | '/settings'
     | '/setup'
     | '/sign-in'
     | '/sql'
+    | '/board/$task'
     | '/requests/$id'
     | '/sessions/$session'
     | '/settings/names'
@@ -208,12 +234,14 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   screensOverviewOverviewDotrouteRoute: typeof screensOverviewOverviewDotrouteRoute
+  screensBoardBoardDotrouteRoute: typeof screensBoardBoardDotrouteRoute
   screensErrorsErrorsDotrouteRoute: typeof screensErrorsErrorsDotrouteRoute
   screensSessionsSessionsDotrouteRoute: typeof screensSessionsSessionsDotrouteRoute
   screensSettingsSettingsDotrouteRoute: typeof screensSettingsSettingsDotrouteRouteWithChildren
   screensSetupSetupDotrouteRoute: typeof screensSetupSetupDotrouteRoute
   screensSignInSignInDotrouteRoute: typeof screensSignInSignInDotrouteRoute
   screensSqlSqlDotrouteRoute: typeof screensSqlSqlDotrouteRoute
+  screensBoardTaskDotrouteRoute: typeof screensBoardTaskDotrouteRoute
   screensRequestRequestDotrouteRoute: typeof screensRequestRequestDotrouteRoute
   screensSessionSessionDotrouteRoute: typeof screensSessionSessionDotrouteRoute
 }
@@ -225,6 +253,13 @@ declare module '@tanstack/solid-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof screensOverviewOverviewDotrouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/board': {
+      id: '/board'
+      path: '/board'
+      fullPath: '/board'
+      preLoaderRoute: typeof screensBoardBoardDotrouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/errors': {
@@ -267,6 +302,13 @@ declare module '@tanstack/solid-router' {
       path: '/sql'
       fullPath: '/sql'
       preLoaderRoute: typeof screensSqlSqlDotrouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/board/$task': {
+      id: '/board/$task'
+      path: '/board/$task'
+      fullPath: '/board/$task'
+      preLoaderRoute: typeof screensBoardTaskDotrouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/requests/$id': {
@@ -346,6 +388,7 @@ const screensSettingsSettingsDotrouteRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   screensOverviewOverviewDotrouteRoute: screensOverviewOverviewDotrouteRoute,
+  screensBoardBoardDotrouteRoute: screensBoardBoardDotrouteRoute,
   screensErrorsErrorsDotrouteRoute: screensErrorsErrorsDotrouteRoute,
   screensSessionsSessionsDotrouteRoute: screensSessionsSessionsDotrouteRoute,
   screensSettingsSettingsDotrouteRoute:
@@ -353,6 +396,7 @@ const rootRouteChildren: RootRouteChildren = {
   screensSetupSetupDotrouteRoute: screensSetupSetupDotrouteRoute,
   screensSignInSignInDotrouteRoute: screensSignInSignInDotrouteRoute,
   screensSqlSqlDotrouteRoute: screensSqlSqlDotrouteRoute,
+  screensBoardTaskDotrouteRoute: screensBoardTaskDotrouteRoute,
   screensRequestRequestDotrouteRoute: screensRequestRequestDotrouteRoute,
   screensSessionSessionDotrouteRoute: screensSessionSessionDotrouteRoute,
 }

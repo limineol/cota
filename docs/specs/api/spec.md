@@ -547,6 +547,7 @@ The owner's tasks, subtasks, todos, task links and filed sessions, and every cha
 | `PUT /api/filings/{session}` | `{ under, move? }` | `{ session, under }` | `no-such-task` 404, `session-filed-elsewhere` 409 |
 | `DELETE /api/filings/{session}` | | 204 | `no-such-filing` 404 |
 | `GET /api/task-changes?task=…&by=owner&hub_key=…&machine=…&session=…&from=…&to=…&before=…&limit=…` | | `{ changes: TaskChange[] }`, newest first | `no-such-task` 404 |
+| `GET /api/board` | | `Board` | `request-log-unavailable` 503 |
 
 Every one can give `hub-store-unavailable` 503.
 
@@ -556,6 +557,8 @@ Every one can give `hub-store-unavailable` 503.
 - Filing: a session is the request log's id, 1 to 255 characters. Filing a session filed under another task or subtask is refused 409 `session-filed-elsewhere` unless `move` is `true`; filing it where it is changes nothing.
 - Every endpoint that changes something takes the headers `x-cota-machine`, the machine it comes from, and `x-cota-session`, the session its sender says it makes the change in (1 to 255 characters); both are kept with each change, as none when absent.
 - A `TaskChange` is `{ id, at, by, machine, session, of, what, before, after }`, with `todo`, `link` or `filing` beside `what` of that name (the tasks spec's Changes), and `by` either `{ kind: "owner" }` or `{ kind: "hub-key", name }`. `task` gives one task's or subtask's history, which for a task holds its subtasks' changes and every move of a session out of it or them (the tasks spec's History), so a change's `of` is not always the task asked, `by=owner` the owner's changes, `hub_key` one hub key's, `machine` and `session` the changes that came with those, `from` and `to` those stored in `[from, to)`, `before` those whose `id` is below it; `limit` is 1 to 1,000, default 100.
+
+- `Board`, what the board reads (`docs/specs/tasks/spec.md`, The board), is `{ tasks, sessions, unfiled }`: `tasks` as `GET /api/tasks` answers them; `sessions` a `BoardSession` for every session filed under a task or subtask that has a traffic request in the request log, in order of id (a filed session with none is left out); and `unfiled` a `BoardSession` for every session filed under none that has a traffic request started in the 25 hours before the hub's clock and whose activity is `asked` or `stalled`, latest `endedAt` first, ties by id. A `BoardSession` is `{ id, title, firstPrompt, activity, clients, machines, projects, startedAt, endedAt }`, each field as the sessions list's `SessionRow` has it, `title` being its title's text or `null`.
 
 | `type` | Status | Title |
 | --- | --- | --- |

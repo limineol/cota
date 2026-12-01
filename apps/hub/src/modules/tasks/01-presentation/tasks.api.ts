@@ -26,7 +26,9 @@ import { JsonBody } from "#shared/01-presentation/json-body.middleware.ts";
 import {
   HubStoreProblem,
   NotAllowed,
+  RequestLogProblem,
 } from "#shared/01-presentation/problems.ts";
+import { Activity } from "#shared/03-domain/activity.ts";
 import {
   NoSuchFilingProblem,
   NoSuchTaskLinkProblem,
@@ -98,6 +100,24 @@ export const TaskChange = Edit.mapMembers(
     }),
   ),
 ).annotate({ identifier: "TaskChange" });
+
+export const BoardSession = Schema.Struct({
+  id: Schema.String,
+  title: Schema.NullOr(Schema.String),
+  firstPrompt: Schema.NullOr(Schema.String),
+  activity: Activity,
+  clients: Schema.Array(Schema.String),
+  machines: Schema.Array(Schema.String),
+  projects: Schema.Array(Schema.String),
+  startedAt: Time,
+  endedAt: Time,
+}).annotate({ identifier: "BoardSession" });
+
+export const Board = Schema.Struct({
+  tasks: Schema.Array(Task),
+  sessions: Schema.Array(BoardSession),
+  unfiled: Schema.Array(BoardSession),
+}).annotate({ identifier: "Board" });
 
 /** The tag of the request that made a change, and the session its sender says it was made in. */
 const sender = {
@@ -231,6 +251,11 @@ const unfile = HttpApiEndpoint.delete("unfile", "/filings/:session", {
   error: [NoSuchFilingProblem, HubStoreProblem],
 }).annotateMerge(mayCall("reader"));
 
+const board = HttpApiEndpoint.get("board", "/board", {
+  success: Board,
+  error: [HubStoreProblem, RequestLogProblem],
+}).annotateMerge(mayCall("reader"));
+
 const history = HttpApiEndpoint.get("history", "/task-changes", {
   query: {
     task: Schema.optional(TaskNumber),
@@ -268,6 +293,7 @@ export const group = HttpApiGroup.make("tasks")
     file,
     unfile,
     history,
+    board,
   )
   .middleware(CallerMiddleware)
   .middleware(JsonBody)

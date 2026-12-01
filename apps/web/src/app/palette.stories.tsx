@@ -66,7 +66,7 @@ export const OpenAndEmpty: Story = {
     const { field, list } = await opened();
     await expect(field).toHaveFocus();
     await waitFor(() =>
-      expect(within(list).getAllByRole("option")).toHaveLength(17),
+      expect(within(list).getAllByRole("option")).toHaveLength(18),
     );
     await expect(groupNames(list)).toEqual(["Go to", "Pools"]);
     await expect(selected(list)).toHaveTextContent("Overview");
@@ -296,7 +296,7 @@ export const ArrowsMoveAndWrap: Story = {
     await userEvent.keyboard("{Control>}k{/Control}");
     const { field, list } = await opened();
     await waitFor(() =>
-      expect(within(list).getAllByRole("option")).toHaveLength(17),
+      expect(within(list).getAllByRole("option")).toHaveLength(18),
     );
     const options = within(list).getAllByRole("option");
     await expect(field).toHaveAttribute(
@@ -304,17 +304,17 @@ export const ArrowsMoveAndWrap: Story = {
       options[0]?.id,
     );
     await userEvent.keyboard("{ArrowUp}");
-    await expect(selected(list)).toBe(options[16]);
+    await expect(selected(list)).toBe(options[17]);
     await expect(field).toHaveAttribute(
       "aria-activedescendant",
-      options[16]?.id,
+      options[17]?.id,
     );
     await userEvent.keyboard("{ArrowDown}");
     await expect(selected(list)).toBe(options[0]);
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
-    await expect(selected(list)).toHaveTextContent("Errors");
+    await expect(selected(list)).toHaveTextContent("Board");
     await userEvent.keyboard("{End}");
-    await expect(selected(list)).toBe(options[16]);
+    await expect(selected(list)).toBe(options[17]);
     await userEvent.keyboard("{Home}");
     await expect(selected(list)).toBe(options[0]);
   },
