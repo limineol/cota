@@ -6,7 +6,6 @@ import {
   hues,
   parsePoolHue,
   poolHues,
-  providerHue,
   swatches,
 } from "./hues.ts";
 
@@ -17,6 +16,14 @@ const plainPools = Arbitrary.schema(
     Array.from({ length: count }, (_, index) => `pool-${index}`),
   ),
 );
+
+const expectedSignatureHues: Readonly<Record<string, Hue>> = {
+  anthropic: 1,
+  google: 2,
+  antigravity: 2,
+  chatgpt: "ink",
+  openai: "ink",
+};
 
 const providers = [
   "anthropic",
@@ -103,7 +110,7 @@ describe("pool hues", () => {
       const firstUnassignedOfSignature = new Map<Hue, string>();
       for (const pool of pools) {
         if (pool.hue != null) continue;
-        const sig = providerHue(pool.provider);
+        const sig = expectedSignatureHues[pool.provider] ?? null;
         if (sig === null || claimed.has(sig)) continue;
         if (!firstUnassignedOfSignature.has(sig)) {
           firstUnassignedOfSignature.set(sig, pool.id);
