@@ -372,11 +372,12 @@ A `DisplayName` is `{ kind, key, name, source }`. `kind` is `pool`, `model`, `cl
 
 ## Pools (the `pools` group, the quota module)
 
-`GET /api/pools` is a reading endpoint; `PUT` and `DELETE` of a quota login or a pool hue are the owner's alone (`docs/specs/sign-in/spec.md`).
+`GET /api/pools` is a reading endpoint; `POST /api/reported-quota` may be called by any known hub key or the owner; `PUT` and `DELETE` of a quota login or a pool hue are the owner's alone (`docs/specs/sign-in/spec.md`).
 
 | Method and path | Body | Answer | Errors |
 | --- | --- | --- | --- |
 | `GET /api/pools` | | `{ pools: Pool[] }` | `request-log-unavailable` 503, `hub-store-unavailable` 503 |
+| `POST /api/reported-quota` | `{ pool, plan, observedAt, windows }` | `{ pool, kept, windows }` | `no-such-pool` 404, `pool-not-observed` 400, `reported-quota-refused` 400, `hub-store-unavailable` 503 |
 | `PUT /api/pools/{pool}/quota-login` | a quota login | `QuotaLogin` | `no-such-pool` 404, `quota-login-not-taken` 400, `hub-store-unavailable` 503 |
 | `DELETE /api/pools/{pool}/quota-login` | | 204 | `no-such-pool` 404, `no-quota-login` 404, `hub-store-unavailable` 503 |
 | `PUT /api/pools/{pool}/hue` | `{ hue }` | `{ pool, hue }` | `no-such-pool` 404, `hub-store-unavailable` 503 |
@@ -387,6 +388,8 @@ A `DisplayName` is `{ kind, key, name, source }`. `kind` is `pool`, `model`, `cl
 | `type` | Status | Title |
 | --- | --- | --- |
 | `urn:cota:no-such-pool` | 404 | The hub has no such pool. |
+| `urn:cota:pool-not-observed` | 400 | That pool is not an observed pool. |
+| `urn:cota:reported-quota-refused` | 400 | The quota report was not stored. |
 | `urn:cota:quota-login-not-taken` | 400 | This pool does not take that quota login. |
 | `urn:cota:no-quota-login` | 404 | The pool has no quota login. |
 | `urn:cota:no-pool-hue` | 404 | The pool has no chosen hue. |
@@ -400,7 +403,7 @@ Every pool of the configuration, in order of id, with its quota windows (W7). As
 | Field | Type | Holds |
 | --- | --- | --- |
 | `id` | string | The pool's id. |
-| `kind` | `"subscription"`, `"keyed"` or `"observed"` | An observed pool (ADR-0029) has no windows, no plan, no reading and no quota login. |
+| `kind` | `"subscription"`, `"keyed"` or `"observed"` | An observed pool (ADR-0029) has no reading and no quota login; its windows and plan come only from reported quota (`POST /api/reported-quota`). |
 | `protocol` | `"anthropic-messages"`, `"chatgpt-codex"`, `"openai-chat"` or `null` | `null` for an observed pool, which speaks no protocol. |
 | `provider` | string | The pool's provider, from the configuration. |
 | `hue` | `"1"`..`"8"`, `"ink"`, `"neutral"` or `null` | The owner's chosen pool hue from the hub store; `null` when the dashboard assigns one automatically. |
@@ -416,10 +419,10 @@ Every pool of the configuration, in order of id, with its quota windows (W7). As
 | --- | --- | --- |
 | `lengthMs` | integer | Its length. |
 | `scope` | string or `null` | `null` for the whole plan; else the provider's name for the model or feature it covers. |
-| `source` | `"reading"` or `"headers"` | |
+| `source` | `"reading"`, `"reported"` or `"headers"` | |
 | `usedPercent` | number | From 0 to 100. |
 | `startsAt`, `resetsAt` | time or `null` | Its span; both `null` when the provider gave no reset. |
-| `observedAt` | time | When the quota reading was taken, or when the request whose answer carried the headers started. |
+| `observedAt` | time | When the quota reading was taken, when a machine observed reported quota, or when the request whose answer carried the headers started. |
 | `standing` | `Standing` or `null` | `null` when it has no span (unplaced, `docs/specs/quota-windows/spec.md`). |
 
 `Standing` is `{ elapsed, resetsInMs, pace, points, emptiesInMs }`: `elapsed`, the fraction of the window's span that has passed, a number from 0 to 1 and not a duration; `resetsInMs` an integer; `pace` one of `"full"`, `"on-pace"`, `"in-reserve"`, `"ahead-of-pace"`; `points`, the lead in percentage points, a number for `in-reserve` and `ahead-of-pace` and `null` otherwise; `emptiesInMs`, an integer for `ahead-of-pace` when the window's span has started and `null` otherwise. The durations, `resetsInMs` and `emptiesInMs`, are whole milliseconds, rounded down.
@@ -450,6 +453,10 @@ Every pool of the configuration, in order of id, with its quota windows (W7). As
 ### `PUT /api/pools/{pool}/hue` and `DELETE`
 
 `PUT` takes `{ hue }` where `hue` is one of `"1"` to `"8"`, `"ink"` or `"neutral"`, stores the owner's chosen hue for that configured pool in the hub store (replacing any previous choice), and answers `{ pool, hue }`. `DELETE` removes the owner's chosen hue so the pool returns to its automatic hue and answers 204, or 404 `no-pool-hue` when none is stored. Both answer 404 `no-such-pool` for a pool the configuration does not have.
+
+### `POST /api/reported-quota`
+
+A machine reports the quota windows and plan it observed locally for an observed pool (`docs/specs/quota-sources/spec.md`, Reported quota). Any known hub key or the owner may call it, with an optional `x-cota-machine` header. Body: `{ pool, plan, observedAt, windows }` (at most 32 windows, each `{ lengthMs, scope, usedPercent, resetsAt }`). Refuses a pool the configuration does not hold (404 `no-such-pool`), a pool whose kind is not `observed` (400 `pool-not-observed`), or an `observedAt` more than 5 minutes ahead of the hub's clock (400 `reported-quota-refused`). Keeps the snapshot in the hub store when its `observedAt` is at least as recent as the stored one, answering `{ pool, kept, windows }`.
 
 ### Pool cards
 

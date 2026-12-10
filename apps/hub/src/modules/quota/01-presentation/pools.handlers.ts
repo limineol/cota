@@ -3,6 +3,7 @@ import type { HttpApiBuilder } from "effect/http-api";
 import { ForgetQuotaLogin } from "#modules/quota/02-application/commands/forget-quota-login.command.ts";
 import { GiveQuotaLogin } from "#modules/quota/02-application/commands/give-quota-login.command.ts";
 import { RemovePoolHue } from "#modules/quota/02-application/commands/remove-pool-hue.command.ts";
+import { ReportQuota } from "#modules/quota/02-application/commands/report-quota.command.ts";
 import { SetPoolHue } from "#modules/quota/02-application/commands/set-pool-hue.command.ts";
 import {
   type PoolAnswer,
@@ -12,9 +13,11 @@ import {
 import type * as Quota from "#modules/quota/03-domain/quota.ts";
 import * as QuotaLogin from "#modules/quota/03-domain/quota-login.ts";
 import type * as Readings from "#modules/quota/03-domain/readings.ts";
+import { CurrentCaller } from "#shared/01-presentation/caller.middleware.ts";
 import {
   hubStoreProblem,
   NoSuchPoolProblem,
+  PoolNotObservedProblem,
   requestLogProblem,
 } from "#shared/01-presentation/problems.ts";
 import { PoolId } from "#shared/03-domain/ids.ts";
@@ -184,6 +187,7 @@ export const build = (
     const forgetQuotaLogin = yield* ForgetQuotaLogin;
     const setPoolHue = yield* SetPoolHue;
     const removePoolHue = yield* RemovePoolHue;
+    const reportQuota = yield* ReportQuota;
 
     return handlers
       .handle("list", () =>
@@ -249,6 +253,38 @@ export const build = (
                   detail: `The pool ${JSON.stringify(pool)} has no chosen hue.`,
                 }),
               ),
+            HubStoreUnavailable: hubStoreProblem,
+          }),
+        ),
+      )
+      .handle("reportQuota", ({ headers, payload }) =>
+        Effect.gen(function* () {
+          const caller = yield* CurrentCaller;
+          const pool = yield* poolIdOf(payload.pool);
+          return yield* reportQuota.execute({
+            pool,
+            plan: Option.fromNullOr(payload.plan),
+            observedAt: payload.observedAt,
+            windows: payload.windows.map((window) => ({
+              lengthMs: window.lengthMs,
+              scope: Option.fromNullOr(window.scope),
+              usedPercent: window.usedPercent,
+              resetsAt: Option.fromNullOr(window.resetsAt),
+            })),
+            reportedBy: caller._tag === "Owner" ? "" : caller.hubKey.name,
+            machine: headers["x-cota-machine"] ?? "",
+          });
+        }).pipe(
+          Effect.catchTags({
+            NoSuchPool: noSuchPool,
+            PoolNotObserved: ({ pool }) =>
+              Effect.fail(
+                new PoolNotObservedProblem({
+                  detail: `The pool ${JSON.stringify(pool)} is not observed: quota reports name an observed pool only.`,
+                }),
+              ),
+            ReportedQuotaRefused: ({ detail }) =>
+              Effect.fail(new PoolsApi.ReportedQuotaRefusedProblem({ detail })),
             HubStoreUnavailable: hubStoreProblem,
           }),
         ),

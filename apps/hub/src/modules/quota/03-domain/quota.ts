@@ -35,7 +35,7 @@ export type Span = typeof Span.Type;
 /** What a window's allowance covers: none for the whole plan, else the provider's name for a model or a feature. */
 const WindowScope = Schema.Option(Schema.NonEmptyString);
 
-export const WindowSource = Schema.Literals(["reading", "headers"]);
+export const WindowSource = Schema.Literals(["reading", "headers", "reported"]);
 export type WindowSource = typeof WindowSource.Type;
 
 export const Window = Schema.Struct({

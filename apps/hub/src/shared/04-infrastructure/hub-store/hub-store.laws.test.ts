@@ -233,6 +233,7 @@ describe("hub store laws", () => {
               "display-names/0001-display-names",
               "quota/0001-quota-logins",
               "quota/0002-pool-hues",
+              "quota/0003-reported-quota",
               "routes/0001-routes",
               "request-log/0001-reported-through",
               "tasks/0001-tasks",
@@ -263,6 +264,7 @@ describe("hub store laws", () => {
               "display-names/0001-display-names",
               "quota/0001-quota-logins",
               "quota/0002-pool-hues",
+              "quota/0003-reported-quota",
               "routes/0001-routes",
               "request-log/0001-reported-through",
               "tasks/0001-tasks",
@@ -309,6 +311,7 @@ describe("hub store laws", () => {
               "display-names/0001-display-names",
               "quota/0001-quota-logins",
               "quota/0002-pool-hues",
+              "quota/0003-reported-quota",
               "routes/0001-routes",
               "request-log/0001-reported-through",
               "tasks/0001-tasks",
@@ -332,7 +335,7 @@ describe("hub store laws", () => {
             Result.isFailure(started) && started.failure.problem,
             contentsOf(path),
           ]).toEqual([
-            "was written by a newer hub: it holds display-names/0001-display-names, quota/0001-quota-logins, quota/0002-pool-hues, request-log/0001-reported-through, routes/0001-routes, sign-in/0002-owner-password, sign-in/0003-passkeys, tasks/0001-tasks, which this hub does not know",
+            "was written by a newer hub: it holds display-names/0001-display-names, quota/0001-quota-logins, quota/0002-pool-hues, quota/0003-reported-quota, request-log/0001-reported-through, routes/0001-routes, sign-in/0002-owner-password, sign-in/0003-passkeys, tasks/0001-tasks, which this hub does not know",
             before,
           ]);
         }),

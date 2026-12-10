@@ -14,6 +14,7 @@ import {
   PlanFact,
   Token,
 } from "#modules/quota/03-domain/quota-login.ts";
+import { maxWindows } from "#modules/quota/03-domain/reported-quota.ts";
 import {
   CallerMiddleware,
   mayCall,
@@ -22,6 +23,7 @@ import { JsonBody } from "#shared/01-presentation/json-body.middleware.ts";
 import {
   HubStoreProblem,
   NoSuchPoolProblem,
+  PoolNotObservedProblem,
   RequestLogProblem,
 } from "#shared/01-presentation/problems.ts";
 import { ProtocolName } from "#shared/03-domain/protocol-name.ts";
@@ -50,6 +52,15 @@ export class NoPoolHueProblem extends HttpApiError.Problem<NoPoolHueProblem>()(
     type: "urn:cota:no-pool-hue",
     status: 404,
     title: "The pool has no chosen hue.",
+  },
+) {}
+
+export class ReportedQuotaRefusedProblem extends HttpApiError.Problem<ReportedQuotaRefusedProblem>()(
+  "ReportedQuotaRefusedProblem",
+  {
+    type: "urn:cota:reported-quota-refused",
+    status: 400,
+    title: "The quota report was not stored.",
   },
 ) {}
 
@@ -143,6 +154,22 @@ export const GivenQuotaLogin = Schema.Union([
   }),
 ]).annotate({ identifier: "GivenQuotaLogin" });
 
+export const ReportedQuotaWindow = Schema.Struct({
+  lengthMs: Schema.Int.check(Schema.isGreaterThan(0)),
+  scope: Schema.NullOr(Schema.String),
+  usedPercent: Percentage,
+  resetsAt: Schema.NullOr(Time),
+}).annotate({ identifier: "ReportedQuotaWindow" });
+
+export const ReportedQuotaPayload = Schema.Struct({
+  pool: Schema.String,
+  plan: Schema.NullOr(Schema.String),
+  observedAt: Time,
+  windows: Schema.Array(ReportedQuotaWindow).check(
+    Schema.isMaxLength(maxWindows),
+  ),
+}).annotate({ identifier: "ReportedQuotaPayload" });
+
 export const Pools = Schema.Struct({ pools: Schema.Array(Pool) });
 
 const params = { pool: Schema.String };
@@ -178,9 +205,25 @@ const removeHue = HttpApiEndpoint.delete("removeHue", "/pools/:pool/hue", {
   error: [NoSuchPoolProblem, NoPoolHueProblem, HubStoreProblem],
 }).annotateMerge(mayCall("owner"));
 
-/** Every pool of the configuration with its quota windows, its hue and its quota login (`docs/specs/api/spec.md`, Pools). */
+const reportQuota = HttpApiEndpoint.post("reportQuota", "/reported-quota", {
+  headers: { "x-cota-machine": Schema.optional(Schema.String) },
+  payload: ReportedQuotaPayload,
+  success: Schema.Struct({
+    pool: Schema.String,
+    kept: Schema.Boolean,
+    windows: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  }),
+  error: [
+    NoSuchPoolProblem,
+    PoolNotObservedProblem,
+    ReportedQuotaRefusedProblem,
+    HubStoreProblem,
+  ],
+}).annotateMerge(mayCall("any-hub-key"));
+
+/** Every pool of the configuration with its quota windows, its hue, its quota login and reported observed-pool quota (`docs/specs/api/spec.md`, Pools). */
 export const group = HttpApiGroup.make("pools")
-  .add(list, give, forget, setHue, removeHue)
+  .add(list, give, forget, setHue, removeHue, reportQuota)
   .middleware(CallerMiddleware)
   .middleware(JsonBody)
   .middleware(HttpApiMiddleware.ProblemDetails)

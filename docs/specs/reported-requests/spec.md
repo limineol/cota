@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-23
+last_verified: 2026-12-09
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -49,6 +49,8 @@ content-type: application/json
 - **The machine** is the `x-cota-machine` header, well-formed, trimmed and cut to 200 characters, as a title's machine is kept. A report without one, or with one that is empty once trimmed, is refused (`report-refused`). It is a tag the caller states, as a forwarded request's and a title's machine are, and no hub key is bound to a machine: a hub key can report as any machine's name, so reported through says what the holders of the hub keys reported, and is no proof of which computer sent it.
 - **The group** is the request-log module's `reports` group (`01-presentation/reports.api.ts`): `POST /api/reported-requests` is declared with `mayCall("any-hub-key")`, and `GET /api/reported-through` (Reported through), a reading endpoint, with `mayCall("reader")`.
 - **The body** is JSON of at most **64 MiB**, the group's own limit; every other endpoint keeps its 1 MiB (`docs/specs/api/spec.md`, Limits). Over it is 413 `body-too-large`.
+
+- **The hub holds no login for an observed pool.** Quota for an observed pool is never read by the hub; a machine may report what it observed locally to `POST /api/reported-quota` (`docs/specs/quota-sources/spec.md`, Reported quota), which is separate from `POST /api/reported-requests`.
 
 ## A report
 

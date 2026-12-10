@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-23
+last_verified: 2026-12-09
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -10,8 +10,10 @@ code:
   - apps/hub/src/modules/quota/01-presentation
   - apps/hub/src/modules/quota/02-application
   - apps/hub/src/modules/quota/03-domain/sources.ts
+  - apps/hub/src/modules/quota/03-domain/reported-quota.ts
   - apps/hub/src/modules/quota/03-domain/quota-headers.ts
   - apps/hub/src/modules/quota/03-domain/plan.ts
+  - apps/hub/src/modules/quota/04-infrastructure/persistence/sqlite/sqlite-reported-quota.ts
   - apps/hub/src/modules/request-log/02-application/queries/read-quota-headers.query.ts
 ---
 
@@ -28,10 +30,10 @@ A **quota window**, as the hub answers it, has:
 
 - a **length**, longer than zero;
 - a **window scope**: the whole plan, or one thing the provider names (a model, or a feature), by the provider's own name for it;
-- a **window source**: `reading` or `headers`;
+- a **window source**: `reading`, `reported`, or `headers`;
 - the **used percentage** the provider gave, from 0 to 100;
 - a **span** (when it started and when it resets), or none when the provider gave no reset. A span starts one length before its reset: providers give the reset, never the start;
-- when it was **observed**: the time of the quota reading, or when the request whose answer carried the headers started.
+- when it was **observed**: the time of the quota reading, when a machine observed reported quota, or when the request whose answer carried the headers started.
 
 A window is known by its **scope and length**: two windows with the same scope and length are the same window seen twice.
 
@@ -41,11 +43,15 @@ A window is **current** at a time `now` when its reset is after `now`, or, when 
 
 ## The sources
 
-A pool's windows come from two sources: its quota reading and its quota headers. A window is answered only when one of them reports it: a pool whose provider reports no 5-hour window shows none. An observed pool has neither: no quota reader, and no forwarded answer whose headers could hold one, so it has no windows and no plan, and `ReadQuotaHeaders` is asked nothing for it (ADR-0029).
+A pool's windows come from up to three sources: its quota reading, its reported quota (for an observed pool), and its quota headers. A window is answered only when one of them reports it: a pool whose provider reports no 5-hour window shows none. An observed pool has no quota reader and no forwarded answers whose headers could hold one, so `ReadQuotaHeaders` is asked nothing for it; its windows and plan come only from **reported quota** (ADR-0029 keeps OAuth credentials off the hub).
 
 ### A quota reading
 
 The windows of the pool's last good quota reading, observed when it was taken, and its plan (`docs/specs/quota-readers/spec.md`). Only pools with a quota reader have one.
+
+### Reported quota
+
+For an observed pool, a machine may report the quota windows and plan it read locally (`POST /api/reported-quota`, any hub key or the owner). The hub checks that the pool exists and is observed, refuses an `observedAt` more than 5 minutes ahead of its clock (`reported-quota-refused`), trims and bounds text fields, clamps percentages to 0..100, keeps the first window per `(scope, length)`, drops lengths it cannot hold exactly, and stores the snapshot in `reported_quota` (`docs/specs/hub-store/spec.md`) only when `observedAt` is greater than or equal to the snapshot already held. Only observed pools read from `reported_quota` when `GET /api/pools` answers.
 
 ### The quota headers
 
@@ -77,8 +83,8 @@ Read but not turned into windows, and why:
 
 For a pool at `now`:
 
-1. Gather the windows of its last good quota reading and the windows its quota headers give, and keep those that are current.
-2. For each scope and length among them, keep one: the one observed last; when a reading and headers were observed at the same instant, the reading's; when two of one source were, the first in the reading's order or the table's.
+1. Gather the windows of its last good quota reading, its reported quota (when observed), and the windows its quota headers give, and keep those that are current.
+2. For each scope and length among them, keep one: the one observed last; on a tie, `reading` beats `reported`, and `reported` beats `headers`; when two of one source were observed at the same instant, the first in the source's order wins.
 3. Order them: the plan's windows first, then the others by scope (by code point); within a scope, by length, shortest first.
 
 So a reading does not hide the headers of a request made after it, and headers never hide what only a reading gives. A reading that failed keeps its last good windows (`docs/specs/quota-readers/spec.md`), which go through the same steps and lose to any newer headers.
@@ -87,7 +93,7 @@ So a reading does not hide the headers of a request made after it, and headers n
 
 ## The plan
 
-A pool's plan is, in this order: for a pool with a Claude quota login, kept or expired, the name its plan facts give (`docs/specs/quota-readers/spec.md`, Anthropic); else the plan of its last good quota reading; else, for a `chatgpt-codex` pool, the plan its headers give; else none.
+A pool's plan is, in this order: for a pool with a Claude quota login, kept or expired, the name its plan facts give (`docs/specs/quota-readers/spec.md`, Anthropic); else the plan of its last good quota reading; else, for an observed pool, the plan of its reported quota; else, for a `chatgpt-codex` pool, the plan its headers give; else none.
 
 ## The quota API
 

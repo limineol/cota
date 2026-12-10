@@ -15,6 +15,8 @@ export interface QuotaReading {
 export interface Sources {
   /** Its last good quota reading; none for a pool the hub does not read, or has not read. */
   readonly reading: Option.Option<QuotaReading>;
+  /** What a machine reported for an observed pool; none for a forwarded pool or when nothing has been reported. */
+  readonly reported?: Option.Option<QuotaReading> | undefined;
   /** What its quota headers give (`QuotaHeaders.observe`). */
   readonly headers: {
     readonly windows: ReadonlyArray<Quota.Window>;
@@ -69,8 +71,13 @@ export const quotaOf = Effect.fn("Sources.quotaOf")(function* (
 ): Effect.fn.Return<PoolQuota> {
   const now = yield* DateTime.now;
   const kept = new Map<string, Quota.Window>();
+  const reported = sources.reported ?? Option.none();
   const observed = [
     ...Option.match(sources.reading, {
+      onNone: () => [],
+      onSome: ({ windows }) => windows,
+    }),
+    ...Option.match(reported, {
       onNone: () => [],
       onSome: ({ windows }) => windows,
     }),
@@ -99,6 +106,7 @@ export const quotaOf = Effect.fn("Sources.quotaOf")(function* (
     windows: windows.sort(byScopeThenLength),
     plan: sources.loginPlan.pipe(
       Option.orElse(() => Option.flatMap(sources.reading, ({ plan }) => plan)),
+      Option.orElse(() => Option.flatMap(reported, ({ plan }) => plan)),
       Option.orElse(() => sources.headers.plan),
     ),
     observedAt: latest,
