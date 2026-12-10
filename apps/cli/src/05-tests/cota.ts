@@ -4,6 +4,7 @@ import type { ClientRecords } from "#02-application/interfaces/client-records.ts
 import { Environment } from "#02-application/interfaces/environment.ts";
 import type { Files } from "#02-application/interfaces/files.ts";
 import type { Hub } from "#02-application/interfaces/hub.ts";
+import type { LocalQuota } from "#02-application/interfaces/local-quota.ts";
 import type { LoginShell } from "#02-application/interfaces/login-shell.ts";
 import type { Processes } from "#02-application/interfaces/processes.ts";
 import type { RequestReports } from "#02-application/interfaces/request-reports.ts";
@@ -20,6 +21,7 @@ import * as InMemoryRunLock from "./fakes/in-memory-run-lock.ts";
 import * as InMemoryScheduler from "./fakes/in-memory-scheduler.ts";
 import * as InMemoryTitleSources from "./fakes/in-memory-title-sources.ts";
 import * as InMemoryUserPath from "./fakes/in-memory-user-path.ts";
+import * as ScriptedLocalQuota from "./fakes/scripted-local-quota.ts";
 import * as ScriptedLoginShell from "./fakes/scripted-login-shell.ts";
 import * as ScriptedProcesses from "./fakes/scripted-processes.ts";
 import * as ScriptedRequestReports from "./fakes/scripted-request-reports.ts";
@@ -63,6 +65,8 @@ export interface Ports {
   readonly clientRecords?: Layer.Layer<ClientRecords>;
   /** By default, a hub that stores every report. */
   readonly requestReports?: Layer.Layer<RequestReports>;
+  /** By default, no local Antigravity RPC process is probed. */
+  readonly localQuota?: Layer.Layer<LocalQuota>;
   /** By default, a lock no other run holds. */
   readonly runLock?: Layer.Layer<RunLock>;
 }
@@ -86,6 +90,7 @@ export const run = (argv: ReadonlyArray<string>, ports: Ports) =>
             ports.scheduler ?? InMemoryScheduler.make().layer,
             ports.clientRecords ?? InMemoryClientRecords.make().layer,
             ports.requestReports ?? ScriptedRequestReports.make().layer,
+            ports.localQuota ?? ScriptedLocalQuota.none,
             ports.runLock ?? InMemoryRunLock.make().layer,
           ),
         ),

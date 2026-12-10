@@ -47,3 +47,23 @@ export const answerOf = (
     detail: problem.detail ?? "",
   });
 };
+
+/** What the hub's answer to a quota report says, by its status and body. */
+export const quotaAnswerOf = (
+  status: number,
+  body: string,
+): undefined | HubKeyUnknown | ReportRefused | HubFailed => {
+  if (status === 200) return undefined;
+  if (status === 401) return new HubKeyUnknown();
+  if (status >= 300 && status < 400) return new HubFailed({ status });
+  if (!Number.isInteger(status) || status < 100) return new HubFailed({});
+  const problem = Option.getOrElse(
+    Option.flatMap(jsonOf(body), Schema.decodeUnknownOption(Problem)),
+    (): typeof Problem.Type => ({}),
+  );
+  return new ReportRefused({
+    status,
+    type: problem.type ?? "",
+    detail: problem.detail ?? "",
+  });
+};

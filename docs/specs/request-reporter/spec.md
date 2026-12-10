@@ -2,11 +2,12 @@
 status: active
 scope: apps/cli
 owner: limineol
-last_verified: 2026-11-29
+last_verified: 2026-12-09
 review_by: 2027-02-23
 supersedes: []
 code:
   - apps/cli/src/03-domain/antigravity-record.ts
+  - apps/cli/src/03-domain/antigravity-quota.ts
   - apps/cli/src/03-domain/requests.ts
   - apps/cli/src/03-domain/configuration.ts
   - apps/cli/src/03-domain/client.ts
@@ -19,9 +20,11 @@ code:
   - apps/cli/src/02-application/queries/read-project.query.ts
   - apps/cli/src/02-application/queries/doctor.query.ts
   - apps/cli/src/02-application/interfaces/client-records.ts
+  - apps/cli/src/02-application/interfaces/local-quota.ts
   - apps/cli/src/02-application/interfaces/request-reports.ts
   - apps/cli/src/02-application/interfaces/run-lock.ts
   - apps/cli/src/04-infrastructure/sqlite-client-records.ts
+  - apps/cli/src/04-infrastructure/antigravity-local-quota.ts
   - apps/cli/src/04-infrastructure/request-answers.ts
   - apps/cli/src/04-infrastructure/http-request-reports.ts
   - apps/cli/src/04-infrastructure/curl-request-reports.ts
@@ -78,6 +81,7 @@ A run takes the lock `requests.lock` (in the state's directory) without waiting:
 3. **Reads each conversation that is due**: one with no cursor; one whose database's or `-wal`'s size or modification time differs from the cursor's; one whose cursor says it is `waiting` on an unfinished step, at every run until that is settled, since the 10 minutes pass without the files changing; and one the last run read further than the hub stored (below). The sizes and times are those taken before the conversation was copied, so that a step the client adds while it is read leaves them older than the files and the next run reads it again. Each is read with the Antigravity reader, from its cursor on, into its model calls in order (each with its new items), and stops a conversation where the reader stops it.
 4. **Sends them in reports** of one folder, with the subscription hub key, else the keyed one, and `x-cota-machine` (as the title reporter sends): calls in the order of their conversations and each conversation's in order, at most 200 calls and 8 MiB written out to a report, a call alone over 8 MiB in a report of its own, waiting 120 seconds for each answer. **It reads and sends one conversation at a time**: the reports a conversation's calls fill, with the calls read before it that did not fill one, are sent, and their cursors kept, before the next conversation is read; calls that do not fill a report wait for the next conversation's, or go in the folder's last report. So a run holds the new calls of the conversation it is reading, those of the one before it while a call of that one still waits for a report, and at most one report's more, whatever the folder holds, and a run that dies has kept what the hub stored. Within one conversation it holds every new call at once: the reader copies and reads a conversation's database whole (below). A report answered 200 moves the cursor of each conversation it held past the calls it held (a late call, below, moves only `passed`), and `requests.json` is written; any other answer stops the folder, which keeps its cursors and reads no more of its conversations, and no answer, or a hub key the hub does not know (401), stops the run, since every other folder's report would meet the same. A conversation's `db` and `wal` are kept only once every call the run read from it was answered 200: until then they stay as they were, so a conversation whose later report failed is due at the next run though its files did not change. A 409 `report-out-of-order` says as well that the hub does not hold what this folder's cursor says was reported, and that `cota requests remove` and `add` report the folder again from its first call: the hub stores what it does not hold, and nothing twice.
 5. **Ends the folder** with a report holding its `through`, when every conversation it read was sent to where the reader stopped: the last report of the folder carries it, or a report with no calls when there was nothing new, so that the hub sees a machine that is current. A conversation the reader does not report (below) does not hold back `through`: it is said by `cota requests show` and doctor instead, so that one conversation cannot make a machine look silent.
+6. **Reports local Antigravity quota (best-effort).** When the hub was reachable and accepted the machine's key, the run looks for running local Antigravity processes (`agy` / `antigravity-cli` or Antigravity's `language_server`) whose `--gemini-dir` / `--app-data-dir` (or default folder) matches a configured data folder, queries their loopback Connect-RPC service (`RetrieveUserQuotaSummary` and `GetUserStatus` on `127.0.0.1`, falling back to legacy `GetUserStatus` model configs), and sends each matched observed pool's snapshot to `POST /api/reported-quota` through the same transport (HTTP or `/usr/bin/curl` on macOS). It opens no file inside any data folder and reads no OAuth token; a closed client, unreachable loopback port, or hub error is ignored so quota reporting never fails `cota requests report` or holds back `through`.
 
 Then it writes `requests.json`, and a run with a problem writes `requests.error` (`2026-11-22T09:12:03.120Z <problem>; <problem>`), prints each on stderr and exits 1; a run without one removes it. A folder that does not exist, or a pool the hub refuses, is a problem of the run, and the other folders are still read. On standard output it says how many calls the hub stored and found held, or that there was nothing new. A machine with no hub key sends nothing, which is a problem.
 
@@ -205,7 +209,7 @@ J19, J22 and J24 build generated records (conversations of user messages, model 
 
 ## Not built, on purpose
 
-- **Reading Antigravity's quota.**
+- **Reading Antigravity's quota from Google's OAuth endpoints on the hub.** Quota is read only locally from Antigravity's running loopback RPC service and reported to `POST /api/reported-quota`, keeping Google OAuth credentials off the hub (ADR-0029).
 - **Choosing or switching a sign-in.** Whatever starts the client with a data folder chose it; `cota` reads the folder it is given.
 - **Sub-agents, automatic compaction and the desktop app's conversations**, until seen.
 - **Reporting Claude Code's or Codex's transcripts.** They are launched through the hub.

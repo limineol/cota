@@ -60,6 +60,23 @@ const sent = (
     );
   }).pipe(Effect.provide(layer));
 
+const sentQuota = (
+  layer: Layer.Layer<RequestReports>,
+  server: Bun.Server<undefined>,
+) =>
+  Effect.gen(function* () {
+    const reports = yield* RequestReports;
+    return yield* Effect.result(
+      reports.sendQuota(
+        hubOf(server),
+        Redacted.make("subscription-hub-key"),
+        "studio",
+        '{"pool":"gemini","plan":"AI Ultra","observedAt":"2026-12-10T00:00:00.000Z","windows":[]}',
+        join(scratch, "state"),
+      ),
+    );
+  }).pipe(Effect.provide(layer));
+
 const curl = "/usr/bin/curl";
 
 describe("a report's sender", () => {
@@ -69,6 +86,13 @@ describe("a report's sender", () => {
       Effect.gen(function* () {
         const answer = yield* sent(HttpRequestReports.layer, redirecting);
         expect(answer._tag === "Failure" && answer.failure._tag).toBe(
+          "HubFailed",
+        );
+        const quotaAnswer = yield* sentQuota(
+          HttpRequestReports.layer,
+          redirecting,
+        );
+        expect(quotaAnswer._tag === "Failure" && quotaAnswer.failure._tag).toBe(
           "HubFailed",
         );
         expect(elsewhere.reached).toBe(0);
@@ -88,10 +112,17 @@ describe("a report's sender", () => {
           expect(yield* sent(layer, storing)).toEqual(
             Result.succeed({ stored: 2, held: 1 }),
           );
+          expect(yield* sentQuota(layer, storing)).toEqual(
+            Result.succeed(undefined),
+          );
           const redirected = yield* sent(layer, redirecting);
           expect(redirected._tag === "Failure" && redirected.failure._tag).toBe(
             "HubFailed",
           );
+          const redirectedQuota = yield* sentQuota(layer, redirecting);
+          expect(
+            redirectedQuota._tag === "Failure" && redirectedQuota.failure._tag,
+          ).toBe("HubFailed");
           expect(elsewhere.reached).toBe(0);
         } finally {
           if (before === undefined) delete process.env.CURL_HOME;

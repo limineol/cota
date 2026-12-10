@@ -36,6 +36,12 @@ export interface Sent {
   readonly answer: Answer;
 }
 
+export interface SentQuota {
+  readonly key: string;
+  readonly machine: string;
+  readonly body: string;
+}
+
 const isReport = (value: unknown): value is Report =>
   typeof value === "object" &&
   value !== null &&
@@ -47,9 +53,11 @@ export const make = (
   answerOf: (report: Report) => Answer = () => 200,
 ): {
   readonly sent: Array<Sent>;
+  readonly sentQuota: Array<SentQuota>;
   readonly layer: Layer.Layer<RequestReports>;
 } => {
   const sent: Array<Sent> = [];
+  const sentQuota: Array<SentQuota> = [];
   const layer = Layer.succeed(
     RequestReports,
     RequestReports.of({
@@ -100,7 +108,11 @@ export const make = (
             }
           },
         ),
+      sendQuota: (_hub, key, machine, body) =>
+        Effect.sync(() => {
+          sentQuota.push({ key: Redacted.value(key), machine, body });
+        }),
     }),
   );
-  return { sent, layer };
+  return { sent, sentQuota, layer };
 };
