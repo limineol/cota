@@ -16,6 +16,7 @@ import {
 import * as InMemoryClientRecords from "#05-tests/fakes/in-memory-client-records.ts";
 import * as InMemoryFiles from "#05-tests/fakes/in-memory-files.ts";
 import * as InMemoryRunLock from "#05-tests/fakes/in-memory-run-lock.ts";
+import * as ScriptedLocalQuota from "#05-tests/fakes/scripted-local-quota.ts";
 import * as ScriptedRequestReports from "#05-tests/fakes/scripted-request-reports.ts";
 import * as Send from "./send-reported-requests.command.ts";
 
@@ -243,6 +244,7 @@ const reportedOver = ({ calls, bytes, grown, runs }: Case) =>
               files,
               records.layer,
               hub.layer,
+              ScriptedLocalQuota.none,
               InMemoryRunLock.make().layer,
               Layer.succeed(
                 ReadProject,

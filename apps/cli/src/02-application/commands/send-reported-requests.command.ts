@@ -12,6 +12,7 @@ import {
   type Listed,
 } from "#02-application/interfaces/client-records.ts";
 import { Files } from "#02-application/interfaces/files.ts";
+import { LocalQuota } from "#02-application/interfaces/local-quota.ts";
 import {
   type ReportRefused,
   RequestReports,
@@ -19,6 +20,7 @@ import {
 import { RunLock } from "#02-application/interfaces/run-lock.ts";
 import { ReadHubKeys } from "#02-application/queries/read-hub-keys.query.ts";
 import { ReadProject } from "#02-application/queries/read-project.query.ts";
+import { quotaReportBodyOf } from "#03-domain/antigravity-quota.ts";
 import {
   type ModelCall,
   type Reading,
@@ -71,6 +73,8 @@ export class SendReportedRequests extends Context.Service<
 
 /** How long the hub is given to answer a report. */
 const reportDeadline = "120 seconds";
+/** How long the hub is given to answer a best-effort quota report. */
+const quotaDeadline = "15 seconds";
 
 type SendFailure = HubUnreachable | HubKeyUnknown | ReportRefused | HubFailed;
 
@@ -139,7 +143,13 @@ export const layerOf = (
 ): Layer.Layer<
   SendReportedRequests,
   never,
-  Files | ClientRecords | RequestReports | RunLock | ReadHubKeys | ReadProject
+  | Files
+  | ClientRecords
+  | RequestReports
+  | LocalQuota
+  | RunLock
+  | ReadHubKeys
+  | ReadProject
 > =>
   Layer.effect(
     SendReportedRequests,
@@ -147,6 +157,7 @@ export const layerOf = (
       const files = yield* Files;
       const records = yield* ClientRecords;
       const reports = yield* RequestReports;
+      const localQuota = yield* LocalQuota;
       const lock = yield* RunLock;
       const readHubKeys = yield* ReadHubKeys;
       const readProject = yield* ReadProject;
@@ -358,6 +369,7 @@ export const layerOf = (
 
             const scratch = requestsScratch(paths);
             const known = new Map<string, string>();
+            let hubStopped = false;
             for (const kept of folders) {
               const { folder, pool } = kept;
               const started = yield* DateTime.now;
@@ -512,7 +524,28 @@ export const layerOf = (
                   : folderState.through,
                 conversations: cursors,
               });
+              if (stopRun) hubStopped = true;
               if (!(yield* save()) || stopRun) break;
+            }
+            if (!hubStopped) {
+              const snapshots = yield* localQuota.readAntigravity(folders);
+              for (const snapshot of snapshots) {
+                yield* reports
+                  .sendQuota(
+                    hub,
+                    key.value,
+                    machine,
+                    quotaReportBodyOf(snapshot),
+                    scratch,
+                  )
+                  .pipe(
+                    Effect.timeoutOrElse({
+                      duration: quotaDeadline,
+                      orElse: () => Effect.fail(new HubUnreachable()),
+                    }),
+                    Effect.ignore,
+                  );
+              }
             }
             return yield* ended;
           }).pipe(Effect.ensuring(lock.release(lockFile)));

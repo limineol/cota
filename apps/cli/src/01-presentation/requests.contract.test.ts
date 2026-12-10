@@ -10,7 +10,8 @@ import {
 import { join, relative } from "node:path";
 import * as Harness from "@cota/hub/harness";
 import { expect, layer } from "@effect/vitest";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
+import * as AntigravityQuota from "#03-domain/antigravity-quota.ts";
 import * as CurlRequestReports from "#04-infrastructure/curl-request-reports.ts";
 import { written } from "#05-tests/antigravity-databases.ts";
 import {
@@ -20,6 +21,7 @@ import {
   plan,
   stepTypes,
 } from "#05-tests/antigravity-records.ts";
+import * as ScriptedLocalQuota from "#05-tests/fakes/scripted-local-quota.ts";
 import {
   cota,
   joined,
@@ -558,6 +560,93 @@ layer(Harness.layer())("the request reporter against a whole hub", (it) => {
             ),
           ).toBe(true);
           expect(readdirSync(join(on.state, "requests"))).toEqual([]);
+        }),
+      ),
+  );
+
+  it.effect(
+    "reports local Antigravity quota snapshots alongside requests so GET /api/pools shows reported windows and plan for observed pools",
+    () =>
+      onANewMachine((on) =>
+        Effect.gen(function* () {
+          const folder = dataFolderOf(on);
+          yield* joined(on, [subscriptionKey]);
+          expect(
+            (yield* cota(on, [
+              "requests",
+              "add",
+              "antigravity",
+              folder,
+              "gemini",
+            ])).status,
+          ).toBe(0);
+
+          const now = yield* DateTime.now;
+          const observedAt = DateTime.formatIso(now);
+          const resetsAt = DateTime.formatIso(DateTime.add(now, { hours: 3 }));
+          const localQuota = ScriptedLocalQuota.make((folders) =>
+            folders.map(({ pool }) => ({
+              pool,
+              plan: "AI Ultra",
+              observedAt,
+              windows: [
+                {
+                  lengthMs: AntigravityQuota.fiveHoursMs,
+                  scope: "Gemini",
+                  usedPercent: 24,
+                  resetsAt,
+                },
+              ],
+            })),
+          );
+
+          expect(yield* report(on, { localQuota })).toEqual({
+            status: 0,
+            out: "cota: there was nothing new to report.\n",
+            err: "",
+          });
+
+          const poolsAnswer = yield* Harness.send("/api/pools", {
+            headers: { "x-cota-key": readerKey },
+          });
+          expect(poolsAnswer.status).toBe(200);
+          const { pools } = JSON.parse(yield* Harness.textOf(poolsAnswer)) as {
+            readonly pools: ReadonlyArray<{
+              readonly id: string;
+              readonly plan: string | null;
+              readonly windows: ReadonlyArray<{
+                readonly scope: string | null;
+                readonly source: string;
+                readonly usedPercent: number;
+                readonly lengthMs: number;
+                readonly standing: unknown;
+              }>;
+            }>;
+          };
+          const gemini = pools.find(({ id }) => id === "gemini");
+          expect({
+            plan: gemini?.plan,
+            windows: gemini?.windows.map(
+              ({ scope, source, usedPercent, lengthMs, standing }) => ({
+                scope,
+                source,
+                usedPercent,
+                lengthMs,
+                hasStanding: standing !== null,
+              }),
+            ),
+          }).toEqual({
+            plan: "AI Ultra",
+            windows: [
+              {
+                scope: "Gemini",
+                source: "reported",
+                usedPercent: 24,
+                lengthMs: AntigravityQuota.fiveHoursMs,
+                hasStanding: true,
+              },
+            ],
+          });
         }),
       ),
   );
