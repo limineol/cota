@@ -238,6 +238,9 @@ export function PoolCardView(props: {
             />
           )}
         </For>
+        <Show when={hidden() > 0}>
+          <PoolCardNote>+{plural(hidden(), "more window")}</PoolCardNote>
+        </Show>
         <Show when={observed()}>
           <CardReportedThrough pool={props.pool} />
         </Show>
@@ -245,9 +248,6 @@ export function PoolCardView(props: {
           {(reason) => (
             <PoolCardNote title={reason().long}>{reason().short}</PoolCardNote>
           )}
-        </Show>
-        <Show when={hidden() > 0}>
-          <PoolCardNote>+{plural(hidden(), "more window")}</PoolCardNote>
         </Show>
       </PoolCardWindows>
       <PoolCardFoot>

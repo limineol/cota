@@ -13,6 +13,7 @@ import {
   reportedThrough,
   threePools,
   withAnObservedPool,
+  withAnObservedPoolWithQuota,
   withHistory,
 } from "#stories/overview.ts";
 import { locationShown, page } from "#stories/page.tsx";
@@ -258,7 +259,7 @@ export const AnObservedPoolInFull: Story = {
       await canvas.findByRole("heading", { level: 2, name: "gemini" }),
     ).toBeVisible();
     await expect(
-      await canvas.findByText(/^An observed pool has no quota windows/),
+      await canvas.findByText(/^No machine has reported quota windows/),
     ).toBeVisible();
     await expect(canvas.getByText("Observed · google")).toBeVisible();
     await expect(await canvas.findByText("Reported through")).toBeVisible();
@@ -288,6 +289,42 @@ export const AnObservedPoolInFullNeverReported: Story = {
       await canvas.findByText(/^No machine has reported to this pool yet/),
     ).toBeVisible();
     await expect(await canvas.findByText(/^No requests since/)).toBeVisible();
+  },
+};
+
+export const AnObservedPoolWithQuota: Story = {
+  ...page("/", overviewOfPools(withAnObservedPoolWithQuota)),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("AI Ultra")).toBeVisible();
+    await expect(
+      await canvas.findByRole("meter", {
+        name: "gemini, 5-hour · Gemini window",
+      }),
+    ).toBeVisible();
+    await expect(await canvas.findByText("+1 more window")).toBeVisible();
+    await expect(await canvas.findByText("Reported through")).toBeVisible();
+  },
+};
+
+export const AnObservedPoolWithQuotaInFull: Story = {
+  ...page("/?pool=gemini", overviewOfPools(withAnObservedPoolWithQuota)),
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("heading", { level: 2, name: "gemini" }),
+    ).toBeVisible();
+    await expect(await canvas.findByText("AI Ultra")).toBeVisible();
+    await expect(canvas.getByText("Observed · google")).toBeVisible();
+    await expect(
+      await canvas.findByRole("meter", {
+        name: "gemini, 5-hour · Gemini window",
+      }),
+    ).toBeVisible();
+    await expect(
+      await canvas.findByRole("meter", {
+        name: "gemini, Weekly · Claude/GPT window",
+      }),
+    ).toBeVisible();
+    await expect(await canvas.findByText("Reported through")).toBeVisible();
   },
 };
 
