@@ -8,12 +8,14 @@ import * as KeepQuotaLoginsAlive from "#modules/quota/02-application/commands/ke
 import * as ReadQuota from "#modules/quota/02-application/commands/read-quota.command.ts";
 import * as RefreshQuotaLogin from "#modules/quota/02-application/commands/refresh-quota-login.command.ts";
 import * as RemovePoolHue from "#modules/quota/02-application/commands/remove-pool-hue.command.ts";
+import * as ReportQuota from "#modules/quota/02-application/commands/report-quota.command.ts";
 import * as SetPoolHue from "#modules/quota/02-application/commands/set-pool-hue.command.ts";
 import * as ReadPools from "#modules/quota/02-application/queries/read-pools.query.ts";
 import * as Readings from "#modules/quota/03-domain/readings.ts";
 import * as Refreshes from "#modules/quota/03-domain/refreshes.ts";
 import * as SqlitePoolHues from "#modules/quota/04-infrastructure/persistence/sqlite/sqlite-pool-hues.ts";
 import * as SqliteQuotaLogins from "#modules/quota/04-infrastructure/persistence/sqlite/sqlite-quota-logins.ts";
+import * as SqliteReportedQuota from "#modules/quota/04-infrastructure/persistence/sqlite/sqlite-reported-quota.ts";
 import * as QuotaReaders from "#modules/quota/04-infrastructure/readers/readers.ts";
 import * as TokenEndpoints from "#modules/quota/04-infrastructure/token-endpoints/token-endpoints.ts";
 import type { PoolId } from "#shared/03-domain/ids.ts";
@@ -31,7 +33,11 @@ export interface Options {
 }
 
 /** The quota module's tables in the hub store. */
-export const steps = [...SqliteQuotaLogins.steps, ...SqlitePoolHues.steps];
+export const steps = [
+  ...SqliteQuotaLogins.steps,
+  ...SqlitePoolHues.steps,
+  ...SqliteReportedQuota.steps,
+];
 
 /** The keep-alive: a check when the hub starts and every hour after it, on the clock (G8). */
 const keepAlive = Layer.effectDiscard(
@@ -59,6 +65,7 @@ export const overPorts = (pools: HashMap.HashMap<PoolId, Pool.Pool>) => {
     ForgetQuotaLogin.layer(pools),
     SetPoolHue.layer(pools),
     RemovePoolHue.layer(pools),
+    ReportQuota.layer(pools),
     keepAlive.pipe(Layer.provideMerge(KeepQuotaLoginsAlive.layer(pools))),
   ).pipe(Layer.provideMerge(read));
 };
@@ -73,6 +80,7 @@ export const layer = (options: Options) =>
     Layer.provide([
       SqliteQuotaLogins.layer,
       SqlitePoolHues.layer,
+      SqliteReportedQuota.layer,
       QuotaReaders.layer(options.endpoints?.usage),
       TokenEndpoints.layer(options.endpoints?.tokens),
     ]),

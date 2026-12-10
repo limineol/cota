@@ -1,5 +1,6 @@
 import { Effect, Layer } from "effect";
 import * as Cota from "#01-presentation/cota.ts";
+import * as AntigravityLocalQuota from "#04-infrastructure/antigravity-local-quota.ts";
 import * as CurlRequestReports from "#04-infrastructure/curl-request-reports.ts";
 import * as CurlTitleReports from "#04-infrastructure/curl-title-reports.ts";
 import * as HttpHub from "#04-infrastructure/http-hub.ts";
@@ -35,6 +36,7 @@ const ports = Layer.mergeAll(
     ? CurlRequestReports.layer("/usr/bin/curl")
     : HttpRequestReports.layer,
   SqliteClientRecords.layer,
+  AntigravityLocalQuota.layer,
   NodeRunLock.layer,
   SystemScheduler.layer({
     system,

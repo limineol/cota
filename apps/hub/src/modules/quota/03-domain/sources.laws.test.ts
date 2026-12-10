@@ -14,10 +14,13 @@ const sevenDays = Quota.Length.make(Duration.days(7));
 const thirtyDays = Quota.Length.make(Duration.days(30));
 
 /** A window on the grid: observed a few steps before `now`, often at the same instant as another, its reset around `now`. */
-const reported = (source: "reading" | "headers", observedAt: number) =>
+const reported = (
+  source: "reading" | "reported" | "headers",
+  observedAt: number,
+) =>
   Arbitrary.all({
     scope:
-      source === "reading"
+      source !== "headers"
         ? pick([Option.none(), Option.none(), Option.some("Claude Opus")])
         : pick([Option.none()]),
     length: pick([fiveHours, fiveHours, sevenDays, thirtyDays]),
@@ -55,6 +58,9 @@ const scene = Arbitrary.all({
   readingAt: observedAt,
   reading: pick([true, true, false]),
   readingWindows: Arbitrary.array(int(0, 0), { maxLength: 4 }),
+  reportedAt: observedAt,
+  reported: pick([true, false]),
+  reportedWindows: Arbitrary.array(int(0, 0), { maxLength: 3 }),
   headersAt: Arbitrary.array(observedAt, { maxLength: 3 }),
   at: int(-1, 12).pipe(Arbitrary.map((steps) => nowMs + steps * step)),
 }).pipe(
@@ -67,15 +73,25 @@ const scene = Arbitrary.all({
           maxLength: generated.readingWindows.length,
         },
       ),
+      reportedWindows: Arbitrary.array(
+        reported("reported", generated.reportedAt),
+        {
+          minLength: generated.reportedWindows.length,
+          maxLength: generated.reportedWindows.length,
+        },
+      ),
       headerWindows: Arbitrary.all(
         generated.headersAt.map((at) => reported("headers", at)),
       ),
     }).pipe(
-      Arbitrary.map(({ readingWindows, headerWindows }) => ({
+      Arbitrary.map(({ readingWindows, reportedWindows, headerWindows }) => ({
         at: DateTime.makeUnsafe(generated.at),
         sources: {
           reading: generated.reading
             ? Option.some({ windows: readingWindows, plan: Option.none() })
+            : Option.none(),
+          reported: generated.reported
+            ? Option.some({ windows: reportedWindows, plan: Option.none() })
             : Option.none(),
           headers: { windows: headerWindows, plan: Option.none() },
           loginPlan: Option.none(),
@@ -99,11 +115,15 @@ const isCurrent = (window: Quota.Window, at: number) =>
 const keyOf = (window: Quota.Window) =>
   `${Option.getOrElse(window.scope, () => "")}/${Duration.toMillis(window.length)}`;
 
-/** The reading's windows, then the headers', current at `at`, the latest of each scope and length, the earlier in that order on a tie. */
+/** The reading's windows, then reported, then headers, current at `at`, the latest of each scope and length, the earlier in that order on a tie. */
 const winners = (sources: Sources.Sources, at: number) => {
   const kept = new Map<string, Quota.Window>();
   for (const window of [
     ...Option.match(sources.reading, {
+      onNone: () => [],
+      onSome: ({ windows }) => windows,
+    }),
+    ...Option.match(sources.reported ?? Option.none(), {
       onNone: () => [],
       onSome: ({ windows }) => windows,
     }),
@@ -129,13 +149,13 @@ const runs = { arbitrary: { runs: 500 } };
 const at = (steps: number) => DateTime.makeUnsafe(nowMs + steps * step);
 
 const window = (
-  source: "reading" | "headers",
+  source: "reading" | "reported" | "headers",
   fields: Partial<Quota.Window> = {},
 ): Quota.Window => ({
   length: fiveHours,
   scope: Option.none(),
   source,
-  used: source === "reading" ? 30 : 40,
+  used: source === "reading" ? 30 : source === "reported" ? 35 : 40,
   span: { start: at(-6), reset: at(4) },
   observedAt: at(-1),
   ...fields,
@@ -199,6 +219,10 @@ describe("which observation wins", () => {
             onNone: () => [],
             onSome: ({ windows }) => windows,
           }),
+          ...Option.match(scene.sources.reported ?? Option.none(), {
+            onNone: () => [],
+            onSome: ({ windows }) => windows,
+          }),
           ...scene.sources.headers.windows,
         ];
         for (const window of windows) {
@@ -246,6 +270,60 @@ describe("which observation wins", () => {
           at(0),
         );
         expect(windows).toEqual([]);
+      }),
+  );
+
+  it.effect(
+    "reported windows and plan appear for a pool without a reading or headers, and yield to a reading on a tie",
+    () =>
+      Effect.gen(function* () {
+        const rep = window("reported");
+        const onlyReported = yield* quotaAt(
+          {
+            reading: Option.none(),
+            reported: Option.some({
+              windows: [rep],
+              plan: Option.some("AI Ultra"),
+            }),
+            headers: { windows: [], plan: Option.none() },
+            loginPlan: Option.none(),
+          },
+          at(0),
+        );
+        const tiedWithReading = yield* quotaAt(
+          {
+            reading: Option.some({
+              windows: [window("reading")],
+              plan: Option.some("Pro"),
+            }),
+            reported: Option.some({
+              windows: [rep],
+              plan: Option.some("AI Ultra"),
+            }),
+            headers: { windows: [], plan: Option.none() },
+            loginPlan: Option.none(),
+          },
+          at(0),
+        );
+        expect({
+          onlyReported: {
+            sources: onlyReported.windows.map(({ source }) => source),
+            plan: onlyReported.plan,
+          },
+          tiedWithReading: {
+            sources: tiedWithReading.windows.map(({ source }) => source),
+            plan: tiedWithReading.plan,
+          },
+        }).toEqual({
+          onlyReported: {
+            sources: ["reported"],
+            plan: Option.some("AI Ultra"),
+          },
+          tiedWithReading: {
+            sources: ["reading"],
+            plan: Option.some("Pro"),
+          },
+        });
       }),
   );
 });

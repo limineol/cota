@@ -63,6 +63,15 @@ export class NoSuchPoolProblem extends HttpApiError.Problem<NoSuchPoolProblem>()
   },
 ) {}
 
+export class PoolNotObservedProblem extends HttpApiError.Problem<PoolNotObservedProblem>()(
+  "PoolNotObservedProblem",
+  {
+    type: "urn:cota:pool-not-observed",
+    status: 400,
+    title: "That pool is not an observed pool.",
+  },
+) {}
+
 /**
  * Answers a failed hub store call as the 503 problem
  * `urn:cota:hub-store-unavailable`:

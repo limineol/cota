@@ -2,6 +2,8 @@ import { DateTime, Effect } from "effect";
 import { HttpApiError } from "effect/http-api";
 import type * as Traffic from "#modules/request-log/03-domain/traffic.ts";
 
+export { PoolNotObservedProblem } from "#shared/01-presentation/problems.ts";
+
 export class EmptyWindowProblem extends HttpApiError.Problem<EmptyWindowProblem>()(
   "EmptyWindowProblem",
   {
@@ -64,15 +66,6 @@ export class ReportRefusedProblem extends HttpApiError.Problem<ReportRefusedProb
     type: "urn:cota:report-refused",
     status: 400,
     title: "The report was not stored.",
-  },
-) {}
-
-export class PoolNotObservedProblem extends HttpApiError.Problem<PoolNotObservedProblem>()(
-  "PoolNotObservedProblem",
-  {
-    type: "urn:cota:pool-not-observed",
-    status: 400,
-    title: "That pool is not an observed pool.",
   },
 ) {}
 

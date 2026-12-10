@@ -15,6 +15,7 @@ import * as Harness from "@cota/hub/harness";
 import { expect } from "@effect/vitest";
 import { Effect, type Layer } from "effect";
 import type { Hub } from "#02-application/interfaces/hub.ts";
+import type { LocalQuota } from "#02-application/interfaces/local-quota.ts";
 import type { RequestReports } from "#02-application/interfaces/request-reports.ts";
 import type { TitleReports } from "#02-application/interfaces/title-reports.ts";
 import type { Variables } from "#03-domain/system.ts";
@@ -30,6 +31,7 @@ import * as SqliteClientRecords from "#04-infrastructure/sqlite-client-records.t
 import * as SystemScheduler from "#04-infrastructure/system-scheduler.ts";
 import * as Cota from "./cota.ts";
 import * as RecordingRun from "./fakes/recording-run.ts";
+import * as ScriptedLocalQuota from "./fakes/scripted-local-quota.ts";
 import * as ScriptedTerminal from "./fakes/scripted-terminal.ts";
 
 export const subscriptionKey = Harness.secrets.clientsHubKey;
@@ -202,6 +204,7 @@ export const cota = (
     readonly hub?: Layer.Layer<Hub>;
     readonly titleReports?: Layer.Layer<TitleReports>;
     readonly requestReports?: Layer.Layer<RequestReports>;
+    readonly localQuota?: Layer.Layer<LocalQuota>;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -230,6 +233,7 @@ export const cota = (
       }),
       clientRecords: SqliteClientRecords.layer,
       requestReports: options.requestReports ?? HttpRequestReports.layer,
+      localQuota: options.localQuota ?? ScriptedLocalQuota.none,
       runLock: NodeRunLock.layer,
     });
     const out = terminal.printed.out.join("");

@@ -76,8 +76,8 @@ export interface NoWindows {
 export const noWindows = (pool: Pool): NoWindows => {
   if (pool.kind === "observed") {
     return {
-      short: "No quota windows",
-      long: "An observed pool has no quota windows: the hub forwards nothing for it and reads no quota for it.",
+      short: "No quota reported yet",
+      long: "No machine has reported quota windows for this observed pool yet. Running Antigravity on a joined machine reports them alongside requests.",
     };
   }
   if (pool.reading?.failure) {

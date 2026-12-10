@@ -92,6 +92,7 @@ describe("main", () => {
           ["passkeys"],
           ["pool_hues"],
           ["quota_logins"],
+          ["reported_quota"],
           ["reported_through"],
           ["route_lists"],
           ["routes"],

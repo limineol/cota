@@ -43,5 +43,21 @@ export class RequestReports extends Context.Service<
       Stored,
       HubUnreachable | HubKeyUnknown | ReportRefused | HubFailed
     >;
+    /**
+     * Sends one observed-pool quota snapshot (`POST /api/reported-quota`), its
+     * body already written out, with the hub key and `x-cota-machine`, waiting
+     * 15 seconds for the answer. Best-effort: callers ignore failures so quota
+     * reporting never holds back or fails request reporting.
+     */
+    readonly sendQuota: (
+      hub: HubAddress,
+      key: Redacted.Redacted<string>,
+      machine: string,
+      body: string,
+      scratch: string,
+    ) => Effect.Effect<
+      void,
+      HubUnreachable | HubKeyUnknown | ReportRefused | HubFailed
+    >;
   }
 >()("@cota/cli/RequestReports") {}
