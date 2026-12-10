@@ -1,7 +1,9 @@
 import { Context, DateTime, Effect, HashMap, Layer, Option } from "effect";
 import { ReadQuota } from "#modules/quota/02-application/commands/read-quota.command.ts";
+import { PoolHues } from "#modules/quota/02-application/interfaces/pool-hues.ts";
 import { QuotaLogins } from "#modules/quota/02-application/interfaces/quota-logins.ts";
 import * as Plan from "#modules/quota/03-domain/plan.ts";
+import type { PoolHue } from "#modules/quota/03-domain/pool-hue.ts";
 import * as Quota from "#modules/quota/03-domain/quota.ts";
 import * as QuotaHeaders from "#modules/quota/03-domain/quota-headers.ts";
 import * as QuotaLogin from "#modules/quota/03-domain/quota-login.ts";
@@ -25,6 +27,7 @@ export interface StandingWindow {
 /** A pool of the configuration with its quota. */
 export interface PoolAnswer {
   readonly pool: Pool.Pool;
+  readonly hue: Option.Option<PoolHue>;
   readonly plan: Option.Option<string>;
   readonly windows: ReadonlyArray<StandingWindow>;
   readonly observedAt: Option.Option<DateTime.Utc>;
@@ -57,7 +60,12 @@ export const layer = (
 ): Layer.Layer<
   ReadPools,
   never,
-  ReadQuotaHeaders | ReadQuota | QuotaLogins | Refreshes | Readings.Readings
+  | ReadQuotaHeaders
+  | ReadQuota
+  | QuotaLogins
+  | PoolHues
+  | Refreshes
+  | Readings.Readings
 > =>
   Layer.effect(
     ReadPools,
@@ -65,6 +73,7 @@ export const layer = (
       const readQuotaHeaders = yield* ReadQuotaHeaders;
       const readQuota = yield* ReadQuota;
       const quotaLogins = yield* QuotaLogins;
+      const poolHues = yield* PoolHues;
       const refreshes = yield* Refreshes;
       const readings = yield* Readings.Readings;
       const ordered = [...HashMap.values(pools)].sort((one, other) =>
@@ -103,6 +112,7 @@ export const layer = (
 
       const answerOf = Effect.fn("ReadPools.answerOf")(function* (
         pool: Pool.Pool,
+        hue: Option.Option<PoolHue>,
         sources: Sources.Sources,
         reading: Option.Option<Readings.Kept>,
         quotaLogin: PoolAnswer["quotaLogin"],
@@ -112,7 +122,7 @@ export const layer = (
         for (const window of quota.windows) {
           windows.push({ window, standing: yield* Quota.standing(window) });
         }
-        return { pool, ...quota, windows, reading, quotaLogin };
+        return { pool, hue, ...quota, windows, reading, quotaLogin };
       });
 
       /** Each pool's quota login of the provider it takes, as the hub holds it. */
@@ -165,6 +175,7 @@ export const layer = (
             { concurrency: "unbounded" },
           );
           const loginAfter = yield* loginsOf();
+          const hues = yield* poolHues.all;
           const answers: Array<PoolAnswer> = [];
           for (const [index, pool] of ordered.entries()) {
             const quotaLogin = loginAfter(pool);
@@ -175,6 +186,7 @@ export const layer = (
             answers.push(
               yield* answerOf(
                 pool,
+                Option.fromNullishOr(hues.get(pool.id)),
                 {
                   reading: Option.flatMap(reading, ({ last }) =>
                     Option.map(last, ({ reading }) => reading),

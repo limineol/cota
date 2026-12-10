@@ -1,3 +1,4 @@
+import type { PoolHueWire } from "#shared/domain/hues.ts";
 import {
   answer,
   asked,
@@ -179,6 +180,7 @@ const pool = (
       | "openai-chat"
       | null;
     readonly provider: string;
+    readonly hue?: PoolHueWire | null;
     readonly plan: string | null;
     readonly quotaLogin:
       | ReturnType<typeof loginKept>
@@ -189,6 +191,7 @@ const pool = (
 ) => ({
   id,
   ...shape,
+  hue: shape.hue ?? null,
   windows: [],
   observedAt: null,
   reading: null,
@@ -487,6 +490,34 @@ export const signInsFailed: ReadonlyArray<Fixture> = settings(undefined, [
 
 /** The quota logins of every state. */
 export const quotaLogins: ReadonlyArray<Fixture> = settings();
+
+/** Solo's hue is picked (Ink) and then reset back to automatic, reading the pools again each time. */
+export const pickingAndResettingHue: ReadonlyArray<Fixture> = [
+  owner,
+  namesAnswer(settingsNames),
+  lastFifteenMinutes(),
+  facetsAnswer,
+  at(
+    asked(answer("pools", "setHue", { pool: "solo", hue: "ink" }), (body) =>
+      typeof body === "object" && body !== null && "hue" in body
+        ? body.hue === "ink"
+        : false,
+    ),
+    "/api/pools/solo/hue",
+  ),
+  at(noContent("pools", "removeHue"), "/api/pools/solo/hue"),
+  once(poolsAnswer(poolsOfEveryState)),
+  once(
+    poolsAnswer(
+      poolsOfEveryState.map((each) =>
+        each.id === "solo" ? { ...each, hue: "ink" as const } : each,
+      ),
+    ),
+  ),
+  poolsAnswer(poolsOfEveryState),
+  ownerPassword("hub-store"),
+  passkeysAnswer(threePasskeys),
+];
 
 /** Solo's quota login is forgotten at its own path, and the pools after it are read with none. */
 export const forgettingOne: ReadonlyArray<Fixture> = [

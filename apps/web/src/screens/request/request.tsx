@@ -171,9 +171,7 @@ function RequestPage() {
   const inspected = useInspected(() => params().id);
   const pools = usePoolList();
 
-  const hues = createMemo(() =>
-    poolHues((pools.data?.pools ?? []).map((pool) => pool.id)),
-  );
+  const hues = createMemo(() => poolHues(pools.data?.pools ?? []));
   const glyphs = createMemo(
     () =>
       new Map(

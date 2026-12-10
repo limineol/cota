@@ -83,9 +83,7 @@ function QuotaLoginsList(props: { readonly owner: boolean }) {
   const now = useNow();
   const nameOf = useNameOf();
   const pools = usePools();
-  const hues = createMemo(() =>
-    poolHues((pools.data?.pools ?? []).map((pool) => pool.id)),
-  );
+  const hues = createMemo(() => poolHues(pools.data?.pools ?? []));
   const taking = createMemo(() =>
     pools.data?.pools.filter((pool) => pool.quotaLogin !== null),
   );

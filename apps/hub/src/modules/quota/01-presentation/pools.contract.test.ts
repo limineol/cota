@@ -90,6 +90,7 @@ const quiet = (
   kind,
   protocol,
   provider,
+  hue: null,
   plan: null,
   windows: [],
   observedAt: null,
@@ -222,6 +223,7 @@ layer(Harness.layer())("the pools group", (it) => {
                 kind: "subscription",
                 protocol: "anthropic-messages",
                 provider: "anthropic",
+                hue: null,
                 plan: null,
                 windows: [
                   {
@@ -250,6 +252,7 @@ layer(Harness.layer())("the pools group", (it) => {
                 kind: "subscription",
                 protocol: "chatgpt-codex",
                 provider: "chatgpt",
+                hue: null,
                 plan: "Pro 20x",
                 windows: [
                   {
@@ -279,6 +282,7 @@ layer(Harness.layer())("the pools group", (it) => {
                 kind: "observed",
                 protocol: null,
                 provider: "google",
+                hue: null,
                 plan: null,
                 windows: [],
                 observedAt: null,
@@ -684,6 +688,136 @@ layer(Harness.layer())("the pools group", (it) => {
           status: 200,
           work: [{ lengthMs: 18_000_000, source: "reading" }],
           codex: [{ lengthMs: 604_800_000, source: "reading" }],
+        });
+      }),
+  );
+
+  it.effect(
+    "sets, replaces and removes a pool's hue, reflects it in GET /api/pools, and refuses unknown pools or an unset hue",
+    () =>
+      Effect.gen(function* () {
+        const owner = yield* Harness.signIn();
+        const hueOf = (id: string) =>
+          asJson(reader).pipe(
+            Effect.map(
+              ({ body }) =>
+                body.pools.find((pool: { id: string }) => pool.id === id)?.hue,
+            ),
+          );
+
+        const setFirst = yield* Harness.send("/api/pools/claude/hue", {
+          method: "PUT",
+          headers: { "content-type": "application/json", ...owner },
+          body: JSON.stringify({ hue: "3" }),
+        });
+        const firstBody = JSON.parse(yield* Harness.textOf(setFirst));
+        const afterFirst = yield* hueOf("claude");
+
+        const setSecond = yield* Harness.send("/api/pools/claude/hue", {
+          method: "PUT",
+          headers: { "content-type": "application/json", ...owner },
+          body: JSON.stringify({ hue: "ink" }),
+        });
+        const secondBody = JSON.parse(yield* Harness.textOf(setSecond));
+        const afterSecond = yield* hueOf("claude");
+
+        const removed = yield* Harness.send("/api/pools/claude/hue", {
+          method: "DELETE",
+          headers: owner,
+        });
+        const afterRemove = yield* hueOf("claude");
+
+        const removeAgain = yield* Harness.problemOf(
+          yield* Harness.send("/api/pools/claude/hue", {
+            method: "DELETE",
+            headers: owner,
+          }),
+        );
+
+        const unknownSet = yield* Harness.problemOf(
+          yield* Harness.send("/api/pools/nope/hue", {
+            method: "PUT",
+            headers: { "content-type": "application/json", ...owner },
+            body: JSON.stringify({ hue: "2" }),
+          }),
+        );
+
+        const unknownRemove = yield* Harness.problemOf(
+          yield* Harness.send("/api/pools/nope/hue", {
+            method: "DELETE",
+            headers: owner,
+          }),
+        );
+
+        const badHue = yield* Harness.problemOf(
+          yield* Harness.send("/api/pools/claude/hue", {
+            method: "PUT",
+            headers: { "content-type": "application/json", ...owner },
+            body: JSON.stringify({ hue: "chartreuse" }),
+          }),
+        );
+
+        expect({
+          first: { status: setFirst.status, body: firstBody, seen: afterFirst },
+          second: {
+            status: setSecond.status,
+            body: secondBody,
+            seen: afterSecond,
+          },
+          removed: { status: removed.status, seen: afterRemove },
+          removeAgain,
+          unknownSet,
+          unknownRemove,
+          badHue: {
+            status: badHue.status,
+            contentType: badHue.contentType,
+          },
+        }).toEqual({
+          first: {
+            status: 200,
+            body: { pool: "claude", hue: "3" },
+            seen: "3",
+          },
+          second: {
+            status: 200,
+            body: { pool: "claude", hue: "ink" },
+            seen: "ink",
+          },
+          removed: { status: 204, seen: null },
+          removeAgain: {
+            status: 404,
+            contentType: "application/problem+json",
+            body: {
+              type: "urn:cota:no-pool-hue",
+              status: 404,
+              title: "The pool has no chosen hue.",
+              detail: 'The pool "claude" has no chosen hue.',
+            },
+          },
+          unknownSet: {
+            status: 404,
+            contentType: "application/problem+json",
+            body: {
+              type: "urn:cota:no-such-pool",
+              status: 404,
+              title: "The hub has no such pool.",
+              detail: 'The hub has no pool "nope".',
+            },
+          },
+          unknownRemove: {
+            status: 404,
+            contentType: "application/problem+json",
+            body: {
+              type: "urn:cota:no-such-pool",
+              status: 404,
+              title: "The hub has no such pool.",
+              detail: 'The hub has no pool "nope".',
+            },
+          },
+          badHue: {
+            status: 400,
+            contentType: "application/problem+json",
+          },
         });
       }),
   );

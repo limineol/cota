@@ -28,6 +28,7 @@ import * as QuotaLogin from "#modules/quota/03-domain/quota-login.ts";
 import * as Readers from "#modules/quota/03-domain/readers.ts";
 import { ReadFailure } from "#modules/quota/03-domain/readings.ts";
 import * as SqliteQuotaLogins from "#modules/quota/04-infrastructure/persistence/sqlite/sqlite-quota-logins.ts";
+import * as InMemoryPoolHues from "#modules/quota/05-tests/fakes/in-memory-pool-hues.ts";
 import * as InMemoryQuotaLogins from "#modules/quota/05-tests/fakes/in-memory-quota-logins.ts";
 import * as ScriptedQuotaReader from "#modules/quota/05-tests/fakes/scripted-quota-reader.ts";
 import * as ScriptedTokenEndpoints from "#modules/quota/05-tests/fakes/scripted-token-endpoints.ts";
@@ -421,6 +422,7 @@ const played = (scene: Scene, store: Store) =>
     const moduleLayer = Quota.overPorts(poolsById).pipe(
       Layer.provideMerge(storeLayer),
       Layer.provide([
+        InMemoryPoolHues.layer,
         ScriptedTokenEndpoints.layer(refresh),
         ScriptedQuotaReader.layer(read),
         RequestLog.quotaSources.pipe(

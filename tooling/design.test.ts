@@ -71,7 +71,7 @@ describe("DESIGN.md", () => {
 
   it("gives every pool hue, and the neutral one, at least 3:1 contrast against the surface in both themes", () => {
     const below = themes.flatMap(({ theme, colors }) =>
-      [...pools, "pool-neutral"]
+      [...pools, "pool-ink", "pool-neutral"]
         .map((token) => ({
           theme,
           token,
@@ -110,7 +110,7 @@ describe("DESIGN.md", () => {
 
   it("keeps every pool hue apart from warn and from danger by a CIEDE2000 difference of at least 12, in normal vision, in both themes", () => {
     const close = themes.flatMap(({ theme, colors }) =>
-      pools.flatMap((token) =>
+      [...pools, "pool-ink"].flatMap((token) =>
         ["warn", "danger"]
           .map((state) => ({
             theme,

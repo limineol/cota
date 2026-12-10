@@ -2,7 +2,7 @@
 status: active
 scope: repository
 owner: limineol
-last_verified: 2026-11-29
+last_verified: 2026-12-09
 review_by: 2027-02-15
 supersedes: []
 code:
@@ -55,7 +55,7 @@ Who a request to the hub's API comes from, decided once for the request: the own
 _Avoid_: user, principal, identity, client (a client is a coding tool)
 
 **Hub store**:
-The hub's own file of what changes while it runs and is not the request log: sign-ins, the owner password's hash when the owner chose it in the browser, passkeys' public keys, display names and quota logins. It holds secrets, so the owner guards and backs it up as they do the configuration's secrets.
+The hub's own file of what changes while it runs and is not the request log: sign-ins, the owner password's hash when the owner chose it in the browser, passkeys' public keys, display names, quota logins, pool hues, routes, reported through and tasks. It holds secrets, so the owner guards and backs it up as they do the configuration's secrets.
 _Avoid_: database, settings, state, cache
 
 **Hub**:
@@ -87,6 +87,10 @@ _Avoid_: repo, workspace, cwd
 **Pool**:
 Whatever a request bills: one subscription, one API plan, or one local model server. Every request bills exactly one pool.
 _Avoid_: account, plan (a **plan** is the name of a pool's subscription, never the pool), key, provider (several pools can share one provider)
+
+**Pool hue**:
+The tint from the dashboard's curated pool palette (`1` to `8`, `ink` or `neutral`) that follows a pool across screens. The owner may choose a hue for any configured pool, kept in the hub store; without one, the dashboard assigns it from its provider's signature hue when free, else the next unused numbered hue, else `neutral`.
+_Avoid_: colour alone, theme, accent, badge colour
 
 **Login**:
 The credential a client sends to spend a subscription pool. The hub forwards a client's login and never stores it.

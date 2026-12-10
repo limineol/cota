@@ -2,7 +2,7 @@
 status: active
 scope: apps/web
 owner: limineol
-last_verified: 2026-11-30
+last_verified: 2026-12-09
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -12,6 +12,7 @@ code:
   - packages/ui/src/components/block-columns.tsx
   - packages/ui/src/components/pool-mark.tsx
   - packages/ui/src/components/provider-logo.tsx
+  - packages/ui/src/components/hue-picker.tsx
   - apps/web/src/shared/logos.ts
   - apps/web/src/shared/providers.tsx
   - apps/web/src/shared/transcript
@@ -106,11 +107,17 @@ What the pace is called, and its colour, come from the hub's `pace` and `points`
 
 ## Pool hues
 
-A pool owns one hue, which follows it everywhere: its mark, its meter's fill, its blocks in the columns. `poolHues(pools)` gives the pools, in the order given (the configuration's, as `GET /api/pools` lists them), the hues 1 to 8 in turn; a pool beyond the eighth is **neutral**, a grey, and never gets a generated hue (ADR-0032). Red and amber are not among the hues: they mean an error and a window near its limit.
+A pool owns one hue, which follows it everywhere: its mark, its meter's fill, its blocks in the columns. `poolHues(pools)` assigns each pool of `GET /api/pools` (in the configuration's order) a hue from the curated accessible palette (`1` to `8`, `ink`, or `neutral` for overflow) in three passes (V18):
 
-A pool's mark is its provider's logo drawn in its hue, so pools on one provider differ by colour and pools on different providers by shape; a pool whose provider has no logo (`openrouter`, `llama-swap`, a provider the dashboard does not know) is its initial. Which providers have a logo is a lookup, not a rule with a law: `apps/web/src/shared/logos.ts`.
+1. Any pool whose hue the owner chose in Settings (`PUT /api/pools/{pool}/hue`, kept in the hub store) takes that hue and claims it so automatic picks do not collide with it.
+2. Each remaining pool whose provider has a signature hue (`anthropic` → `1` orange, `google`/`antigravity` → `2` blue, `chatgpt`/`openai` → `ink` monochrome) takes that hue when it is not yet claimed.
+3. Each remaining pool takes the next unclaimed numbered hue from `1` to `8` in configuration order; pools beyond the palette take **neutral**, a grey, and never get a generated colour (ADR-0032).
 
-The hues are tokens of the design system, `pool-1` to `pool-8` and `pool-neutral`, with a value for each theme (`packages/ui/src/styles/tokens.css`, listed in `DESIGN.md`). `tooling/design.test.ts` holds them: every hue, and the neutral one, has at least 3:1 contrast against the card surface in its theme, as a graphic needs (WCAG 1.4.11), and each hue stays apart from the next, the first pool's from the second's and so on, by a CIEDE2000 difference of at least 8 in normal vision and under protanopia, deuteranopia and tritanopia (simulated after Machado, Oliveira and Fernandes, at full severity), in both themes. Neighbours are what is held because the first pools are the ones most often shown together; eight hues cannot all stay apart from each other under every deficiency. Every hue also stays apart from `warn` and from `danger`, the amber and the red a meter turns near and at its limit, by a CIEDE2000 difference of at least 12 in normal vision, in both themes, so that a meter's warning is never taken for a pool's hue.
+Red and amber are not among the hues: they mean an error and a window near its limit.
+
+A pool's mark is its provider's logo drawn in its hue, so pools on one provider differ by colour and pools on different providers by shape; a pool whose provider has no logo (`openrouter`, `llama-swap`, a local server, or a provider the dashboard does not know) takes a default computer monitor icon. Which providers have a logo is a lookup, not a rule with a law: `apps/web/src/shared/logos.ts` (including `google` and `antigravity` mapped to the Antigravity glyph).
+
+The hues are tokens of the design system, `pool-1` to `pool-8`, `pool-ink` and `pool-neutral`, with a value for each theme (`packages/ui/src/styles/tokens.css`, listed in `DESIGN.md`). `tooling/design.test.ts` holds them: every hue, `pool-ink` and the neutral one have at least 3:1 contrast against the card surface in their theme, as a graphic needs (WCAG 1.4.11), and each numbered hue stays apart from the next, the first pool's from the second's and so on, by a CIEDE2000 difference of at least 8 in normal vision and under protanopia, deuteranopia and tritanopia (simulated after Machado, Oliveira and Fernandes, at full severity), in both themes. Neighbours are what is held because the first pools are the ones most often shown together; eight hues cannot all stay apart from each other under every deficiency. Every numbered hue and `pool-ink` also stay apart from `warn` and from `danger`, the amber and the red a meter turns near and at its limit, by a CIEDE2000 difference of at least 12 in normal vision, in both themes, so that a meter's warning is never taken for a pool's hue.
 
 ## The order of the overview's pools
 
@@ -205,7 +212,7 @@ How the owner signs in is the hub's (`docs/specs/sign-in/spec.md`); the dashboar
 
 Settings (`/settings`) shows what the owner keeps in the hub store, in four parts kept in the path, each a list in one panel (`a-list-is-a-table`): `/settings/names`, `/settings/sign-ins`, `/settings/quota-logins` and `/settings/routes`; `/settings` leads to the first.
 
-- **Display names.** One kind at a time (`kind` in the URL, `pool` left out), filtered by a text over ids and names (`filter`). `nameRows(seen, names, whole)` decides the rows: every id the request log has for the kind, from `GET /api/facets` over all time, in its order (most requests first), then every display name of the kind whose id is not among them, in the hub's order; each id once. The facets list at most 100 ids of a dimension, so when 100 came back the ids seen may be cut, and an id that is not among them has an unknown count of requests, never a count of nothing; with fewer, the ids seen are all there are, and such an id has none. A row's name is edited in place and set alone (`PUT /api/display-names/{kind}/{key}`), and Reset removes the owner's (`DELETE`); the key is percent-encoded once in the path by the API's client, so a slash is `%2F` and `%25` is `%2525`. A name the hub would refuse (blank, or over 80 characters, as the display names spec counts them) is said on its row and not sent. After either, the display names are read again, and every screen shows the new name.
+- **Display names.** One kind at a time (`kind` in the URL, `pool` left out), filtered by a text over ids and names (`filter`). `nameRows(seen, names, whole)` decides the rows: every id the request log has for the kind, from `GET /api/facets` over all time, in its order (most requests first), then every display name of the kind whose id is not among them, in the hub's order; each id once. The facets list at most 100 ids of a dimension, so when 100 came back the ids seen may be cut, and an id that is not among them has an unknown count of requests, never a count of nothing; with fewer, the ids seen are all there are, and such an id has none. A row's name is edited in place and set alone (`PUT /api/display-names/{kind}/{key}`), and Reset removes the owner's (`DELETE`); the key is percent-encoded once in the path by the API's client, so a slash is `%2F` and `%25` is `%2525`. A name the hub would refuse (blank, or over 80 characters, as the display names spec counts them) is said on its row and not sent. After either, the display names are read again, and every screen shows the new name. On the Pools tab, each configured pool also carries its curated `hue-picker` (`PUT` and `DELETE` `/api/pools/{pool}/hue`, reading the pools again so every screen updates), shown read-only (`hue-swatch`) to a reader key.
 - **Sign-ins.** The ways in, in three panels: the owner password, the passkeys and the sign-ins.
   - *Owner password* (`GET /api/owner-password`). Where it is kept, in words: in the configuration (read only: it is changed in the configuration file, and wins over one set here), in this hub since a date (Change; Turn off), or off (Set a password). Change and Set are a form in place, Change asking the current password first; the new one's rule ticks as it is met, and a password the hub would not take is not sent (as Setup counts it). Done, it says every other sign-in was ended, and the sign-ins are read again. Turn off asks once in place and says that the hub is then signed in to with a passkey only. A refusal is said on the form, which keeps what was typed: the current password is wrong, paused until a time, the configuration holds the password now.
   - *Passkeys* (`GET /api/passkeys`). A table: where each was made (the user agent in words, the user agent itself as the quiet second line), the host of the address it works at, when it was made and last used, and Remove at the row's end, asked once in place. "Add a passkey" asks the hub for options, hands them to the browser and sends its answer; the new row appears. While the browser is asked the button waits; cancelled is a quiet line; one this device holds already, and an answer the hub did not take, are said in words. Where this browser has no passkeys, or the hub answers `not-a-passkey-origin`, a sentence takes the button's place: a browser offers passkeys only over https at a host name, or on localhost, and what this page's address is. With none, one line says what a passkey spares: nothing to guess, nothing to pause.
@@ -272,7 +279,7 @@ The board (`/board`) is the owner's tasks (`docs/specs/tasks/spec.md`, The board
 | V15 | **Compact counts.** A count of tokens under a thousand is written whole, and from there in K, M, B or T with at most one decimal, within half of that decimal. | property |
 | V16 | **Costs to the cent.** A cost is $0 for nothing, <$0.01 above nothing and below a cent, within half a cent under $100 and within half a dollar from there. | property |
 | V17 | **Shares are never rounded to nothing or to all.** A share is written as a whole percentage within half a point, except that a share above nothing is never 0% and a share below all is never 100%. | property |
-| V18 | **Hues in order.** Pools take the hues in the order given, one each, and a pool beyond the set is neutral. | property |
+| V18 | **Pool hues.** Owner-chosen hues always win and claim their hue; remaining pools take their provider's unclaimed signature hue, then unclaimed numbered hues in order, and overflow is neutral. | property |
 | V19 | **Deltas say how much.** A delta is none before from nothing, no change within half a percent, a share of the previous figure below double, and a multiple rounded down from double. | property |
 | V20 | **Ago never says more.** An ago is just now under a minute, and otherwise the span it has been, followed by ago. | property |
 | V21 | **Marks keep the snippet.** The marked and unmarked pieces of a snippet, put together, are the snippet unchanged. | property |
@@ -314,4 +321,4 @@ V1 to V20 are floating-point arithmetic or formatting, which Bend cannot state u
 - **Pace, standing and when a window empties.** The hub's (`docs/specs/quota-windows/spec.md`). The dashboard writes them, with `span` and `share`, and never works them out again.
 - **Names for windows** ("5-hour", "Weekly", "Opus only"), times of day and dates. They are copy with no promise to hold; they come with the screens that show them.
 - **Late, worked out again.** The hub says whether a reported through is late; the dashboard writes the word it is given.
-- **Hues the owner chooses.** A pool's hue follows its place in the configuration; a pool moved in the file changes colour.
+- **Arbitrary custom hex colours for pools.** Pool colours come only from the curated accessible palette (`1` to `8`, `ink` and `neutral`), whose contrast and separation from `warn` and `danger` are held in both themes.

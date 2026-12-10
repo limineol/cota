@@ -19,6 +19,7 @@ import {
   namesLoading,
   nothingSeen,
   onlyThisBrowser,
+  pickingAndResettingHue,
   poolsFailed,
   poolsLoading,
   quotaLogins,
@@ -85,6 +86,31 @@ export const Pools: Story = {
       canvas.getByRole("textbox", { name: "Display name of solo" }),
     ).toHaveValue("Solo plan");
     await expect(canvas.getByText("6 pools, 1 named by you")).toBeVisible();
+  },
+};
+
+export const PoolHueChanged: Story = {
+  ...page("/settings/names", pickingAndResettingHue),
+  play: async ({ canvas, userEvent }) => {
+    const solo = await rowOf(canvas, "Display names", "solo");
+    const trigger = solo.getByRole("button", { name: /^Colour of solo/ });
+    await expect(trigger).toHaveTextContent("Orange");
+
+    await userEvent.click(trigger);
+    const group = await within(document.body).findByRole("group", {
+      name: "Colour of solo",
+    });
+    await userEvent.click(within(group).getByRole("button", { name: "Ink" }));
+    await expect(await solo.findByText("Saved.")).toBeVisible();
+    await waitFor(() => expect(trigger).toHaveTextContent("Ink"));
+
+    await userEvent.click(trigger);
+    const reset = await within(document.body).findByRole("button", {
+      name: "Reset to automatic",
+    });
+    await userEvent.click(reset);
+    await expect(await solo.findByText("Automatic.")).toBeVisible();
+    await waitFor(() => expect(trigger).toHaveTextContent("Orange"));
   },
 };
 

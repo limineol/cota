@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-29
+last_verified: 2026-12-09
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -372,13 +372,15 @@ A `DisplayName` is `{ kind, key, name, source }`. `kind` is `pool`, `model`, `cl
 
 ## Pools (the `pools` group, the quota module)
 
-`GET /api/pools` is a reading endpoint; `PUT` and `DELETE` of a quota login are the owner's alone (`docs/specs/sign-in/spec.md`).
+`GET /api/pools` is a reading endpoint; `PUT` and `DELETE` of a quota login or a pool hue are the owner's alone (`docs/specs/sign-in/spec.md`).
 
 | Method and path | Body | Answer | Errors |
 | --- | --- | --- | --- |
 | `GET /api/pools` | | `{ pools: Pool[] }` | `request-log-unavailable` 503, `hub-store-unavailable` 503 |
 | `PUT /api/pools/{pool}/quota-login` | a quota login | `QuotaLogin` | `no-such-pool` 404, `quota-login-not-taken` 400, `hub-store-unavailable` 503 |
 | `DELETE /api/pools/{pool}/quota-login` | | 204 | `no-such-pool` 404, `no-quota-login` 404, `hub-store-unavailable` 503 |
+| `PUT /api/pools/{pool}/hue` | `{ hue }` | `{ pool, hue }` | `no-such-pool` 404, `hub-store-unavailable` 503 |
+| `DELETE /api/pools/{pool}/hue` | | 204 | `no-such-pool` 404, `no-pool-hue` 404, `hub-store-unavailable` 503 |
 
 `{pool}` is a pool's id, percent-decoded once.
 
@@ -387,6 +389,7 @@ A `DisplayName` is `{ kind, key, name, source }`. `kind` is `pool`, `model`, `cl
 | `urn:cota:no-such-pool` | 404 | The hub has no such pool. |
 | `urn:cota:quota-login-not-taken` | 400 | This pool does not take that quota login. |
 | `urn:cota:no-quota-login` | 404 | The pool has no quota login. |
+| `urn:cota:no-pool-hue` | 404 | The pool has no chosen hue. |
 
 ### `GET /api/pools`
 
@@ -400,6 +403,7 @@ Every pool of the configuration, in order of id, with its quota windows (W7). As
 | `kind` | `"subscription"`, `"keyed"` or `"observed"` | An observed pool (ADR-0029) has no windows, no plan, no reading and no quota login. |
 | `protocol` | `"anthropic-messages"`, `"chatgpt-codex"`, `"openai-chat"` or `null` | `null` for an observed pool, which speaks no protocol. |
 | `provider` | string | The pool's provider, from the configuration. |
+| `hue` | `"1"`..`"8"`, `"ink"`, `"neutral"` or `null` | The owner's chosen pool hue from the hub store; `null` when the dashboard assigns one automatically. |
 | `plan` | string or `null` | The plan's name (`docs/specs/quota-sources/spec.md`, The plan). |
 | `windows` | `Window[]` | The plan's first, then by scope; within a scope, shortest first. |
 | `observedAt` | time or `null` | The latest `observedAt` of its windows; `null` when it has none. |
@@ -427,7 +431,7 @@ Every pool of the configuration, in order of id, with its quota windows (W7). As
 ```json
 { "pools": [{
   "id": "personal", "kind": "subscription", "protocol": "anthropic-messages", "provider": "anthropic",
-  "plan": "Max 20x", "observedAt": "2026-11-13T10:02:11.000Z",
+  "hue": null, "plan": "Max 20x", "observedAt": "2026-11-13T10:02:11.000Z",
   "windows": [
     { "lengthMs": 18000000, "scope": null, "source": "headers", "usedPercent": 41, "startsAt": "2026-11-13T08:00:00.000Z", "resetsAt": "2026-11-13T13:00:00.000Z", "observedAt": "2026-11-13T10:02:11.000Z",
       "standing": { "elapsed": 0.41, "resetsInMs": 10620000, "pace": "on-pace", "points": null, "emptiesInMs": null } },
@@ -442,6 +446,10 @@ Every pool of the configuration, in order of id, with its quota windows (W7). As
 ### `PUT /api/pools/{pool}/quota-login` and `DELETE`
 
 `PUT` takes `{ provider: "anthropic", accessToken, refreshToken, endsAt, subscriptionType, rateLimitTier }` or `{ provider: "chatgpt", accessToken, refreshToken, accountId }`, replaces the pool's quota login, and answers its `QuotaLogin`. `DELETE` forgets it. The values' bounds, what each does and what each refuses are `docs/specs/quota-logins/spec.md`, Giving and forgetting.
+
+### `PUT /api/pools/{pool}/hue` and `DELETE`
+
+`PUT` takes `{ hue }` where `hue` is one of `"1"` to `"8"`, `"ink"` or `"neutral"`, stores the owner's chosen hue for that configured pool in the hub store (replacing any previous choice), and answers `{ pool, hue }`. `DELETE` removes the owner's chosen hue so the pool returns to its automatic hue and answers 204, or 404 `no-pool-hue` when none is stored. Both answer 404 `no-such-pool` for a pool the configuration does not have.
 
 ### Pool cards
 

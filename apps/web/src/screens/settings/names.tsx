@@ -1,6 +1,11 @@
 import { Button } from "@cota/ui/components/button";
 import { Empty, EmptyDescription, EmptyTitle } from "@cota/ui/components/empty";
 import { FieldNote } from "@cota/ui/components/field-note";
+import {
+  type HueChoice,
+  HuePicker,
+  HueSwatch,
+} from "@cota/ui/components/hue-picker";
 import { Input } from "@cota/ui/components/input";
 import {
   ListPanel,
@@ -33,13 +38,19 @@ import {
   Switch,
 } from "solid-js";
 import { useApiMutation } from "#shared/api.ts";
-import { poolHues } from "#shared/domain/hues.ts";
+import {
+  formatPoolHue,
+  type Hue,
+  hueNames,
+  poolHues,
+  swatches,
+} from "#shared/domain/hues.ts";
 import { type NameRow, nameRows } from "#shared/domain/names.ts";
 import { type Kind, readNamesAgain, useDisplayNames } from "#shared/names.tsx";
 import { Problem, problemOf } from "#shared/problem.tsx";
 import { glyphOf } from "#shared/providers.tsx";
 import { counted, plural } from "#shared/words.ts";
-import { usePools, useSeen } from "./queries.ts";
+import { type Pool, readPoolsAgain, usePools, useSeen } from "./queries.ts";
 
 const kindOptions: ReadonlyArray<{
   readonly value: Kind;
@@ -74,6 +85,11 @@ const source: Record<NonNullable<NameRow["source"]> | "none", string> = {
 
 const skeletonRows = 6;
 
+const hueChoices: ReadonlyArray<HueChoice> = swatches.map((value) => ({
+  value,
+  label: hueNames[value],
+}));
+
 /** Display names: one kind's ids, each with its name in a field the owner sets and resets in place. */
 export function Names(props: {
   readonly owner: boolean;
@@ -86,8 +102,9 @@ export function Names(props: {
   const seen = useSeen();
   const pools = usePools();
 
-  const hues = createMemo(() =>
-    poolHues((pools.data?.pools ?? []).map((pool) => pool.id)),
+  const hues = createMemo(() => poolHues(pools.data?.pools ?? []));
+  const configured = createMemo(
+    () => new Map((pools.data?.pools ?? []).map((pool) => [pool.id, pool])),
   );
   const glyphs = createMemo(
     () =>
@@ -97,13 +114,6 @@ export function Names(props: {
           glyphOf(pool.provider),
         ]),
       ),
-  );
-  const markOf = (pool: string, name: string): JSX.Element => (
-    <PoolMark
-      hue={hues().get(pool) ?? "neutral"}
-      name={name}
-      glyph={glyphs().get(pool)}
-    />
   );
 
   const read = () => {
@@ -192,9 +202,11 @@ export function Names(props: {
           </Match>
           <Match when={shown() === undefined}>
             <Table aria-label="Display names loading">
-              <NamesHead />
+              <NamesHead pools={props.kind === "pool"} />
               <TableBody>
-                <Repeat count={skeletonRows}>{() => <NameSkeleton />}</Repeat>
+                <Repeat count={skeletonRows}>
+                  {() => <NameSkeleton pools={props.kind === "pool"} />}
+                </Repeat>
               </TableBody>
             </Table>
           </Match>
@@ -218,7 +230,7 @@ export function Names(props: {
           <Match when={shown()}>
             {(list) => (
               <Table aria-label="Display names">
-                <NamesHead />
+                <NamesHead pools={props.kind === "pool"} />
                 <TableBody>
                   <For
                     each={list()}
@@ -229,13 +241,16 @@ export function Names(props: {
                         kind={entry().kind}
                         row={entry().row}
                         owner={props.owner}
-                        mark={
+                        pool={
                           entry().kind === "pool"
-                            ? markOf(
-                                entry().row.key,
-                                entry().row.name ?? entry().row.key,
-                              )
-                            : null
+                            ? configured().get(entry().row.key)
+                            : undefined
+                        }
+                        hue={hues().get(entry().row.key) ?? "neutral"}
+                        glyph={
+                          entry().kind === "pool"
+                            ? glyphs().get(entry().row.key)
+                            : undefined
                         }
                       />
                     )}
@@ -265,12 +280,15 @@ export function Names(props: {
   );
 }
 
-function NamesHead() {
+function NamesHead(props: { readonly pools: boolean }) {
   return (
     <TableHeader>
       <TableRow>
         <TableHead scope="col">Id</TableHead>
         <TableHead scope="col">Display name</TableHead>
+        <Show when={props.pools}>
+          <TableHead scope="col">Colour</TableHead>
+        </Show>
         <TableHead scope="col" from="md">
           From
         </TableHead>
@@ -287,15 +305,18 @@ function NamesHead() {
 
 type Said = { readonly tone: "quiet" | "danger"; readonly text: string } | null;
 
-/** One id: its name in a field, set on Enter or Save, put back on Escape, and removed by Reset. */
+/** One id: its name in a field, set on Enter or Save, put back on Escape, and removed by Reset; configured pools also carry their hue picker. */
 function NameItem(props: {
   readonly kind: Kind;
   readonly row: NameRow;
   readonly owner: boolean;
-  readonly mark: JSX.Element;
+  readonly pool: Pool | undefined;
+  readonly hue: Hue;
+  readonly glyph: JSX.Element;
 }) {
   const [draft, setDraft] = createSignal<string | null>(null);
   const [note, setNote] = createSignal<Said>(null);
+  const [hueNote, setHueNote] = createSignal<Said>(null);
   const set = useApiMutation(
     (name: string) => (client) =>
       client["display-names"].set({
@@ -311,6 +332,21 @@ function NameItem(props: {
       }),
     async (_, queries) => readNamesAgain(queries),
   );
+  const setHue = useApiMutation(
+    (hue: Hue) => (client) =>
+      client.pools.setHue({
+        params: { pool: props.row.key },
+        payload: { hue: formatPoolHue(hue) },
+      }),
+    async (_, queries) => readPoolsAgain(queries),
+  );
+  const removeHue = useApiMutation(
+    (_: undefined) => (client) =>
+      client.pools.removeHue({
+        params: { pool: props.row.key },
+      }),
+    async (_, queries) => readPoolsAgain(queries),
+  );
 
   const current = () => props.row.name ?? "";
   const value = () => draft() ?? current();
@@ -319,6 +355,33 @@ function NameItem(props: {
     return typed !== null && typed !== current();
   };
   const pending = () => set.isPending || remove.isPending;
+  const huePending = () => setHue.isPending || removeHue.isPending;
+
+  const pickHue = (hue: Hue) => {
+    if (huePending()) return;
+    setHueNote(null);
+    setHue.mutate(hue, {
+      onSuccess: () => setHueNote({ tone: "quiet", text: "Saved." }),
+      onError: (error) =>
+        setHueNote({ tone: "danger", text: `Not saved: ${problemOf(error)}` }),
+    });
+  };
+  const resetHue = () => {
+    if (huePending()) return;
+    setHueNote(null);
+    removeHue.mutate(undefined, {
+      onSuccess: () => setHueNote({ tone: "quiet", text: "Automatic." }),
+      onError: (error) =>
+        setHueNote({ tone: "danger", text: `Not reset: ${problemOf(error)}` }),
+    });
+  };
+  const hueSaid = (): Said =>
+    huePending()
+      ? {
+          tone: "quiet",
+          text: setHue.isPending ? "Saving…" : "Resetting…",
+        }
+      : hueNote();
 
   const save = () => {
     if (!edited() || pending()) return;
@@ -391,7 +454,13 @@ function NameItem(props: {
     <TableRow>
       <TableCell class="w-2/5 max-w-0">
         <span class="flex min-w-0 items-center gap-1.75">
-          {props.mark}
+          <Show when={props.kind === "pool"}>
+            <PoolMark
+              hue={props.hue}
+              name={props.row.name ?? props.row.key}
+              glyph={props.glyph}
+            />
+          </Show>
           <TableLabel title={props.row.key}>
             <code>{props.row.key}</code>
           </TableLabel>
@@ -435,6 +504,38 @@ function NameItem(props: {
           {(now) => <FieldNote tone={now().tone}>{now().text}</FieldNote>}
         </Show>
       </TableCell>
+      <Show when={props.kind === "pool"}>
+        <TableCell class="whitespace-nowrap">
+          <Show
+            when={props.pool}
+            fallback={<span title="Only configured pools have a hue">—</span>}
+          >
+            {(pool) => (
+              <Show
+                when={props.owner}
+                fallback={
+                  <HueSwatch hue={props.hue} label={hueNames[props.hue]} />
+                }
+              >
+                <HuePicker
+                  label={`Colour of ${props.row.key}`}
+                  value={props.hue}
+                  chosen={pool().hue !== null}
+                  choices={hueChoices}
+                  disabled={huePending()}
+                  onValueChange={pickHue}
+                  onReset={resetHue}
+                />
+                <Show when={hueSaid()}>
+                  {(now) => (
+                    <FieldNote tone={now().tone}>{now().text}</FieldNote>
+                  )}
+                </Show>
+              </Show>
+            )}
+          </Show>
+        </TableCell>
+      </Show>
       <TableCell from="md" class="whitespace-nowrap">
         {from()}
       </TableCell>
@@ -470,7 +571,7 @@ function NameItem(props: {
 }
 
 /** A row held while the names load, shaped like one. */
-function NameSkeleton() {
+function NameSkeleton(props: { readonly pools: boolean }) {
   return (
     <TableRow aria-hidden="true">
       <TableCell class="w-2/5 max-w-0">
@@ -479,6 +580,11 @@ function NameSkeleton() {
       <TableCell class="w-2/5">
         <Skeleton class="h-8 w-full" />
       </TableCell>
+      <Show when={props.pools}>
+        <TableCell>
+          <Skeleton class="h-8 w-24" />
+        </TableCell>
+      </Show>
       <TableCell from="md">
         <Skeleton class="w-16" />
       </TableCell>

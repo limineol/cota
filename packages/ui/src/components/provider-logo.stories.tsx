@@ -14,7 +14,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const hues: ReadonlyArray<Hue> = [1, 2, 3, 4, 5, 6, 7, 8, "neutral"];
+const hues: ReadonlyArray<Hue> = [1, 2, 3, 4, 5, 6, 7, 8, "ink", "neutral"];
 
 const sizes = ["sm", "md", "lg"] as const;
 
@@ -24,8 +24,9 @@ const row: ReadonlyArray<{
   readonly logo: Logo | null;
 }> = [
   { hue: 1, name: "personal", logo: "claude" },
-  { hue: 2, name: "work", logo: "claude" },
-  { hue: 3, name: "codex", logo: "openai" },
+  { hue: 2, name: "gemini", logo: "antigravity" },
+  { hue: "ink", name: "codex", logo: "openai" },
+  { hue: 3, name: "work", logo: "claude" },
   { hue: 4, name: "openrouter", logo: null },
   { hue: 5, name: "zai", logo: "zai" },
   { hue: 6, name: "opencode", logo: "opencode" },
@@ -39,7 +40,7 @@ export const InAPoolMark: Story = {
   ),
 };
 
-/** Every logo in every hue and at every size of the mark, beside an initial, to compare their optical size. */
+/** Every logo in every hue and at every size of the mark, beside the default computer icon, to compare their optical size. */
 export const EveryLogo: Story = {
   render: () => (
     <div class="flex flex-col gap-6">
@@ -52,7 +53,7 @@ export const EveryLogo: Story = {
                 {(logo) => (
                   <tr>
                     <th scope="row" class="pr-4 text-left font-normal">
-                      {logo ?? "initial"}
+                      {logo ?? "default"}
                     </th>
                     <For each={hues}>
                       {(hue) => (
@@ -86,8 +87,8 @@ export const EveryLogo: Story = {
   },
 };
 
-/** Logos beside initials at the size of a switcher's or a legend's mark, as a row of pools reads. */
-export const BesideInitials: Story = {
+/** Logos beside the default computer icon at the size of a switcher's or a legend's mark, as a row of pools reads. */
+export const BesideDefaultIcon: Story = {
   render: () => (
     <ul class="flex flex-wrap items-center gap-4 text-base">
       <For each={row}>

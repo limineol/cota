@@ -28,6 +28,7 @@ colors:
   pool-6: "#c4436f"
   pool-7: "#7a6ed9"
   pool-8: "#25853a"
+  pool-ink: "#2c2d33"
   pool-neutral: "#74747c"
   ramp-1: "#d3d8e0"
   ramp-2: "#a7b0be"
@@ -58,6 +59,7 @@ colors:
   pool-6-dark: "#d55181"
   pool-7-dark: "#9085e9"
   pool-8-dark: "#2f9e44"
+  pool-ink-dark: "#d4d6dc"
   pool-neutral-dark: "#7c7c84"
   ramp-1-dark: "#4a5263"
   ramp-2-dark: "#6b778b"
@@ -187,6 +189,12 @@ components:
   block-pool-8-dark:
     backgroundColor: "{colors.pool-8-dark}"
     rounded: "{rounded.block}"
+  block-pool-ink:
+    backgroundColor: "{colors.pool-ink}"
+    rounded: "{rounded.block}"
+  block-pool-ink-dark:
+    backgroundColor: "{colors.pool-ink-dark}"
+    rounded: "{rounded.block}"
   block-pool-neutral:
     backgroundColor: "{colors.pool-neutral}"
     rounded: "{rounded.block}"
@@ -289,13 +297,13 @@ A graphite console: monochrome, with colour kept for data, and every quantity dr
 
 Tokens are named for their role, never their value: `bg`, `rail`, `surface` to `surface-3`, `border` and `border-strong`, `text` to `text-3`, `on-text`, `danger`, `warn` and `ok` for state, and `progress`, `done` and `asked` for a task's and a session's. Red means an error and amber a window near its limit.
 
-**Pool hues.** `pool-1` to `pool-8` are the categorical set a pool's blocks, meter fill and mark are drawn in; pools take them in the order of the configuration, and a pool beyond the eighth takes `pool-neutral`, a grey (`docs/specs/dashboard/spec.md`, Pool hues). Dark keeps the prototype's hues but the fourth, a purple in place of its amber, which is what a meter turns near its limit; light darkens each to hold its contrast on white. `tooling/design.test.ts` holds the set: every hue, and the neutral one, has at least 3:1 contrast against `surface` in its theme (WCAG 1.4.11, for graphics); each hue stays apart from the next by a CIEDE2000 difference of at least 8 in normal vision and under protanopia, deuteranopia and tritanopia (Machado et al., full severity), in both themes; and every hue stays apart from `warn` and from `danger` by at least 12 in normal vision, in both themes, so a meter's warning never looks like a pool. Red and amber are not in the set: they mean an error and a window near its limit.
+**Pool hues.** `pool-1` to `pool-8` and `pool-ink` (a high-contrast monochrome ink for monochrome providers such as ChatGPT/OpenAI) are the categorical set a pool's blocks, meter fill and mark are drawn in, with `pool-neutral` as the grey overflow (`docs/specs/dashboard/spec.md`, Pool hues). A pool takes the hue the owner chose in Settings, else its provider's signature hue when free (`anthropic` orange `pool-1`, `google`/`antigravity` blue `pool-2`, `chatgpt`/`openai` `pool-ink`), else the next unused hue from `pool-1` to `pool-8`, else `pool-neutral`. Dark keeps the prototype's hues but the fourth, a purple in place of its amber, which is what a meter turns near its limit; light darkens each to hold its contrast on white. `tooling/design.test.ts` holds the set: every hue, `pool-ink` and the neutral one have at least 3:1 contrast against `surface` in their theme (WCAG 1.4.11, for graphics); each numbered hue stays apart from the next by a CIEDE2000 difference of at least 8 in normal vision and under protanopia, deuteranopia and tritanopia (Machado et al., full severity), in both themes; and every hue and `pool-ink` stay apart from `warn` and from `danger` by at least 12 in normal vision, in both themes, so a meter's warning never looks like a pool. Red and amber are not in the set: they mean an error and a window near its limit.
 
 **Task states.** `progress`, `done` and `asked` are the board's states, beside `danger` and `ok`: a task in progress is amber and a done one violet, a dropped one `text-3`; a session that asked the owner is blue, a stalled one `danger`, a working one `ok` and live, and one whose turn it is or that is idle a grey. They answer "what state?" as `danger`, `warn` and `ok` do, never "which pool?", and appear only on the board and a task's page. `tooling/design.test.ts` holds each at 3:1 or more against `surface` in both themes, and in progress, done, asked you and `danger` apart from each other by a CIEDE2000 difference of at least 12. A word set on a tint of one of them is `text`, so it reads at AA on any surface.
 
 **Token ramp.** `ramp-1` to `ramp-4` are one ordinal ramp for the kinds of tokens, cheapest to dearest: cache read, cache write, uncached input, output. The bulk, cache reads, recedes into the surface and output stands out most; the test holds each step at more contrast against `surface` than the one before, in both themes.
 
-**Meters.** A block takes its colour from `--hue`, which the utilities `hue-1` to `hue-8`, `hue-neutral` and `hue-ramp-1` to `hue-ramp-4` set; `bg-hue` and `fill-hue` draw in it. A meter's empty block is `hue-track`, the hue at 16% over `surface-2`. Its fill is the pool's hue, then `warn` from 80% used and `danger` at 100%. The pace marker is `text`, ringed in `surface`.
+**Meters.** A block takes its colour from `--hue`, which the utilities `hue-1` to `hue-8`, `hue-ink`, `hue-neutral` and `hue-ramp-1` to `hue-ramp-4` set; `bg-hue` and `fill-hue` draw in it. A meter's empty block is `hue-track`, the hue at 16% over `surface-2`. Its fill is the pool's hue, then `warn` from 80% used and `danger` at 100%. The pace marker is `text`, ringed in `surface`.
 
 ## Typography
 
@@ -314,8 +322,9 @@ The quantities are the block components, drawn by the package itself, with no ch
 - `block-meter`: a quota window's twenty blocks, the partial one, the pace marker, and amber or red by `severity`; `size` is `card` or `detail`. It is a `meter` with the value text it is given.
 - `block-mix`: a run of fifty blocks in parts, two rows of twenty-five in a narrow container, with a legend of label, value and share, or the `empty` it is given.
 - `block-columns`: stacked blocks of one unit per bucket, as SVG at the container's width. It asks `fit` for the columns once it knows how many fit across it, names the unit in its readout, and reads a bucket's total and parts on hover or with the arrow keys.
-- `pool-mark`: a pool's mark in its hue, the glyph given or the pool's initial in a rounded square.
-- `provider-logo`: a provider's logo in one colour (`currentColor`), the glyph a pool mark is given: Claude, OpenAI, Z.ai, OpenCode and LM Studio, each in a view box that evens out its optical size beside an initial. A pool takes its provider's logo (`#shared/providers.tsx`), so pools on one provider differ by hue and pools on different providers by shape; a pool whose provider has none keeps its initial. The names and logos belong to their owners and identify the provider only.
+- `pool-mark`: a pool's mark in its hue, the glyph given or a computer monitor icon for a local or unknown provider.
+- `provider-logo`: a provider's logo in one colour (`currentColor`), the glyph a pool mark is given: Claude, OpenAI, Antigravity, Z.ai, OpenCode and LM Studio, each in a view box that evens out its optical size beside the default monitor icon. A pool takes its provider's logo (`#shared/providers.tsx`), so pools on one provider differ by hue and pools on different providers by shape; a pool whose provider has none takes the monitor icon. The names and logos belong to their owners and identify the provider only.
+- `hue-picker`: a pool's curated swatch picker in Settings, opening a popover grid of the ten accessible pool hues (`1` to `8`, `ink` and `neutral`) and a way to reset back to automatic; `hue-swatch` renders the same swatch and name read-only for a reader key.
 
 The shell and its controls:
 
@@ -434,7 +443,7 @@ The interface is monochrome: `text` on `surface`, and the selected state is `tex
 
 **Scope:** anything drawn for a pool. **Held by:** law V18, `tooling/design.test.ts` (contrast, and distance between neighbours for colour-vision deficiency), review.
 
-A pool has one hue, the one `poolHues` gives it from its place in the configuration, and that hue follows it everywhere: its mark, its meter, its blocks in a chart, its row's magnitude bar. A screen never picks a hue, and a ninth pool is neutral rather than a generated colour.
+A pool has one hue, the one `poolHues` gives it from the owner's choice, its provider and its place in the configuration, and that hue follows it everywhere: its mark, its meter, its blocks in a chart, its row's magnitude bar. A screen never picks a hue, and a pool beyond the palette is neutral rather than a generated colour.
 
 **Bad:** a hue chosen where it is drawn.
 
@@ -445,7 +454,7 @@ A pool has one hue, the one `poolHues` gives it from its place in the configurat
 **Good:** the hue the pool already has, passed down.
 
 ```tsx
-const hue = poolHues(pools.map((pool) => pool.id)).get(pool.id) ?? "neutral";
+const hue = poolHues(pools).get(pool.id) ?? "neutral";
 <PoolMark hue={hue} name={pool.id} />
 <BlockMeter hue={hue} … />
 ```

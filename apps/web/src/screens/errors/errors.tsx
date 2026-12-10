@@ -113,9 +113,7 @@ function ErrorsPage() {
   const facets = useFacets(selection, start);
   const pools = usePoolList();
 
-  const hues = createMemo(() =>
-    poolHues((pools.data?.pools ?? []).map((pool) => pool.id)),
-  );
+  const hues = createMemo(() => poolHues(pools.data?.pools ?? []));
   const providers = createMemo(
     () =>
       new Map(

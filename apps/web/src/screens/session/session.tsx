@@ -208,9 +208,7 @@ function SessionPage() {
     }));
   };
 
-  const hues = createMemo(() =>
-    poolHues((pools.data?.pools ?? []).map((pool) => pool.id)),
-  );
+  const hues = createMemo(() => poolHues(pools.data?.pools ?? []));
   const glyphs = createMemo(
     () =>
       new Map(

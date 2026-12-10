@@ -56,9 +56,7 @@ export function WhichPool(props: {
     call: props.project === "" ? null : ask(props.client, props.project),
   }));
   const pools = usePools();
-  const hues = createMemo(() =>
-    poolHues((pools.data?.pools ?? []).map((pool) => pool.id)),
-  );
+  const hues = createMemo(() => poolHues(pools.data?.pools ?? []));
   const quoted = () => `“${props.project}”`;
   const found = () => {
     const data = answer.data;
