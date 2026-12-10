@@ -8732,4 +8732,62 @@ export const layer = (policy: Admission.Policy) =>
     killedBy:
       "TK4: filing a session filed under another task, without move, is refused 409 and changes nothing; with move, it moves",
   },
+  {
+    name: "a quota report accepts a subscription pool as if it were observed",
+    file: `${quotaModule}/02-application/commands/report-quota.command.ts`,
+    find: 'if (found.value.kind !== "observed") {',
+    replace: 'if (found.value.kind === "keyed") {',
+    killedBy:
+      "after any sequence of quota reports, each observed pool holds the snapshot with the greatest observedAt (latest on a tie), and non-observed, unknown or future-stamped reports store nothing, in memory and in SQLite",
+  },
+  {
+    name: "a quota report accepts an observedAt far ahead of the hub's clock",
+    file: `${quotaModule}/02-application/commands/report-quota.command.ts`,
+    find: "if (!ReportedQuota.isWithinClockSkew(input.observedAt, now)) {",
+    replace:
+      "if (false && !ReportedQuota.isWithinClockSkew(input.observedAt, now)) {",
+    killedBy:
+      "after any sequence of quota reports, each observed pool holds the snapshot with the greatest observedAt (latest on a tie), and non-observed, unknown or future-stamped reports store nothing, in memory and in SQLite",
+  },
+  {
+    name: "an older in-memory quota report overwrites a newer one",
+    file: `${quotaModule}/03-domain/reported-quota.ts`,
+    find: "  DateTime.isGreaterThanOrEqualTo(incoming.observedAt, held.observedAt);",
+    replace:
+      "  incoming.observedAt !== undefined && held.observedAt !== undefined;",
+    killedBy:
+      "after any sequence of quota reports, each observed pool holds the snapshot with the greatest observedAt (latest on a tie), and non-observed, unknown or future-stamped reports store nothing, in memory and in SQLite",
+  },
+  {
+    name: "an older SQLite quota report overwrites a newer one",
+    file: `${quotaModule}/04-infrastructure/persistence/sqlite/sqlite-reported-quota.ts`,
+    find: "WHERE excluded.observed_at >= reported_quota.observed_at",
+    replace: "WHERE excluded.observed_at >= ''",
+    killedBy:
+      "after any sequence of quota reports, each observed pool holds the snapshot with the greatest observedAt (latest on a tie), and non-observed, unknown or future-stamped reports store nothing, in memory and in SQLite",
+  },
+  {
+    name: "Antigravity local quota does not clamp remainingFraction to 0..1",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: "const clamped = Math.min(1, Math.max(0, remainingFraction));",
+    replace: "const clamped = remainingFraction;",
+    killedBy:
+      "usedPercentFromRemaining always clamps to 0..100 and is monotonically non-increasing in remainingFraction",
+  },
+  {
+    name: "Antigravity local quota reports remaining percentage instead of used percentage",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: "return Math.round((1 - clamped) * 100 * 100) / 100;",
+    replace: "return Math.round(clamped * 100 * 100) / 100;",
+    killedBy:
+      "usedPercentFromRemaining always clamps to 0..100 and is monotonically non-increasing in remainingFraction",
+  },
+  {
+    name: "Antigravity local quota assigns every running process to every observed pool",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: "targets.has(normalizePath(process.dataFolder)),",
+    replace: "targets.size >= 0 && process.pid > 0,",
+    killedBy:
+      "matches each process strictly to the pool owning its data folder and never crosses accounts",
+  },
 ];

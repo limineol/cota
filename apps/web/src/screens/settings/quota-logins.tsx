@@ -148,7 +148,8 @@ function QuotaLoginsList(props: { readonly owner: boolean }) {
               <EmptyDescription>
                 Only a Claude or ChatGPT subscription pool does. This hub's
                 pools are keyed pools, whose windows come from a held key or the
-                quota headers, or observed pools, which have no quota windows.
+                quota headers, or observed pools, whose quota is reported by a
+                machine.
               </EmptyDescription>
             </Empty>
           </Match>

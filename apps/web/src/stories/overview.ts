@@ -18,7 +18,7 @@ interface WindowShape {
   /** The share of the window gone, or null for a window that has not opened. */
   readonly elapsed: number | null;
   readonly scope?: string;
-  readonly source?: "reading" | "headers";
+  readonly source?: "reading" | "headers" | "reported";
 }
 
 /** A quota window as the hub answers it, its standing worked out at `now` by the quota windows spec's rules. */
@@ -246,7 +246,7 @@ const spare = {
   },
 } as const;
 
-/** An observed pool: the hub forwards nothing for it, so it has no protocol, windows, reading or quota login. */
+/** An observed pool without reported quota yet: the hub forwards nothing for it, so it has no protocol, reading or quota login. */
 const gemini = {
   id: "gemini",
   kind: "observed",
@@ -260,8 +260,52 @@ const gemini = {
   quotaLogin: null,
 } as const;
 
+/** An observed pool whose quota windows and plan a machine reported from local Antigravity. */
+const geminiWithQuota = {
+  id: "gemini",
+  kind: "observed",
+  protocol: null,
+  provider: "google",
+  hue: null,
+  plan: "AI Ultra",
+  windows: [
+    quotaWindow({
+      length: fiveHours,
+      used: 22,
+      elapsed: 0.45,
+      scope: "Gemini",
+      source: "reported",
+    }),
+    quotaWindow({
+      length: week,
+      used: 14,
+      elapsed: 0.36,
+      scope: "Gemini",
+      source: "reported",
+    }),
+    quotaWindow({
+      length: fiveHours,
+      used: 58,
+      elapsed: 0.45,
+      scope: "Claude/GPT",
+      source: "reported",
+    }),
+    quotaWindow({
+      length: week,
+      used: 31,
+      elapsed: 0.36,
+      scope: "Claude/GPT",
+      source: "reported",
+    }),
+  ],
+  observedAt: iso(now - 40_000),
+  reading: null,
+  quotaLogin: null,
+} as const;
+
 type PoolShape =
   | typeof gemini
+  | typeof geminiWithQuota
   | typeof personal
   | typeof work
   | typeof codex
@@ -288,6 +332,12 @@ export const atTheLimit: ReadonlyArray<PoolShape> = [work, codex];
 
 export const withAnObservedPool: ReadonlyArray<PoolShape> = [
   gemini,
+  personal,
+  work,
+];
+
+export const withAnObservedPoolWithQuota: ReadonlyArray<PoolShape> = [
+  geminiWithQuota,
   personal,
   work,
 ];
