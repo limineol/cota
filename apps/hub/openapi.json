@@ -5557,6 +5557,167 @@
         }
       }
     },
+    "/api/reported-quota": {
+      "post": {
+        "tags": ["pools"],
+        "operationId": "pools.reportQuota",
+        "parameters": [
+          {
+            "name": "x-cota-machine",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "signIn": []
+          },
+          {
+            "hubKey": ["subscription", "keyed", "reader"]
+          },
+          {
+            "bearer": ["subscription", "keyed", "reader"]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pool": {
+                      "type": "string"
+                    },
+                    "kept": {
+                      "type": "boolean"
+                    },
+                    "windows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["pool", "kept", "windows"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "That pool is not an observed pool. | The quota report was not stored. | Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PoolNotObservedProblemEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReportedQuotaRefusedProblemEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in, or send a hub key the hub knows.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRequiredEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not call this endpoint. | A browser request from another site may not change anything.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NotAllowedEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CrossSiteEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The hub has no such pool.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoSuchPoolProblemEncoded"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is over the API's limit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyTooLargeEncoded"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The API reads only JSON bodies.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedMediaTypeEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The hub store failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportedQuotaPayload"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/machine": {
       "get": {
         "tags": ["machine"],
@@ -11077,6 +11238,98 @@
         ],
         "additionalProperties": false
       },
+      "ReportedQuotaRefusedProblemEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["urn:cota:reported-quota-refused"]
+          },
+          "status": {
+            "type": "number",
+            "enum": [400]
+          },
+          "title": {
+            "type": "string",
+            "enum": ["The quota report was not stored."]
+          }
+        },
+        "required": ["type"],
+        "additionalProperties": false
+      },
+      "ReportedQuotaPayload": {
+        "type": "object",
+        "properties": {
+          "pool": {
+            "type": "string"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportedQuotaWindow"
+            },
+            "maxItems": 32
+          }
+        },
+        "required": ["pool", "plan", "observedAt", "windows"],
+        "additionalProperties": false
+      },
+      "ReportedQuotaWindow": {
+        "type": "object",
+        "properties": {
+          "lengthMs": {
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "exclusiveMinimum": 0
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usedPercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "resetsAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["lengthMs", "scope", "usedPercent", "resetsAt"],
+        "additionalProperties": false
+      },
       "NoPoolHueProblemEncoded": {
         "type": "object",
         "properties": {
@@ -11503,7 +11756,7 @@
           },
           "source": {
             "type": "string",
-            "enum": ["reading", "headers"]
+            "enum": ["reading", "headers", "reported"]
           },
           "usedPercent": {
             "type": "number",

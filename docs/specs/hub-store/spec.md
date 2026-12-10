@@ -37,7 +37,7 @@ The connection and its migrations are `apps/hub/src/shared/04-infrastructure/hub
 
 ## Tables
 
-The store holds `migrations` and the tables of the modules whose steps the hub lists, in this order: the sign-in module's `sign-in/0001-sign-ins`, which makes `sign_ins`, `sign-in/0002-owner-password`, which makes `owner_password`, and `sign-in/0003-passkeys`, which makes `passkeys`, then the display-names module's `display-names/0001-display-names`, which makes `display_names`, then the quota module's `quota/0001-quota-logins`, which makes `quota_logins`, and `quota/0002-pool-hues`, which makes `pool_hues`, then the routes module's `routes/0001-routes`, which makes `route_lists` and `routes`, then the request-log module's `request-log/0001-reported-through`, which makes `reported_through`, then the tasks module's `tasks/0001-tasks`, which makes `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`.
+The store holds `migrations` and the tables of the modules whose steps the hub lists, in this order: the sign-in module's `sign-in/0001-sign-ins`, which makes `sign_ins`, `sign-in/0002-owner-password`, which makes `owner_password`, and `sign-in/0003-passkeys`, which makes `passkeys`, then the display-names module's `display-names/0001-display-names`, which makes `display_names`, then the quota module's `quota/0001-quota-logins`, which makes `quota_logins`, `quota/0002-pool-hues`, which makes `pool_hues`, and `quota/0003-reported-quota`, which makes `reported_quota`, then the routes module's `routes/0001-routes`, which makes `route_lists` and `routes`, then the request-log module's `request-log/0001-reported-through`, which makes `reported_through`, then the tasks module's `tasks/0001-tasks`, which makes `tasks`, `task_todos`, `task_links`, `task_filings` and `task_changes`.
 
 `sign_ins` (the sign-in module, `docs/specs/sign-in/spec.md`, `apps/hub/src/modules/sign-in/04-infrastructure/persistence/sqlite`):
 
@@ -94,6 +94,18 @@ Forgetting the stored password and removing a passkey each check, in one transac
 | `pool` | `TEXT PRIMARY KEY` | The pool's id. |
 | `hue` | `TEXT NOT NULL` | One of `1` to `8`, `ink` or `neutral`. |
 | `set_at` | `TEXT NOT NULL` | When the hue was set, an ISO 8601 instant in UTC with milliseconds. |
+
+`reported_quota` (the quota module, the same folder): one row per observed pool that a machine reported quota for (`docs/specs/api/spec.md`, Pools; `docs/specs/quota-sources/spec.md`, Reported quota). A newer snapshot replaces the row only when its `observed_at` is at least as recent as the stored one.
+
+| Column | Type | Holds |
+| --- | --- | --- |
+| `pool` | `TEXT PRIMARY KEY` | The observed pool's id. |
+| `plan` | `TEXT` | The plan name the machine reported, or null. |
+| `windows` | `TEXT NOT NULL` | JSON array of `{ lengthMs, scope, used, resetsAt }`. |
+| `observed_at` | `TEXT NOT NULL` | When the machine observed the snapshot, ISO 8601 UTC with milliseconds. |
+| `reported_at` | `TEXT NOT NULL` | When the hub stored it. |
+| `reported_by` | `TEXT NOT NULL` | The reporting hub key's name, or empty for the owner. |
+| `machine` | `TEXT NOT NULL` | The reporting machine's `x-cota-machine` tag, or empty. |
 
 `route_lists` and `routes` (the routes module, `docs/specs/routes/spec.md`, `apps/hub/src/modules/routes/04-infrastructure/persistence/sqlite`): one row per routed client whose list was ever stored, with its default pool, revision and when it changed, and its routes by position, their columns as the routes spec's "Keeping them" lists them, `PRIMARY KEY (client, position)` and `UNIQUE (client, pattern)` on `routes`, whose `client` references `route_lists`. A change replaces one client's list in one transaction, and writes only when the client's revision is the one it was made from.
 

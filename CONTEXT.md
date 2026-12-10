@@ -55,7 +55,7 @@ Who a request to the hub's API comes from, decided once for the request: the own
 _Avoid_: user, principal, identity, client (a client is a coding tool)
 
 **Hub store**:
-The hub's own file of what changes while it runs and is not the request log: sign-ins, the owner password's hash when the owner chose it in the browser, passkeys' public keys, display names, quota logins, pool hues, routes, reported through and tasks. It holds secrets, so the owner guards and backs it up as they do the configuration's secrets.
+The hub's own file of what changes while it runs and is not the request log: sign-ins, the owner password's hash when the owner chose it in the browser, passkeys' public keys, display names, quota logins, pool hues, reported quota snapshots, routes, reported through and tasks. It holds secrets, so the owner guards and backs it up as they do the configuration's secrets.
 _Avoid_: database, settings, state, cache
 
 **Hub**:
@@ -144,7 +144,7 @@ A pool spent with a key the hub holds, or with none: an API plan, or a local mod
 _Avoid_: API pool, fleet pool
 
 **Observed pool**:
-A subscription the hub only observes: a pool the owner declares in the configuration that the hub never forwards for and holds no login or key for, which only reported requests bill, such as a Google subscription Antigravity is signed in to. No hub key's scope opens it, and no route, default pool, launch, fallback pool, quota reader or quota login names it.
+A subscription the hub only observes: a pool the owner declares in the configuration that the hub never forwards for and holds no login or key for, which only reported requests bill, such as a Google subscription Antigravity is signed in to. No hub key's scope opens it, and no route, default pool, launch, fallback pool, quota reader or quota login names it; a machine may report its quota windows and plan as **reported quota** without giving the hub any login.
 _Avoid_: passive pool, external pool, reported pool (a request is reported, a pool is not), shadow pool, watched pool, subscription pool alone (that is one the hub forwards for)
 
 **Held key**:
@@ -679,8 +679,12 @@ What a quota window's allowance covers: the whole plan, or one thing the provide
 _Avoid_: scope alone outside the quota module (a hub key has a scope), limit type, category
 
 **Window source**:
-Where a quota window's numbers come from: a **quota reading**, or the **quota headers** of the pool's latest answers. A window says its source. A window that neither reports is not shown: Cota never works one out.
+Where a quota window's numbers come from: a **quota reading**, **reported quota** from a machine for an observed pool, or the **quota headers** of the pool's latest answers. A window says its source (`reading`, `reported`, or `headers`). A window that none of them reports is not shown: Cota never works one out.
 _Avoid_: origin, provenance, provider (the provider is who gave the numbers, the source is how the hub got them)
+
+**Reported quota**:
+The latest quota snapshot a machine reported for an observed pool (`POST /api/reported-quota`): its plan name, its windows, and when the machine observed them locally (for Antigravity, from its running local RPC service, never reading any OAuth token). The hub keeps at most one snapshot per observed pool in the hub store, replacing it only when `observedAt` does not move backwards.
+_Avoid_: quota reading (a quota reading is fetched by the hub's own quota reader), quota login (the hub holds no login for an observed pool)
 
 **Quota headers**:
 The headers of a provider's answer that report the pool's quota windows: Anthropic's `anthropic-ratelimit-unified-*`, ChatGPT's `x-codex-*`. The request log keeps them with every request (`rate_limits`), so the hub reads windows from them without a login and without calling anyone.
@@ -850,7 +854,7 @@ _Avoid_: quick open, spotlight, omnibox, search alone (search is the request log
 - **Day** in the archive is a calendar day in UTC. The traffic API's buckets of a day begin at midnight in the time zone the caller gives (`tz`). They never meet: the archive has no time zone.
 - **Archived** is said of a **day** whose manifest is in the archive, and is also a document's status (ADR-0005). In docs' front matter it is the status; everywhere else, the day.
 - **Protocol** is the wire format a pool's provider speaks, and the request log's `protocol` column says how to read a request's items. For a request the hub forwarded they are the same; for an **imported request** the column holds its **source form** (`bifrost-responses`, `bifrost-chat`), and for a **reported request** its **record form** (`antigravity-steps`), which no pool speaks. A pool's protocol is never a source or record form, and the column alone tells the three kinds of request apart.
-- **Source** is a quota window's (a **window source**: a quota reading or the quota headers) and an import's (an **import source**: the prototype's log). Neither is ever source alone outside its module: say window source or import source. What a request reporter reads is a **client record**, never a source, and the title reporter's code keeps its own `TitleSources` port by that name.
+- **Source** is a quota window's (a **window source**: a quota reading, reported quota, or the quota headers) and an import's (an **import source**: the prototype's log). Neither is ever source alone outside its module: say window source or import source. What a request reporter reads is a **client record**, never a source, and the title reporter's code keeps its own `TitleSources` port by that name.
 - **Image** is a picture (a transcript's image part, a model's **image input**) and the container image a deployment runs. The second is always the **hub image**, or ClickHouse's image by that name.
 - **Set aside** is the writer's (a request a declined batch left alone, `docs/specs/request-log/spec.md`); what an import cannot bring over is **not carried**. **Dropped** is also the writer's.
 - **Memory** alone is not a term: the request log is the record, and the **memory skill** is how an agent reads it as its memory. `cota memory` is the CLI's command for that reading.

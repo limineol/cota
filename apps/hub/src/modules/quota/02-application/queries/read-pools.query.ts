@@ -2,6 +2,7 @@ import { Context, DateTime, Effect, HashMap, Layer, Option } from "effect";
 import { ReadQuota } from "#modules/quota/02-application/commands/read-quota.command.ts";
 import { PoolHues } from "#modules/quota/02-application/interfaces/pool-hues.ts";
 import { QuotaLogins } from "#modules/quota/02-application/interfaces/quota-logins.ts";
+import { ReportedQuotas } from "#modules/quota/02-application/interfaces/reported-quotas.ts";
 import * as Plan from "#modules/quota/03-domain/plan.ts";
 import type { PoolHue } from "#modules/quota/03-domain/pool-hue.ts";
 import * as Quota from "#modules/quota/03-domain/quota.ts";
@@ -64,6 +65,7 @@ export const layer = (
   | ReadQuota
   | QuotaLogins
   | PoolHues
+  | ReportedQuotas
   | Refreshes
   | Readings.Readings
 > =>
@@ -74,6 +76,7 @@ export const layer = (
       const readQuota = yield* ReadQuota;
       const quotaLogins = yield* QuotaLogins;
       const poolHues = yield* PoolHues;
+      const reportedQuotas = yield* ReportedQuotas;
       const refreshes = yield* Refreshes;
       const readings = yield* Readings.Readings;
       const ordered = [...HashMap.values(pools)].sort((one, other) =>
@@ -176,6 +179,7 @@ export const layer = (
           );
           const loginAfter = yield* loginsOf();
           const hues = yield* poolHues.all;
+          const reported = yield* reportedQuotas.all;
           const answers: Array<PoolAnswer> = [];
           for (const [index, pool] of ordered.entries()) {
             const quotaLogin = loginAfter(pool);
@@ -183,6 +187,13 @@ export const layer = (
             const reading = Option.isSome(Readers.readerOf(pool, login))
               ? (kept[index] ?? Option.none())
               : Option.none<Readings.Kept>();
+            const reportedQuota =
+              pool.kind === "observed"
+                ? Option.map(
+                    Option.fromNullishOr(reported.get(pool.id)),
+                    ({ windows, plan }) => ({ windows, plan }),
+                  )
+                : Option.none<Sources.QuotaReading>();
             answers.push(
               yield* answerOf(
                 pool,
@@ -191,6 +202,7 @@ export const layer = (
                   reading: Option.flatMap(reading, ({ last }) =>
                     Option.map(last, ({ reading }) => reading),
                   ),
+                  reported: reportedQuota,
                   headers:
                     pool.kind === "observed"
                       ? { windows: [], plan: Option.none() }

@@ -823,6 +823,190 @@ layer(Harness.layer())("the pools group", (it) => {
   );
 
   it.effect(
+    "stores reported quota for an observed pool from any hub key, reflects windows and plan in GET /api/pools, keeps newer observations only, and refuses non-observed, unknown or future reports",
+    () =>
+      Effect.gen(function* () {
+        const clients = { "x-cota-key": Harness.secrets.clientsHubKey };
+        const now = yield* DateTime.now;
+        const observedAt = DateTime.subtract(now, { minutes: 2 });
+        const earlierAt = DateTime.subtract(now, { minutes: 10 });
+        const futureAt = DateTime.add(now, { minutes: 10 });
+        const reset5h = DateTime.add(now, { hours: 3 });
+        const reset7d = DateTime.add(now, { days: 5 });
+
+        const post = (
+          body: unknown,
+          headers: Record<string, string> = clients,
+        ) =>
+          Harness.send("/api/reported-quota", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-cota-machine": "laptop",
+              ...headers,
+            },
+            body: JSON.stringify(body),
+          });
+
+        const first = yield* post({
+          pool: "gemini",
+          plan: "AI Ultra",
+          observedAt: DateTime.formatIso(observedAt),
+          windows: [
+            {
+              lengthMs: 18_000_000,
+              scope: "Gemini",
+              usedPercent: 18,
+              resetsAt: DateTime.formatIso(reset5h),
+            },
+            {
+              lengthMs: 604_800_000,
+              scope: "Claude/GPT",
+              usedPercent: 42,
+              resetsAt: DateTime.formatIso(reset7d),
+            },
+          ],
+        });
+        const firstBody = JSON.parse(yield* Harness.textOf(first));
+
+        const stale = yield* post({
+          pool: "gemini",
+          plan: "AI Pro",
+          observedAt: DateTime.formatIso(earlierAt),
+          windows: [
+            {
+              lengthMs: 18_000_000,
+              scope: "Gemini",
+              usedPercent: 90,
+              resetsAt: DateTime.formatIso(reset5h),
+            },
+          ],
+        });
+        const staleBody = JSON.parse(yield* Harness.textOf(stale));
+
+        const poolsAnswer = yield* asJson(reader);
+        const gemini = poolsAnswer.body.pools.find(
+          (pool: { id: string }) => pool.id === "gemini",
+        );
+
+        const notObserved = yield* Harness.problemOf(
+          yield* post({
+            pool: "claude",
+            plan: null,
+            observedAt: DateTime.formatIso(observedAt),
+            windows: [],
+          }),
+        );
+
+        const unknown = yield* Harness.problemOf(
+          yield* post({
+            pool: "missing",
+            plan: null,
+            observedAt: DateTime.formatIso(observedAt),
+            windows: [],
+          }),
+        );
+
+        const tooFarAhead = yield* Harness.problemOf(
+          yield* post({
+            pool: "gemini",
+            plan: null,
+            observedAt: DateTime.formatIso(futureAt),
+            windows: [],
+          }),
+        );
+
+        expect({
+          first: { status: first.status, body: firstBody },
+          stale: { status: stale.status, body: staleBody },
+          gemini: {
+            plan: gemini.plan,
+            observedAt: gemini.observedAt,
+            windows: gemini.windows.map(
+              (window: {
+                lengthMs: number;
+                scope: string | null;
+                source: string;
+                usedPercent: number;
+                standing: { pace: string } | null;
+              }) => ({
+                lengthMs: window.lengthMs,
+                scope: window.scope,
+                source: window.source,
+                usedPercent: window.usedPercent,
+                hasStanding: window.standing !== null,
+              }),
+            ),
+          },
+          notObserved,
+          unknown,
+          tooFarAhead,
+        }).toEqual({
+          first: {
+            status: 200,
+            body: { pool: "gemini", kept: true, windows: 2 },
+          },
+          stale: {
+            status: 200,
+            body: { pool: "gemini", kept: false, windows: 1 },
+          },
+          gemini: {
+            plan: "AI Ultra",
+            observedAt: DateTime.formatIso(observedAt),
+            windows: [
+              {
+                lengthMs: 604_800_000,
+                scope: "Claude/GPT",
+                source: "reported",
+                usedPercent: 42,
+                hasStanding: true,
+              },
+              {
+                lengthMs: 18_000_000,
+                scope: "Gemini",
+                source: "reported",
+                usedPercent: 18,
+                hasStanding: true,
+              },
+            ],
+          },
+          notObserved: {
+            status: 400,
+            contentType: "application/problem+json",
+            body: {
+              type: "urn:cota:pool-not-observed",
+              status: 400,
+              title: "That pool is not an observed pool.",
+              detail:
+                'The pool "claude" is not observed: quota reports name an observed pool only.',
+            },
+          },
+          unknown: {
+            status: 404,
+            contentType: "application/problem+json",
+            body: {
+              type: "urn:cota:no-such-pool",
+              status: 404,
+              title: "The hub has no such pool.",
+              detail: 'The hub has no pool "missing".',
+            },
+          },
+          tooFarAhead: {
+            status: 400,
+            contentType: "application/problem+json",
+            body: {
+              type: "urn:cota:reported-quota-refused",
+              status: 400,
+              title: "The quota report was not stored.",
+              detail:
+                "observedAt is more than 5 minutes ahead of the hub's clock.",
+            },
+          },
+        });
+      }),
+  );
+
+  it.effect(
     "answers 503 when the request log cannot be read, saying so without what ClickHouse said",
     () =>
       Effect.gen(function* () {

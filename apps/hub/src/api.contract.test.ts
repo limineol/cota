@@ -27,6 +27,7 @@ const access: Readonly<Record<string, Access>> = {
   "GET /api/machine": "any-hub-key",
   "GET /api/route": "any-hub-key",
   "POST /api/reported-requests": "any-hub-key",
+  "POST /api/reported-quota": "any-hub-key",
   "GET /api/me": "reader",
   "GET /api/overview": "reader",
   "GET /api/series": "reader",
