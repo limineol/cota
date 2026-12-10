@@ -1052,8 +1052,14 @@ const doneOffered =
   "V51: done is offered exactly for a task still open that has something to finish and nothing left: no open subtask and no unticked todo";
 const poolsInOrder =
   "V47: the pools are each shown once, by usage or by usage since the request log began, most first, then by the name shown ignoring case, then by id, or by name and id alone whatever their usage, and pools equal in all of these keep the order given";
+const setPoolHue = `${quotaModule}/02-application/commands/set-pool-hue.command.ts`;
+const removePoolHue = `${quotaModule}/02-application/commands/remove-pool-hue.command.ts`;
+const poolHuesHeld =
+  "after any sequence of sets and removals, every configured pool holds the hue last set or none when removed, and unknown pools are refused with nothing stored, in memory and in SQLite";
 const huesInOrder =
-  "V18: pools take the hues in the order given, one each, and a pool beyond the set is neutral";
+  "V18: pools with no chosen hue and no signature provider take the numbered hues in order, one each, and pools beyond the set are neutral";
+const huesByOwnerAndProvider =
+  "V18: an owner-chosen hue always wins, unassigned pools take their provider's unclaimed signature hue first and then remaining numbered hues without colliding, and overflow is neutral";
 const dashboardRoutes =
   "apps/hub/src/modules/dashboard/01-presentation/dashboard.routes.ts";
 const insideTheFolder =
@@ -5574,9 +5580,47 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     name: "pools beyond the set take the hues again",
     law: "V18",
     file: hues,
-    find: 'hues[index] ?? "neutral"',
-    replace: 'hues[index % hues.length] ?? "neutral"',
+    find: 'remaining[cursor] ?? "neutral"',
+    replace: 'remaining[cursor % remaining.length] ?? "neutral"',
     killedBy: huesInOrder,
+  },
+  {
+    name: "pool hues ignore the owner's chosen hue",
+    law: "V18",
+    file: hues,
+    find: "chosen: resolveChosen(pool.hue),",
+    replace: "chosen: null,",
+    killedBy: huesByOwnerAndProvider,
+  },
+  {
+    name: "pool hues ignore provider signature hues",
+    law: "V18",
+    file: hues,
+    find: "signatureHues.get(provider) ?? null",
+    replace: "null",
+    killedBy: huesByOwnerAndProvider,
+  },
+  {
+    name: "an owner-chosen hue is not claimed, letting automatic picks collide with it",
+    law: "V18",
+    file: hues,
+    find: 'if (entry.chosen !== "neutral") used.add(entry.chosen);',
+    replace: 'if (entry.chosen === "neutral") used.add(entry.chosen);',
+    killedBy: huesByOwnerAndProvider,
+  },
+  {
+    name: "setting a pool hue accepts an unconfigured pool",
+    file: setPoolHue,
+    find: "if (!HashMap.has(pools, id)) {",
+    replace: "if (false && !HashMap.has(pools, id)) {",
+    killedBy: poolHuesHeld,
+  },
+  {
+    name: "removing an unset pool hue succeeds instead of failing with NoPoolHue",
+    file: removePoolHue,
+    find: "if (!(yield* store.remove(id))) {",
+    replace: "if (false && !(yield* store.remove(id))) {",
+    killedBy: poolHuesHeld,
   },
   {
     name: "marking drops what follows the last marked word",

@@ -5,12 +5,14 @@ const logos: ReadonlyMap<string, Logo> = new Map([
   ["anthropic", "claude"],
   ["chatgpt", "openai"],
   ["openai", "openai"],
+  ["google", "antigravity"],
+  ["antigravity", "antigravity"],
   ["zai", "zai"],
   ["opencode", "opencode"],
   ["opencode-go", "opencode"],
   ["lmstudio", "lmstudio"],
 ]);
 
-/** The logo a pool's mark draws for its provider, or `null` for a provider with none, whose pools keep their initial. */
+/** The logo a pool's mark draws for its provider, or `null` for a provider with none, whose pools take the default computer icon. */
 export const logoOf = (provider: string): Logo | null =>
   logos.get(provider) ?? null;

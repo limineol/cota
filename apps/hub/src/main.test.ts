@@ -90,6 +90,7 @@ describe("main", () => {
           ["migrations"],
           ["owner_password"],
           ["passkeys"],
+          ["pool_hues"],
           ["quota_logins"],
           ["reported_through"],
           ["route_lists"],

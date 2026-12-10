@@ -143,6 +143,10 @@
   --hue: var(--pool-8);
 }
 
+@utility hue-ink {
+  --hue: var(--pool-ink);
+}
+
 @utility hue-neutral {
   --hue: var(--pool-neutral);
 }

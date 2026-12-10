@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { type Hue, tintClass } from "#lib/hue.ts";
 import { cn } from "#lib/utils.ts";
+import { Monitor } from "./icons.tsx";
 
 const sizes = {
   sm: "size-3.5",
@@ -9,12 +10,13 @@ const sizes = {
 };
 
 /**
- * A pool's mark in its hue: the glyph given, drawn in `currentColor`, or the
- * pool's initial in a rounded square. Decorative unless it has a `label`.
+ * A pool's mark in its hue: the glyph given, drawn in `currentColor`, or a
+ * computer monitor icon when the pool has no provider logo. Decorative unless
+ * it has a `label`.
  */
 function PoolMark(props: {
   hue: Hue;
-  name: string;
+  name?: string;
   glyph?: JSX.Element;
   label?: string;
   size?: keyof typeof sizes;
@@ -33,29 +35,7 @@ function PoolMark(props: {
         props.class,
       )}
     >
-      {props.glyph ?? (
-        <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
-          <rect
-            x="0.75"
-            y="0.75"
-            width="14.5"
-            height="14.5"
-            rx="4"
-            fill="none"
-            stroke="currentColor"
-            stroke-width={1.5}
-          />
-          <text
-            x="8"
-            y="11.6"
-            text-anchor="middle"
-            font-size="9.5"
-            font-weight={700}
-          >
-            {Array.from(props.name.trim())[0]?.toUpperCase() ?? ""}
-          </text>
-        </svg>
-      )}
+      {props.glyph ?? <Monitor />}
     </span>
   );
 }

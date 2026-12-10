@@ -170,9 +170,7 @@ function OverviewPage() {
   };
 
   const list = () => pools.data?.pools;
-  const hues = createMemo(() =>
-    poolHues((list() ?? []).map((pool) => pool.id)),
-  );
+  const hues = createMemo(() => poolHues(list() ?? []));
   const providers = createMemo(
     () => new Map((list() ?? []).map((pool) => [pool.id, pool.provider])),
   );

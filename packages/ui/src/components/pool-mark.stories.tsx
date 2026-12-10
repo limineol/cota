@@ -22,6 +22,7 @@ const pools: ReadonlyArray<{ hue: Hue; name: string }> = [
   { hue: 6, name: "zai" },
   { hue: 7, name: "opencode" },
   { hue: 8, name: "tower" },
+  { hue: "ink", name: "codex" },
   { hue: "neutral", name: "lab" },
 ];
 
@@ -31,7 +32,7 @@ const ring = () => (
   </svg>
 );
 
-export const Initial: Story = {};
+export const DefaultComputer: Story = {};
 
 export const EveryHue: Story = {
   render: () => (

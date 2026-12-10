@@ -5,6 +5,7 @@ import * as ReadQuota from "#modules/quota/02-application/commands/read-quota.co
 import * as RefreshQuotaLogin from "#modules/quota/02-application/commands/refresh-quota-login.command.ts";
 import * as Readings from "#modules/quota/03-domain/readings.ts";
 import * as Refreshes from "#modules/quota/03-domain/refreshes.ts";
+import * as InMemoryPoolHues from "#modules/quota/05-tests/fakes/in-memory-pool-hues.ts";
 import * as InMemoryQuotaLogins from "#modules/quota/05-tests/fakes/in-memory-quota-logins.ts";
 import * as ScriptedQuotaReader from "#modules/quota/05-tests/fakes/scripted-quota-reader.ts";
 import * as ScriptedTokenEndpoints from "#modules/quota/05-tests/fakes/scripted-token-endpoints.ts";
@@ -63,6 +64,7 @@ layer(
       slowReading,
       ScriptedTokenEndpoints.layer(),
       InMemoryQuotaLogins.layer,
+      InMemoryPoolHues.layer,
       Readings.layer,
       Refreshes.layer,
     ]),

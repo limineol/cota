@@ -7,6 +7,7 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 import { Instant } from "#modules/quota/03-domain/instant.ts";
+import { PoolHue } from "#modules/quota/03-domain/pool-hue.ts";
 import { Percentage, WindowSource } from "#modules/quota/03-domain/quota.ts";
 import {
   AccountId,
@@ -40,6 +41,15 @@ export class NoQuotaLoginProblem extends HttpApiError.Problem<NoQuotaLoginProble
     type: "urn:cota:no-quota-login",
     status: 404,
     title: "The pool has no quota login.",
+  },
+) {}
+
+export class NoPoolHueProblem extends HttpApiError.Problem<NoPoolHueProblem>()(
+  "NoPoolHueProblem",
+  {
+    type: "urn:cota:no-pool-hue",
+    status: 404,
+    title: "The pool has no chosen hue.",
   },
 ) {}
 
@@ -105,6 +115,7 @@ export const Pool = Schema.Struct({
   kind: Schema.Literals(["subscription", "keyed", "observed"]),
   protocol: Schema.NullOr(ProtocolName),
   provider: Schema.String,
+  hue: Schema.NullOr(PoolHue),
   plan: Schema.NullOr(Schema.String),
   windows: Schema.Array(Window),
   observedAt: Schema.NullOr(Time),
@@ -154,9 +165,22 @@ const forget = HttpApiEndpoint.delete("forget", "/pools/:pool/quota-login", {
   error: [NoSuchPoolProblem, NoQuotaLoginProblem, HubStoreProblem],
 }).annotateMerge(mayCall("owner"));
 
-/** Every pool of the configuration with its quota windows, and its quota login (`docs/specs/api/spec.md`, Pools). */
+const setHue = HttpApiEndpoint.put("setHue", "/pools/:pool/hue", {
+  params,
+  payload: Schema.Struct({ hue: PoolHue }),
+  success: Schema.Struct({ pool: Schema.String, hue: PoolHue }),
+  error: [NoSuchPoolProblem, HubStoreProblem],
+}).annotateMerge(mayCall("owner"));
+
+const removeHue = HttpApiEndpoint.delete("removeHue", "/pools/:pool/hue", {
+  params,
+  success: HttpApiSchema.NoContent,
+  error: [NoSuchPoolProblem, NoPoolHueProblem, HubStoreProblem],
+}).annotateMerge(mayCall("owner"));
+
+/** Every pool of the configuration with its quota windows, its hue and its quota login (`docs/specs/api/spec.md`, Pools). */
 export const group = HttpApiGroup.make("pools")
-  .add(list, give, forget)
+  .add(list, give, forget, setHue, removeHue)
   .middleware(CallerMiddleware)
   .middleware(JsonBody)
   .middleware(HttpApiMiddleware.ProblemDetails)

@@ -213,7 +213,7 @@ function RoutesPanel(props: {
     lists.data?.clients.find((list) => list.client === props.client),
   );
   const all = () => pools.data?.pools;
-  const hues = createMemo(() => poolHues((all() ?? []).map((pool) => pool.id)));
+  const hues = createMemo(() => poolHues(all() ?? []));
 
   const markOf = (id: string): JSX.Element => {
     const pool = all()?.find((each) => each.id === id);

@@ -7,9 +7,12 @@ import * as GiveQuotaLogin from "#modules/quota/02-application/commands/give-quo
 import * as KeepQuotaLoginsAlive from "#modules/quota/02-application/commands/keep-quota-logins-alive.command.ts";
 import * as ReadQuota from "#modules/quota/02-application/commands/read-quota.command.ts";
 import * as RefreshQuotaLogin from "#modules/quota/02-application/commands/refresh-quota-login.command.ts";
+import * as RemovePoolHue from "#modules/quota/02-application/commands/remove-pool-hue.command.ts";
+import * as SetPoolHue from "#modules/quota/02-application/commands/set-pool-hue.command.ts";
 import * as ReadPools from "#modules/quota/02-application/queries/read-pools.query.ts";
 import * as Readings from "#modules/quota/03-domain/readings.ts";
 import * as Refreshes from "#modules/quota/03-domain/refreshes.ts";
+import * as SqlitePoolHues from "#modules/quota/04-infrastructure/persistence/sqlite/sqlite-pool-hues.ts";
 import * as SqliteQuotaLogins from "#modules/quota/04-infrastructure/persistence/sqlite/sqlite-quota-logins.ts";
 import * as QuotaReaders from "#modules/quota/04-infrastructure/readers/readers.ts";
 import * as TokenEndpoints from "#modules/quota/04-infrastructure/token-endpoints/token-endpoints.ts";
@@ -28,7 +31,7 @@ export interface Options {
 }
 
 /** The quota module's tables in the hub store. */
-export const steps = SqliteQuotaLogins.steps;
+export const steps = [...SqliteQuotaLogins.steps, ...SqlitePoolHues.steps];
 
 /** The keep-alive: a check when the hub starts and every hour after it, on the clock (G8). */
 const keepAlive = Layer.effectDiscard(
@@ -54,6 +57,8 @@ export const overPorts = (pools: HashMap.HashMap<PoolId, Pool.Pool>) => {
     ReadPools.layer(pools),
     GiveQuotaLogin.layer(pools),
     ForgetQuotaLogin.layer(pools),
+    SetPoolHue.layer(pools),
+    RemovePoolHue.layer(pools),
     keepAlive.pipe(Layer.provideMerge(KeepQuotaLoginsAlive.layer(pools))),
   ).pipe(Layer.provideMerge(read));
 };
@@ -67,6 +72,7 @@ export const layer = (options: Options) =>
   overPorts(options.pools).pipe(
     Layer.provide([
       SqliteQuotaLogins.layer,
+      SqlitePoolHues.layer,
       QuotaReaders.layer(options.endpoints?.usage),
       TokenEndpoints.layer(options.endpoints?.tokens),
     ]),

@@ -2,6 +2,8 @@ import { Duration, Effect, Option, Schema } from "effect";
 import type { HttpApiBuilder } from "effect/http-api";
 import { ForgetQuotaLogin } from "#modules/quota/02-application/commands/forget-quota-login.command.ts";
 import { GiveQuotaLogin } from "#modules/quota/02-application/commands/give-quota-login.command.ts";
+import { RemovePoolHue } from "#modules/quota/02-application/commands/remove-pool-hue.command.ts";
+import { SetPoolHue } from "#modules/quota/02-application/commands/set-pool-hue.command.ts";
 import {
   type PoolAnswer,
   ReadPools,
@@ -161,6 +163,7 @@ const poolOf = (answer: PoolAnswer): typeof PoolsApi.Pool.Type => ({
   kind: answer.pool.kind,
   protocol: answer.pool.kind === "observed" ? null : answer.pool.protocol,
   provider: answer.pool.provider,
+  hue: Option.getOrNull(answer.hue),
   plan: Option.getOrNull(answer.plan),
   windows: answer.windows.map(windowOf),
   observedAt: Option.getOrNull(answer.observedAt),
@@ -179,6 +182,8 @@ export const build = (
     const readPools = yield* ReadPools;
     const giveQuotaLogin = yield* GiveQuotaLogin;
     const forgetQuotaLogin = yield* ForgetQuotaLogin;
+    const setPoolHue = yield* SetPoolHue;
+    const removePoolHue = yield* RemovePoolHue;
 
     return handlers
       .handle("list", () =>
@@ -214,6 +219,34 @@ export const build = (
               Effect.fail(
                 new PoolsApi.NoQuotaLoginProblem({
                   detail: `The pool ${JSON.stringify(pool)} has no quota login.`,
+                }),
+              ),
+            HubStoreUnavailable: hubStoreProblem,
+          }),
+        ),
+      )
+      .handle("setHue", ({ params, payload }) =>
+        poolIdOf(params.pool).pipe(
+          Effect.flatMap((pool) =>
+            setPoolHue
+              .execute(pool, payload.hue)
+              .pipe(Effect.map((hue) => ({ pool, hue }))),
+          ),
+          Effect.catchTags({
+            NoSuchPool: noSuchPool,
+            HubStoreUnavailable: hubStoreProblem,
+          }),
+        ),
+      )
+      .handle("removeHue", ({ params }) =>
+        poolIdOf(params.pool).pipe(
+          Effect.flatMap(removePoolHue.execute),
+          Effect.catchTags({
+            NoSuchPool: noSuchPool,
+            NoPoolHue: ({ pool }) =>
+              Effect.fail(
+                new PoolsApi.NoPoolHueProblem({
+                  detail: `The pool ${JSON.stringify(pool)} has no chosen hue.`,
                 }),
               ),
             HubStoreUnavailable: hubStoreProblem,

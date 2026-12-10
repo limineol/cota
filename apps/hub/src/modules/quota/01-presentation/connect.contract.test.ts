@@ -995,6 +995,7 @@ layer(Harness.layer())("the connect script, against a whole hub", (it) => {
     kind: "subscription",
     protocol: "anthropic-messages",
     provider: "anthropic",
+    hue: null,
     plan: null,
     windows: [],
     observedAt: null,

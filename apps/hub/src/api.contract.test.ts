@@ -73,6 +73,8 @@ const access: Readonly<Record<string, Access>> = {
   "DELETE /api/display-names/{kind}/{key}": "owner",
   "PUT /api/pools/{pool}/quota-login": "owner",
   "DELETE /api/pools/{pool}/quota-login": "owner",
+  "PUT /api/pools/{pool}/hue": "owner",
+  "DELETE /api/pools/{pool}/hue": "owner",
   "PUT /api/routes/{client}": "owner",
   "DELETE /api/tasks/{number}": "owner",
 };

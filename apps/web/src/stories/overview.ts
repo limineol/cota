@@ -103,6 +103,7 @@ const personal = {
   kind: "subscription",
   protocol: "anthropic-messages",
   provider: "anthropic",
+  hue: null,
   plan: "Max 20x",
   windows: [
     quotaWindow({ length: fiveHours, used: 41, elapsed: 0.42 }),
@@ -119,6 +120,7 @@ const work = {
   kind: "subscription",
   protocol: "anthropic-messages",
   provider: "anthropic",
+  hue: null,
   plan: "Pro",
   windows: [
     quotaWindow({
@@ -139,6 +141,7 @@ const codex = {
   kind: "subscription",
   protocol: "chatgpt-codex",
   provider: "openai",
+  hue: null,
   plan: "Plus",
   windows: [
     quotaWindow({ length: fiveHours, used: 100, elapsed: 0.82 }),
@@ -154,6 +157,7 @@ const acmeShop = {
   kind: "subscription",
   protocol: "anthropic-messages",
   provider: "anthropic",
+  hue: null,
   plan: "Max 5x",
   windows: [
     quotaWindow({
@@ -183,6 +187,7 @@ const zai = {
   kind: "keyed",
   protocol: "openai-chat",
   provider: "zai",
+  hue: null,
   plan: "Lite",
   windows: [
     quotaWindow({ length: fiveHours, used: 8, elapsed: 0.15 }),
@@ -200,6 +205,7 @@ const opencode = {
   kind: "keyed",
   protocol: "openai-chat",
   provider: "opencode",
+  hue: null,
   plan: null,
   windows: [],
   observedAt: null,
@@ -212,6 +218,7 @@ const local = {
   kind: "keyed",
   protocol: "openai-chat",
   provider: "ollama",
+  hue: null,
   plan: null,
   windows: [],
   observedAt: null,
@@ -224,6 +231,7 @@ const spare = {
   kind: "subscription",
   protocol: "anthropic-messages",
   provider: "anthropic",
+  hue: null,
   plan: null,
   windows: [],
   observedAt: null,
@@ -244,6 +252,7 @@ const gemini = {
   kind: "observed",
   protocol: null,
   provider: "google",
+  hue: null,
   plan: null,
   windows: [],
   observedAt: null,
