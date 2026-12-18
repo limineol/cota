@@ -163,7 +163,10 @@ describe("the system's scheduler", () => {
           const bytes = readFileSync(kept);
           expect([...bytes.subarray(0, 2)]).toEqual([0xff, 0xfe]);
           expect(bytes.toString("utf16le")).toContain(
-            "<Command>C:\\Users\\me\\cota.exe</Command>",
+            "<Command>%SystemRoot%\\System32\\conhost.exe</Command>",
+          );
+          expect(bytes.toString("utf16le")).toContain(
+            "<Arguments>--headless &quot;C:\\Users\\me\\cota.exe&quot; titles report</Arguments>",
           );
           expect(yield* scheduler.installed(schedule)).toBe("as given");
           expect(yield* scheduler.remove(schedule)).toBe(true);
@@ -257,5 +260,30 @@ describe("the schedule's definitions", () => {
         "",
       ].join("\n"),
     });
+  });
+
+  it("on Windows runs the scheduled reporter through conhost.exe --headless with the program path quoted", () => {
+    const winPaths = Result.getOrThrow(
+      Paths.pathsOf("win32", {
+        APPDATA: "C:\\Users\\me\\AppData\\Roaming",
+        LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local",
+      }),
+    );
+    const task = Result.getOrThrow(
+      Schedule.scheduleOf(
+        "requests",
+        "win32",
+        {},
+        "C:\\Program Files\\a & b\\cota.exe",
+        winPaths,
+      ),
+    );
+    const text = Schedule.definitionsOf(task)[0]?.text ?? "";
+    expect(text).toContain(
+      "      <Command>%SystemRoot%\\System32\\conhost.exe</Command>\r\n",
+    );
+    expect(text).toContain(
+      "      <Arguments>--headless &quot;C:\\Program Files\\a &amp; b\\cota.exe&quot; requests report</Arguments>\r\n",
+    );
   });
 });

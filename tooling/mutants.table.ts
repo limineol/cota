@@ -7569,6 +7569,15 @@ export const layer = (policy: Admission.Policy) =>
     killedBy: j9,
   },
   {
+    name: "a Windows scheduled task runs cota directly instead of through conhost.exe --headless",
+    file: cliSchedule,
+    find: '    "      <Command>%SystemRoot%\\\\System32\\\\conhost.exe</Command>",\n    `      <Arguments>--headless ${xml(windowsQuoted(program))} ${reporter} report</Arguments>`,',
+    replace:
+      "    `      <Command>${xml(program)}</Command>`,\n    `      <Arguments>${reporter} report</Arguments>`,",
+    killedBy:
+      "on Windows runs the scheduled reporter through conhost.exe --headless with the program path quoted",
+  },
+  {
     name: "an install eval with no criterion read passes",
     law: "E1",
     file: installCriteria,
