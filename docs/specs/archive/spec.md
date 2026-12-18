@@ -2,8 +2,8 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-11-19
-review_by: 2027-02-18
+last_verified: 2026-12-18
+review_by: 2027-03-18
 supersedes: []
 code:
   - apps/hub/src/main.ts
@@ -160,7 +160,7 @@ directory = "/var/lib/cota/archive"
 **Archiving a day**, in order, in one ClickHouse HTTP session (a new random `session_id`, `session_timeout` 60 seconds) so that its temporary tables are seen by nothing else and go with it:
 
 1. **Export.** For each table, in the load order, send `SELECT * FROM <table> WHERE <its time in the day> FORMAT JSONEachRow` (for `items`, its rows of the day as Values gives them) with `Accept-Encoding: zstd` and the settings `enable_http_compression = 1`, `output_format_compression_level = 9`, `output_format_json_quote_64bit_integers = 1`, `output_format_json_quote_decimals = 1`, `output_format_decimal_trailing_zeros = 1`, `date_time_output_format = 'iso'`, `readonly = 1`, `max_execution_time = 600` and `cancel_http_readonly_queries_on_client_close = 1`. Write the answer's bytes as they arrive, undecoded (the HTTP client is told not to decompress: Bun's `fetch` option `decompress: false`), to `<day>/<table>.jsonl.zst.partial`, counting them and feeding them to a SHA-256. An empty answer (no bytes) means no rows, and leaves no file. An answer with bytes but without `Content-Encoding: zstd`, an answer that is not 200, or one that ends before ClickHouse finished it, fails the day.
-2. **Load.** For each table with a file: `DROP TEMPORARY TABLE IF EXISTS archive_<table>`, so that a table the session still holds from a statement it abandoned cannot fail the load, then `CREATE TEMPORARY TABLE archive_<table> ENGINE = MergeTree ORDER BY tuple() EMPTY AS SELECT * FROM <table>`, then post the file, read from the disk as a stream, to `INSERT INTO archive_<table> FORMAT JSONEachRow` with `Content-Encoding: zstd` and the settings `async_insert = 0`, `date_time_input_format = 'best_effort'`, `input_format_skip_unknown_fields = 0` and `input_format_parallel_parsing = 0`. Each `archive_<table>` is dropped once the run has what it loaded it for (its count, checksum and fingerprint here; the count of its rows the log does not hold, for a day that changed), whether that succeeded or failed.
+2. **Load.** For each table with a file: `DROP TEMPORARY TABLE IF EXISTS archive_<table>`, so that a table the session still holds from a statement it abandoned cannot fail the load, then `CREATE TEMPORARY TABLE archive_<table> ENGINE = MergeTree ORDER BY tuple() EMPTY AS SELECT * FROM <table>`, then post the file, read from the disk as a stream, to `INSERT INTO archive_<table> FORMAT JSONEachRow` with `Content-Encoding: zstd` and the settings `async_insert = 0`, `date_time_input_format = 'best_effort'`, `input_format_skip_unknown_fields = 0`, `input_format_parallel_parsing = 0` and `max_insert_block_size_bytes = 67108864` (64 MiB, so a day whose string columns total more than ClickHouse's 1 GiB per-block JSON string limit loads in bounded blocks instead of failing `TOO_LARGE_STRING_SIZE`). Each `archive_<table>` is dropped once the run has what it loaded it for (its count, checksum and fingerprint here; the count of its rows the log does not hold, for a day that changed), whether that succeeded or failed.
 3. **Verify.** For each table, the count, checksum and fingerprint of `archive_<table>` (none, `0` and `0` without a file) and the count and checksum of the log's rows of the table and day. The day is verified when, for every table, the counts are equal and the checksums are equal. Otherwise it fails.
 4. **Name the files.** Rename each `.partial` file to its final name.
 5. **Write the manifest** to `manifest.json.partial`, from the verified counts, checksums and fingerprints, the files' bytes and SHA-256, and what step 2 of the run read, and rename it to `manifest.json`, replacing the earlier manifest of the day if there was one. This rename is the step that archives the day.

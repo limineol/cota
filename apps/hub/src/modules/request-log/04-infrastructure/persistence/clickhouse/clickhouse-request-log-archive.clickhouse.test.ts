@@ -1,6 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
+import * as zlib from "node:zlib";
 import { describe, expect, it } from "@effect/vitest";
 import {
   Arbitrary,
@@ -147,6 +148,62 @@ describe("the request log's archive in ClickHouse", () => {
         ),
       ),
     60_000,
+  );
+
+  it.live(
+    "loads an items file whose content exceeds ClickHouse's 1 GiB per-block JSON string limit",
+    () =>
+      Effect.gen(function* () {
+        const archive = yield* RequestLogArchive;
+        yield* archive.prepare;
+        const session = yield* archive.session;
+        const rows = 1100;
+        const payload = "a".repeat(1024 * 1024);
+        const compressed = yield* Effect.promise(
+          () =>
+            new Promise<Uint8Array>((resolve, reject) => {
+              const zstd = zlib.createZstdCompress({
+                params: { [zlib.constants.ZSTD_c_compressionLevel]: 1 },
+              });
+              const out: Array<Buffer> = [];
+              zstd.on("data", (chunk: Buffer) => out.push(chunk));
+              zstd.on("end", () => resolve(Buffer.concat(out)));
+              zstd.on("error", reject);
+              for (let i = 0; i < rows; i++) {
+                zstd.write(
+                  `${JSON.stringify({
+                    session: "s-large",
+                    digest: String(i + 1),
+                    protocol: "anthropic-messages",
+                    first_seen: "2026-11-10T12:00:00.000Z",
+                    request_id: "019a3c5e-2f10-7b44-8c9d-6e1f0a2b3c4d",
+                    part: "input",
+                    position: i,
+                    type: "tool_result",
+                    role: "user",
+                    content: payload,
+                    text: "",
+                  })}\n`,
+                );
+              }
+              zstd.end();
+            }),
+        );
+
+        const measure = yield* session.load(
+          "items",
+          Stream.fromIterable([compressed]),
+        );
+        expect(measure.rows).toBe(rows);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          ClickHouseRequestLogArchive.layer.pipe(
+            Layer.provideMerge(Scratch.layer),
+          ),
+        ),
+      ),
+    120_000,
   );
 });
 

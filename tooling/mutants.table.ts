@@ -909,6 +909,8 @@ const stalledExportEnds =
   "an export that sends some bytes and then nothing fails 11 minutes after it began";
 const leftoverReplaced =
   "a day's export loads back to its count and checksum, its fingerprint is the summary's, and the session's tables behave as the archiver assumes";
+const largeItemsLoaded =
+  "loads an items file whose content exceeds ClickHouse's 1 GiB per-block JSON string limit";
 const exportBreaksOff =
   "B2: an export that breaks off after its first bytes fails its stream, and never ends as a short file";
 const nothingWrittenOverClickHouse =
@@ -5337,6 +5339,13 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     find: '  max_execution_time: "600",\n  min_insert_block_size_rows: "65536",',
     replace: '  min_insert_block_size_rows: "65536",',
     killedBy: insertWaitedOn,
+  },
+  {
+    name: "a load does not cap its insert block size in bytes",
+    file: archive,
+    find: '  input_format_parallel_parsing: "0",\n  max_insert_block_size_bytes: String(64 * 1024 * 1024),',
+    replace: '  input_format_parallel_parsing: "0",',
+    killedBy: largeItemsLoaded,
   },
   {
     name: "a load fails on a temporary table its session still holds",
