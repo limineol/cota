@@ -2,8 +2,8 @@
 status: active
 scope: apps/cli
 owner: limineol
-last_verified: 2026-11-23
-review_by: 2027-02-23
+last_verified: 2026-12-18
+review_by: 2027-03-18
 supersedes: []
 code:
   - apps/cli/src/03-domain/titles.ts
@@ -52,7 +52,7 @@ Installs the schedule of ADR-0022, replacing one already there only when it diff
 | --- | --- | --- |
 | macOS | `~/Library/LaunchAgents/cota.titles.plist`: `StartInterval` 30, `RunAtLoad`, `ProcessType` `Background` | `launchctl bootstrap gui/<uid>`, after `launchctl bootout` of one loaded |
 | Linux | `$XDG_CONFIG_HOME/systemd/user/cota-titles.service` (a `oneshot`) and `cota-titles.timer` (`OnActiveSec` and `OnUnitActiveSec` 30 seconds) | `systemctl --user daemon-reload`, `enable` and `restart` of the timer |
-| Windows | the task `cota titles`, whose definition is kept as `titles-task.xml` in the state's directory: two time triggers half a minute apart, each repeating every minute, Task Scheduler's least interval, `IgnoreNew` for a run still going | `schtasks /Create /XML … /F` |
+| Windows | the task `cota titles`, whose definition is kept as `titles-task.xml` in the state's directory: two time triggers half a minute apart, each repeating every minute, Task Scheduler's least interval, `IgnoreNew` for a run still going, launched through `%SystemRoot%\System32\conhost.exe --headless` so no console window flashes on each run | `schtasks /Create /XML … /F` |
 
 It is installed as given when its definition's files hold what it would write and the scheduler has it loaded (`launchctl print`, `systemctl --user is-enabled` and `is-active`, `schtasks /Query`). Linux without a systemd user session (a container, WSL without systemd) has no scheduler `cota` can use: `cota titles schedule` says so, with the line that runs the reporter every minute from cron, and exits 1; a join says the same and goes on; `--remove` has nothing to remove. Joining schedules it and runs the reporter once (the CLI spec's Joining, step 7), so that doctor, which ends the join, sees a run; leaving removes it first of the machine's files, after the request reporter's schedule. The request reporter's schedule is built the same way, by the same command (`ScheduleReporter`), under names of its own (`docs/specs/request-reporter/spec.md`).
 

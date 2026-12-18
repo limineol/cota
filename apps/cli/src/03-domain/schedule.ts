@@ -151,11 +151,17 @@ const timerOf = (reporter: Reporter) =>
     "",
   ].join("\n");
 
+/** An argument for a Windows command line, quoted as CommandLineToArgvW parses it. */
+const windowsQuoted = (text: string) =>
+  `"${text.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`;
+
 /**
  * Task Scheduler's least interval is a minute, so the task has two triggers
  * half a minute apart, each repeating every minute; each run reports once.
  * The start is fixed, so that the definition is the same each time it is
- * written.
+ * written. Launching through `conhost.exe --headless` (a GUI-subsystem host)
+ * keeps Task Scheduler from flashing a console window on each run, since
+ * `<Hidden>true</Hidden>` only hides the task in the Task Scheduler UI.
  */
 const taskOf = (reporter: Reporter, program: string): string => {
   const trigger = (start: string) => [
@@ -194,8 +200,8 @@ const taskOf = (reporter: Reporter, program: string): string => {
     "  </Settings>",
     '  <Actions Context="Author">',
     "    <Exec>",
-    `      <Command>${xml(program)}</Command>`,
-    `      <Arguments>${reporter} report</Arguments>`,
+    "      <Command>%SystemRoot%\\System32\\conhost.exe</Command>",
+    `      <Arguments>--headless ${xml(windowsQuoted(program))} ${reporter} report</Arguments>`,
     "    </Exec>",
     "  </Actions>",
     "</Task>",
