@@ -83,11 +83,14 @@ const exportSettings: ClickHouse.Settings = {
   cancel_http_readonly_queries_on_client_close: "1",
 };
 
+// ClickHouse buffers a whole JSONEachRow insert into one block unless capped in
+// bytes; days whose items.content exceeds 1 GiB otherwise fail TOO_LARGE_STRING_SIZE.
 const loadSettings: ClickHouse.Settings = {
   async_insert: "0",
   date_time_input_format: "best_effort",
   input_format_skip_unknown_fields: "0",
   input_format_parallel_parsing: "0",
+  max_insert_block_size_bytes: String(64 * 1024 * 1024),
   max_execution_time: "600",
 };
 
