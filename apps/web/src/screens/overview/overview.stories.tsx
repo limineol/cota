@@ -205,7 +205,7 @@ export const AnObservedPool: Story = {
     await expect(canvas.getByText(/^laptop · Antigravity$/)).toBeVisible();
     await expect(canvas.queryByText("Late")).not.toBeInTheDocument();
     await expect(
-      canvas.queryByText("No quota windows"),
+      canvas.queryByText("No quota reported yet"),
     ).not.toBeInTheDocument();
     await expect(
       canvas.queryByText(/^No requests since/),
