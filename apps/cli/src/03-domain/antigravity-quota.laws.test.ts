@@ -55,19 +55,28 @@ describe("Antigravity local quota parsing and matching", () => {
 
     const ide = AntigravityQuota.parseAntigravityProcess(
       403,
-      '"/Applications/Antigravity.app/Contents/Resources/language_server_macos_arm" --app_data_dir antigravity --csrf_token tok-123 --extension_server_port 51234',
+      "/Applications/Antigravity IDE.app/Contents/Resources/bin/language_server_macos_arm --app_data_dir antigravity-ide --csrf_token tok-123 --extension_server_port 51234",
       home,
     );
     expect(ide).toEqual(
       Option.some({
         pid: 403,
         kind: "language-server",
-        dataFolder: "/Users/alex/.gemini/antigravity",
+        dataFolder: "/Users/alex/.gemini/antigravity-ide",
         csrfToken: Option.some("tok-123"),
         hubPort: Option.none(),
         extensionPort: Option.some(51234),
         extensionCsrfToken: Option.none(),
       }),
+    );
+
+    const windowsIde = AntigravityQuota.parseAntigravityProcess(
+      406,
+      '"C:\\Program Files\\Antigravity\\bin\\language_server_windows_x64.exe" --app_data_dir antigravity --csrf_token tok-456',
+      "C:\\Users\\alex",
+    );
+    expect(Option.map(windowsIde, (p) => p.dataFolder)).toEqual(
+      Option.some("c:/users/alex/.gemini/antigravity"),
     );
 
     // Language server without a CSRF token is ignored.

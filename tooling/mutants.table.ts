@@ -8808,4 +8808,12 @@ export const layer = (policy: Admission.Policy) =>
     killedBy:
       "matches each process strictly to the pool owning its data folder and never crosses accounts",
   },
+  {
+    name: "Antigravity's program is looked for in the first word of its path only",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: '    if (token.startsWith("-") || isAbsolutePath(token)) break;',
+    replace: "    if (token !== path) break;",
+    killedBy:
+      "parses agy acp CLI, default agy CLI, and IDE language_server command lines into their exact data folders",
+  },
 ];
