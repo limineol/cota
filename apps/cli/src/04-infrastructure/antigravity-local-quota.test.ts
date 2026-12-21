@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "@effect/vitest";
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Option } from "effect";
 import { TestClock } from "effect/testing";
 import { LocalQuota } from "#02-application/interfaces/local-quota.ts";
 import * as AntigravityQuota from "#03-domain/antigravity-quota.ts";
@@ -56,50 +56,74 @@ const primaryRpc = Bun.serve({
   },
 });
 
-const legacyRpc = Bun.serve({
+const ideRpc = Bun.serve({
   port: 0,
   fetch: (request) => {
-    if (request.headers.get("x-codeium-csrf-token") !== "tok-legacy") {
+    if (request.headers.get("x-codeium-csrf-token") !== "tok-ide") {
       return new Response(null, { status: 403 });
     }
     const path = new URL(request.url).pathname;
+    if (path === summaryPath) {
+      return Response.json({
+        groups: [
+          {
+            displayName: "Gemini Models",
+            buckets: [{ window: "weekly", remainingFraction: 0.55 }],
+          },
+        ],
+      });
+    }
     if (path === statusPath) {
       return Response.json({
-        userStatus: {
-          userTier: { name: "Google AI Pro" },
-          cascadeModelConfigData: {
-            clientModelConfigs: [
-              {
-                label: "Gemini 3 Pro",
-                modelOrAlias: { model: "gemini-3-pro" },
-                quotaInfo: {
-                  remainingFraction: 0.55,
-                  resetTime: "2026-12-14T12:00:00Z",
-                },
-              },
-            ],
-          },
-        },
+        userStatus: { userTier: { name: "Google AI Pro" } },
       });
     }
     return new Response(null, { status: 404 });
   },
 });
 
+/** A server whose `GetUserStatus` answers models' 5-hour figures while its quota summary answers the status its CSRF token names. */
+const failingRpc = Bun.serve({
+  port: 0,
+  fetch: (request) =>
+    new URL(request.url).pathname === statusPath
+      ? Response.json({
+          userStatus: {
+            userTier: { name: "Google AI Pro" },
+            cascadeModelConfigData: {
+              clientModelConfigs: [
+                {
+                  label: "Gemini 3 Pro",
+                  modelOrAlias: { model: "gemini-3-pro" },
+                  quotaInfo: {
+                    remainingFraction: 0.3,
+                    resetTime: "2026-12-10T04:00:00Z",
+                  },
+                },
+              ],
+            },
+          },
+        })
+      : new Response(null, {
+          status: Number(request.headers.get("x-codeium-csrf-token")),
+        }),
+});
+
 afterAll(() => {
   primaryRpc.stop(true);
-  legacyRpc.stop(true);
+  ideRpc.stop(true);
+  failingRpc.stop(true);
 });
 
 describe("AntigravityLocalQuota", () => {
   it.effect(
-    "discovers matching Antigravity processes, reads RetrieveUserQuotaSummary + GetUserStatus, falls back to legacy configs with CSRF token, and skips unmatched folders",
+    "reads the quota summary and plan of each folder's running client, with its CSRF token, and gives nothing for a folder whose client is closed",
     () =>
       Effect.gen(function* () {
         const at = DateTime.makeUnsafe("2026-12-10T00:00:00Z");
         yield* TestClock.setTime(DateTime.toEpochMillis(at));
         const primaryPort = primaryRpc.port ?? 0;
-        const legacyPort = legacyRpc.port ?? 0;
+        const idePort = ideRpc.port ?? 0;
         const layer = AntigravityLocalQuota.layerOf({
           home: () => "/Users/alex",
           canonicalPath: async (path) => path,
@@ -112,7 +136,7 @@ describe("AntigravityLocalQuota", () => {
             {
               pid: 1002,
               commandLine:
-                "/Applications/Antigravity.app/Contents/Resources/language_server_macos_arm --app_data_dir antigravity --csrf_token tok-legacy",
+                "/Applications/Antigravity.app/Contents/Resources/language_server_macos_arm --app_data_dir antigravity --csrf_token tok-ide",
             },
             {
               pid: 1003,
@@ -123,12 +147,12 @@ describe("AntigravityLocalQuota", () => {
           listeningPorts: async () =>
             new Map([
               [1001, [primaryPort]],
-              [1002, [legacyPort]],
+              [1002, [idePort]],
               [1003, [primaryPort]],
             ]),
         });
 
-        const snapshots = yield* Effect.gen(function* () {
+        const reads = yield* Effect.gen(function* () {
           const local = yield* LocalQuota;
           return yield* local.readAntigravity([
             {
@@ -146,47 +170,81 @@ describe("AntigravityLocalQuota", () => {
           ]);
         }).pipe(Effect.provide(layer));
 
-        expect(snapshots).toEqual([
+        expect(reads).toEqual([
           {
             pool: "gemini",
-            plan: "AI Ultra",
-            observedAt: "2026-12-10T00:00:00.000Z",
-            windows: [
-              {
-                lengthMs: AntigravityQuota.fiveHoursMs,
-                scope: "Gemini",
-                usedPercent: 18,
-                resetsAt: "2026-12-10T05:00:00.000Z",
-              },
-              {
-                lengthMs: AntigravityQuota.sevenDaysMs,
-                scope: "Gemini",
-                usedPercent: 9,
-                resetsAt: "2026-12-15T00:00:00.000Z",
-              },
-              {
-                lengthMs: AntigravityQuota.fiveHoursMs,
-                scope: "Claude/GPT",
-                usedPercent: 40,
-                resetsAt: "2026-12-10T03:00:00.000Z",
-              },
-            ],
+            snapshot: Option.some({
+              pool: "gemini",
+              plan: "AI Ultra",
+              observedAt: "2026-12-10T00:00:00.000Z",
+              windows: [
+                {
+                  lengthMs: AntigravityQuota.fiveHoursMs,
+                  scope: "Gemini",
+                  usedPercent: 18,
+                  resetsAt: "2026-12-10T05:00:00.000Z",
+                },
+                {
+                  lengthMs: AntigravityQuota.sevenDaysMs,
+                  scope: "Gemini",
+                  usedPercent: 9,
+                  resetsAt: "2026-12-15T00:00:00.000Z",
+                },
+                {
+                  lengthMs: AntigravityQuota.fiveHoursMs,
+                  scope: "Claude/GPT",
+                  usedPercent: 40,
+                  resetsAt: "2026-12-10T03:00:00.000Z",
+                },
+              ],
+            }),
           },
           {
             pool: "gemini-ide",
-            plan: "AI Pro",
-            observedAt: "2026-12-10T00:00:00.000Z",
-            windows: [
-              {
-                lengthMs: AntigravityQuota.sevenDaysMs,
-                scope: "Gemini Pro",
-                usedPercent: 45,
-                resetsAt: "2026-12-14T12:00:00.000Z",
-              },
-            ],
+            snapshot: Option.some({
+              pool: "gemini-ide",
+              plan: "AI Pro",
+              observedAt: "2026-12-10T00:00:00.000Z",
+              windows: [
+                {
+                  lengthMs: AntigravityQuota.sevenDaysMs,
+                  scope: "Gemini",
+                  usedPercent: 45,
+                  resetsAt: null,
+                },
+              ],
+            }),
           },
         ]);
       }),
+  );
+
+  it.effect.each([404, 429, 503])(
+    "gives no windows when the quota summary answers %i, whatever the user status holds",
+    (status) =>
+      Effect.gen(function* () {
+        const local = yield* LocalQuota;
+        expect(
+          yield* local.readAntigravity([
+            { folder: "/Users/alex/.gemini/antigravity", pool: "gemini" },
+          ]),
+        ).toEqual([{ pool: "gemini", snapshot: Option.none() }]);
+      }).pipe(
+        Effect.provide(
+          AntigravityLocalQuota.layerOf({
+            home: () => "/Users/alex",
+            canonicalPath: async (path) => path,
+            listProcesses: async () => [
+              {
+                pid: 1001,
+                commandLine: `/Applications/Antigravity.app/Contents/Resources/language_server_macos_arm --app_data_dir antigravity --csrf_token ${status}`,
+              },
+            ],
+            listeningPorts: async () =>
+              new Map([[1001, [failingRpc.port ?? 0]]]),
+          }),
+        ),
+      ),
   );
 
   it("parses ps, lsof, and ss outputs accurately", () => {
