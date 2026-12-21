@@ -541,17 +541,25 @@ export const keyedOnly: ReadonlyArray<Fixture> = [
 export const poolsLoading: ReadonlyArray<Fixture> = [
   owner,
   namesAnswer(settingsNames),
+  lastFifteenMinutes(),
+  facetsAnswer,
   never("pools", "list"),
 ];
 
+/** A hub that cannot list its pools the first time it is asked, and can the next. */
 export const poolsFailed: ReadonlyArray<Fixture> = [
   owner,
   namesAnswer(settingsNames),
-  problem("pools", "list", {
-    type: "urn:cota:hub-store-unavailable",
-    status: 503,
-    detail: "The hub store could not be read.",
-  }),
+  lastFifteenMinutes(),
+  facetsAnswer,
+  once(
+    problem("pools", "list", {
+      type: "urn:cota:hub-store-unavailable",
+      status: 503,
+      detail: "The hub store could not be read.",
+    }),
+  ),
+  poolsAnswer(poolsOfEveryState),
 ];
 
 /** The Sign-ins part of a hub whose password is kept as `source` and that keeps `passkeys`, before the rest of `more`. */

@@ -416,6 +416,47 @@ export const NamesFailed: Story = {
   },
 };
 
+export const PoolsStillLoading: Story = {
+  ...page("/settings/names", poolsLoading),
+  play: async ({ canvas }) => {
+    const solo = await rowOf(canvas, "Display names", "solo");
+    await expect(
+      solo.getByRole("textbox", { name: "Display name of solo" }),
+    ).toHaveValue("Solo plan");
+    await expect(
+      canvas.queryAllByTitle("Only configured pools have a hue"),
+    ).toHaveLength(0);
+  },
+};
+
+export const PoolsFailed: Story = {
+  ...page("/settings/names", poolsFailed),
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      await canvas.findByText("The hub could not list its pools."),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText("The hub store could not be read."),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+    const solo = await rowOf(canvas, "Display names", "solo");
+    await expect(
+      solo.getByRole("button", { name: /^Colour of solo/ }),
+    ).toBeVisible();
+  },
+};
+
+export const ModelsWhenPoolsFailed: Story = {
+  ...page("/settings/names?kind=model", poolsFailed),
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("textbox", {
+        name: "Display name of claude-opus-4-5",
+      }),
+    ).toHaveValue("Claude Opus 4.5");
+  },
+};
+
 export const NamesNarrow: Story = {
   ...page("/settings/names?kind=model", settings()),
   globals: narrow,
