@@ -379,6 +379,12 @@ export const nothingSeen: ReadonlyArray<Fixture> = [
   poolsAnswer(poolsOfEveryState),
 ];
 
+/** A hub whose request log is empty and that has not listed its pools yet. */
+export const nothingSeenPoolsLoading: ReadonlyArray<Fixture> = [
+  never("pools", "list"),
+  ...nothingSeen,
+];
+
 /** A hub that has not answered the request log yet. */
 export const namesLoading: ReadonlyArray<Fixture> = [
   owner,

@@ -1021,7 +1021,7 @@ const everyRowInViewDrawn =
 const tsvKeepsTheValues =
   "V34: a TSV has a line of the column names and a line per row, each a field per column; a tab or a line break inside a value never makes a field or a line, and a field's escapes read back give the value's text, a null alone written \\N";
 const everyIdOneRow =
-  "V35: every id seen and every name of the kind is one row, the ids seen first in their order with their requests, then the names of ids not seen in theirs; a row carries its id's name and where it comes from, and an id not seen has no requests when the ids seen are all there are, and an unknown count otherwise";
+  "V35: every id seen, every name of the kind and every configured id is one row, the ids seen first in their order with their requests, then the names of ids not seen in theirs, then the configured ids that are neither in theirs; a row carries its id's name and where it comes from, and an id not seen has no requests when the ids seen are all there are, and an unknown count otherwise";
 const userAgentNamed =
   "V36: a user agent is named by the first browser and the first system of the lists whose mark it holds, and by none whose mark it lacks; the connect script is named as itself";
 const paletteLists =
@@ -6025,7 +6025,7 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     name: "a name whose id was seen is listed again",
     law: "V35",
     file: names,
-    find: ".filter((named) => !seenKeys.has(named.key))",
+    find: ".filter((key) => !seenKeys.has(key))",
     replace: ".filter(() => true)",
     killedBy: everyIdOneRow,
   },
@@ -6033,16 +6033,24 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     name: "a name whose id was not seen is left out",
     law: "V35",
     file: names,
-    find: ".filter((named) => !seenKeys.has(named.key))",
-    replace: ".filter(() => false)",
+    find: "...names.map((named) => named.key), ",
+    replace: "",
+    killedBy: everyIdOneRow,
+  },
+  {
+    name: "a configured id neither seen nor named is left out",
+    law: "V35",
+    file: names,
+    find: ", ...configured",
+    replace: "",
     killedBy: everyIdOneRow,
   },
   {
     name: "an id not seen counts no requests though the ids seen are cut",
     law: "V35",
     file: names,
-    find: "row(named.key, whole ? 0 : null)",
-    replace: "row(named.key, 0)",
+    find: "row(key, whole ? 0 : null)",
+    replace: "row(key, 0)",
     killedBy: everyIdOneRow,
   },
   {

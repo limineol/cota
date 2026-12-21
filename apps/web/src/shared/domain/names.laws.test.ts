@@ -48,16 +48,26 @@ const names = Arbitrary.all({
 
 describe("the rows of a kind's display names", () => {
   it.prop(
-    "V35: every id seen and every name of the kind is one row, the ids seen first in their order with their requests, then the names of ids not seen in theirs; a row carries its id's name and where it comes from, and an id not seen has no requests when the ids seen are all there are, and an unknown count otherwise",
-    { seen, names, whole: Arbitrary.schema(Schema.Boolean) },
-    ({ seen, names, whole }) => {
-      const rows = nameRows(seen, names, whole);
+    "V35: every id seen, every name of the kind and every configured id is one row, the ids seen first in their order with their requests, then the names of ids not seen in theirs, then the configured ids that are neither in theirs; a row carries its id's name and where it comes from, and an id not seen has no requests when the ids seen are all there are, and an unknown count otherwise",
+    {
+      seen,
+      names,
+      configured: someKeys,
+      whole: Arbitrary.schema(Schema.Boolean),
+    },
+    ({ seen, names, configured, whole }) => {
+      const rows = nameRows(seen, names, configured, whole);
       const seenKeys = seen.map((each) => each.value);
       expect(rows.map((row) => row.key)).toEqual([
         ...seenKeys,
         ...names
           .map((named) => named.key)
           .filter((key) => !seenKeys.includes(key)),
+        ...configured.filter(
+          (key) =>
+            !seenKeys.includes(key) &&
+            !names.some((named) => named.key === key),
+        ),
       ]);
       for (const row of rows) {
         const named = names.find((each) => each.key === row.key);

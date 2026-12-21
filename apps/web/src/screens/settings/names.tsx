@@ -127,6 +127,7 @@ export function Names(props: {
     return nameRows(
       ids,
       names.data.names.filter((name) => name.kind === props.kind),
+      props.kind === "pool" ? [...configured().keys()] : [],
       ids.length < facetLimit,
     );
   });
@@ -205,7 +206,14 @@ export function Names(props: {
               />
             )}
           </Match>
-          <Match when={shown() === undefined}>
+          <Match
+            when={
+              shown() === undefined ||
+              (shown()?.length === 0 &&
+                props.kind === "pool" &&
+                pools.data === undefined)
+            }
+          >
             <Table aria-label="Display names loading">
               <NamesHead pools={props.kind === "pool"} />
               <TableBody>

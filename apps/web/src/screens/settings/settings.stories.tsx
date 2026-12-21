@@ -18,6 +18,7 @@ import {
   namesFailed,
   namesLoading,
   nothingSeen,
+  nothingSeenPoolsLoading,
   onlyThisBrowser,
   pickingAndResettingHue,
   poolsFailed,
@@ -81,11 +82,24 @@ export const Pools: Story = {
   ...page("/settings/names", settings()),
   play: async ({ canvas }) => {
     const table = await canvas.findByRole("table", { name: "Display names" });
-    await expect(within(table).getAllByRole("row")).toHaveLength(7);
+    await waitFor(() =>
+      expect(within(table).getAllByRole("row")).toHaveLength(9),
+    );
     await expect(
       canvas.getByRole("textbox", { name: "Display name of solo" }),
     ).toHaveValue("Solo plan");
-    await expect(canvas.getByText("6 pools, 1 named by you")).toBeVisible();
+    await expect(canvas.getByText("8 pools, 1 named by you")).toBeVisible();
+  },
+};
+
+export const APoolWithNoRequests: Story = {
+  ...page("/settings/names", nothingSeen),
+  play: async ({ canvas }) => {
+    const night = await rowOf(canvas, "Display names", "night");
+    await expect(
+      night.getByRole("button", { name: /^Colour of night/ }),
+    ).toBeVisible();
+    await expect(night.getByText("0")).toBeInTheDocument();
   },
 };
 
@@ -387,10 +401,10 @@ export const Reset: Story = {
 };
 
 export const NoneSeenYet: Story = {
-  ...page("/settings/names", nothingSeen),
+  ...page("/settings/names?kind=project", nothingSeen),
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText("No pool has been seen yet."),
+      await canvas.findByText("No project has been seen yet."),
     ).toBeVisible();
   },
 };
@@ -426,6 +440,18 @@ export const PoolsStillLoading: Story = {
     await expect(
       canvas.queryAllByTitle("Only configured pools have a hue"),
     ).toHaveLength(0);
+  },
+};
+
+export const NoneSeenWhilePoolsLoad: Story = {
+  ...page("/settings/names", nothingSeenPoolsLoading),
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("table", { name: "Display names loading" }),
+    ).toBeVisible();
+    await expect(
+      canvas.findByText("No pool has been seen yet."),
+    ).rejects.toThrow();
   },
 };
 
