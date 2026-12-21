@@ -2,7 +2,7 @@
 status: active
 scope: apps/web
 owner: limineol
-last_verified: 2026-12-09
+last_verified: 2026-12-21
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -110,7 +110,7 @@ What the pace is called, and its colour, come from the hub's `pace` and `points`
 A pool owns one hue, which follows it everywhere: its mark, its meter's fill, its blocks in the columns. `poolHues(pools)` assigns each pool of `GET /api/pools` (in the configuration's order) a hue from the curated accessible palette (`1` to `8`, `ink`, or `neutral` for overflow) in three passes (V18):
 
 1. Any pool whose hue the owner chose in Settings (`PUT /api/pools/{pool}/hue`, kept in the hub store) takes that hue and claims it so automatic picks do not collide with it.
-2. Each remaining pool whose provider has a signature hue (`anthropic` → `1` orange, `google`/`antigravity` → `2` blue, `chatgpt`/`openai` → `ink` monochrome) takes that hue when it is not yet claimed.
+2. Each remaining pool whose provider has a signature hue (`anthropic` → `1` orange, `google`/`antigravity` → `2` blue, `chatgpt`/`openai` → `ink` monochrome) takes that hue when it is not yet claimed, so of several pools of one provider the first in configuration order has it.
 3. Each remaining pool takes the next unclaimed numbered hue from `1` to `8` in configuration order; pools beyond the palette take **neutral**, a grey, and never get a generated colour (ADR-0032).
 
 Red and amber are not among the hues: they mean an error and a window near its limit.

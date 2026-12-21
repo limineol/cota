@@ -664,7 +664,7 @@ const w5 =
 const w6 =
   "W6: every window's standing in an answer is what standing gives for that window at the answer's time";
 const w7 =
-  "W7: GET /api/pools answers each pool of the configuration exactly once, in order of id, whatever the request log, the readings and the quota logins hold";
+  "W7: GET /api/pools answers each pool of the configuration exactly once, in the configuration's order, whatever the request log, the readings and the quota logins hold";
 const poolsAnswered =
   "answers each pool with the windows its quota headers and its quota reading give, their standing at the answer's time in every pace, and the plan, to a reader key and to the owner alike";
 const h9Quota =
@@ -4476,10 +4476,10 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     killedBy: h9Quota,
   },
   {
-    name: "the pools are answered in the configuration's order, not by id",
+    name: "the pools are answered in the order their map gives, not the configuration's",
     law: "W7",
     file: readPools,
-    find: "const ordered = [...HashMap.values(pools)].sort((one, other) =>\n        compareText(one.id, other.id),\n      );",
+    find: "const ordered = poolOrder.flatMap((id) =>\n        Option.toArray(HashMap.get(pools, id)),\n      );",
     replace: "const ordered = [...HashMap.values(pools)];",
     killedBy: w7,
   },

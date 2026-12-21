@@ -57,7 +57,7 @@ const slowReading = ScriptedQuotaReader.layer(() =>
 );
 
 layer(
-  readPools(HashMap.make([pool.id, pool])).pipe(
+  readPools(HashMap.make([pool.id, pool]), [pool.id]).pipe(
     Layer.provide(ReadQuota.layer),
     Layer.provide(RefreshQuotaLogin.layer),
     Layer.provide([

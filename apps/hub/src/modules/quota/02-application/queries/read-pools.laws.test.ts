@@ -29,6 +29,7 @@ let held: ReadonlyArray<PricedRequest<Request.ForwardedRequest>> = [];
 
 const overHeld = readPools(
   HashMap.fromIterable(QuotaLog.pools.map((pool) => [pool.id, pool])),
+  QuotaLog.pools.map((pool) => pool.id),
 ).pipe(
   Layer.provide(ReadQuota.layer),
   Layer.provide(RefreshQuotaLogin.layer),
