@@ -145,6 +145,8 @@ provider = "google"
 - **Fallback** never: it has no fallback pool and is none.
 - **Quota readers, quota headers and quota logins** never: it has no reader, its requests carry no quota headers, and a quota login for it is `quota-login-not-taken` (reading Antigravity's quota is left out). `GET /api/pools` lists it with its kind and no windows.
 
+  > Amended when reported quota was built (`docs/specs/quota-sources/spec.md`, Reported quota): the hub still reads no quota for it, but a machine reports the windows and plan its running Antigravity gives it locally (`docs/specs/request-reporter/spec.md`), and `GET /api/pools` lists them.
+
 ### The machine's side
 
 **The request reporter** (`CONTEXT.md`), `cota requests report`, is the title reporter's sibling: it runs once and ends, every 30 seconds by the machine's scheduler (`cota requests schedule`), and its rules, commands, doctor check and laws are `docs/specs/request-reporter/spec.md`.
@@ -221,6 +223,9 @@ Read by trial on one conversation on one machine; each was checked again in 6d (
 ## Left out
 
 - **Reading Antigravity's quota.** A later decision; the owner uses another tool for it today.
+
+  > Amended when reported quota was built: a machine reads it from its running client and reports it (Observed pools, above).
+
 - **Choosing a sign-in by project, or switching it when a subscription is refused.** The first is whatever starts the client with a data folder; the second is never automatic.
 - **Sub-agents, automatic compaction and the desktop app's conversations**, none observed yet. The reader does not break on them: a record it cannot read gives nothing from the first step it cannot read on, and says so.
 - **Reporting Claude Code's or Codex's own transcripts.** They are forwarded, and reporting them too would count them twice.
