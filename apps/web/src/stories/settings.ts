@@ -552,20 +552,34 @@ export const poolsLoading: ReadonlyArray<Fixture> = [
   never("pools", "list"),
 ];
 
+const poolsUnread = problem("pools", "list", {
+  type: "urn:cota:hub-store-unavailable",
+  status: 503,
+  detail: "The hub store could not be read.",
+});
+
 /** A hub that cannot list its pools the first time it is asked, and can the next. */
 export const poolsFailed: ReadonlyArray<Fixture> = [
   owner,
   namesAnswer(settingsNames),
   lastFifteenMinutes(),
   facetsAnswer,
-  once(
-    problem("pools", "list", {
-      type: "urn:cota:hub-store-unavailable",
-      status: 503,
-      detail: "The hub store could not be read.",
-    }),
-  ),
+  once(poolsUnread),
   poolsAnswer(poolsOfEveryState),
+];
+
+/** Solo's hue is picked, and the hub cannot list its pools after that. */
+export const poolsFailedAfterAHue: ReadonlyArray<Fixture> = [
+  owner,
+  namesAnswer(settingsNames),
+  lastFifteenMinutes(),
+  facetsAnswer,
+  at(
+    answer("pools", "setHue", { pool: "solo", hue: "ink" }),
+    "/api/pools/solo/hue",
+  ),
+  once(poolsAnswer(poolsOfEveryState)),
+  poolsUnread,
 ];
 
 /** The Sign-ins part of a hub whose password is kept as `source` and that keeps `passkeys`, before the rest of `more`. */

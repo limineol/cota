@@ -22,6 +22,7 @@ import {
   onlyThisBrowser,
   pickingAndResettingHue,
   poolsFailed,
+  poolsFailedAfterAHue,
   poolsLoading,
   quotaLogins,
   removedAt,
@@ -469,6 +470,25 @@ export const PoolsFailed: Story = {
     await expect(
       solo.getByRole("button", { name: /^Colour of solo/ }),
     ).toBeVisible();
+  },
+};
+
+export const PoolsFailedAfterAHue: Story = {
+  ...page("/settings/names", poolsFailedAfterAHue),
+  play: async ({ canvas, userEvent }) => {
+    const solo = await rowOf(canvas, "Display names", "solo");
+    const name = solo.getByRole("textbox", { name: "Display name of solo" });
+    await userEvent.type(name, " two");
+    await userEvent.click(
+      solo.getByRole("button", { name: /^Colour of solo/ }),
+    );
+    const group = await within(document.body).findByRole("group", {
+      name: "Colour of solo",
+    });
+    await userEvent.click(within(group).getByRole("button", { name: "Ink" }));
+    await expect(await solo.findByText("Saved.")).toBeVisible();
+    await expect(name).toBeVisible();
+    await expect(name).toHaveValue("Solo plan two");
   },
 };
 

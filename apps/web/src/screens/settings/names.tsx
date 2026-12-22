@@ -156,7 +156,7 @@ export function Names(props: {
     if (names.isError) return { title, error: names.error };
     const now = seen();
     if (now.state === "failed") return { title, error: now.error };
-    return props.kind === "pool" && pools.isError
+    return props.kind === "pool" && pools.isError && pools.data === undefined
       ? { title: "The hub could not list its pools.", error: pools.error }
       : null;
   };
