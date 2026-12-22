@@ -10,7 +10,7 @@ import {
 import { join, relative } from "node:path";
 import * as Harness from "@cota/hub/harness";
 import { expect, layer } from "@effect/vitest";
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Option } from "effect";
 import * as AntigravityQuota from "#03-domain/antigravity-quota.ts";
 import * as CurlRequestReports from "#04-infrastructure/curl-request-reports.ts";
 import { written } from "#05-tests/antigravity-databases.ts";
@@ -241,6 +241,7 @@ layer(Harness.layer())("the request reporter against a whole hub", (it) => {
           );
           expect(JSON.parse(readFileSync(on.requests, "utf8"))).toEqual({
             folders: {},
+            quota: {},
           });
           expect(
             JSON.parse((yield* cota(on, ["requests", "show", "--json"])).out)
@@ -587,16 +588,19 @@ layer(Harness.layer())("the request reporter against a whole hub", (it) => {
           const localQuota = ScriptedLocalQuota.make((folders) =>
             folders.map(({ pool }) => ({
               pool,
-              plan: "AI Ultra",
-              observedAt,
-              windows: [
-                {
-                  lengthMs: AntigravityQuota.fiveHoursMs,
-                  scope: "Gemini",
-                  usedPercent: 24,
-                  resetsAt,
-                },
-              ],
+              snapshot: Option.some({
+                pool,
+                plan: "AI Ultra",
+                observedAt,
+                windows: [
+                  {
+                    lengthMs: AntigravityQuota.fiveHoursMs,
+                    scope: "Gemini",
+                    usedPercent: 24,
+                    resetsAt,
+                  },
+                ],
+              }),
             })),
           );
 

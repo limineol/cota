@@ -1,4 +1,5 @@
 import { Option, Result, Schema } from "effect";
+import type { QuotaAttempt } from "./antigravity-quota.ts";
 import {
   type After,
   type From,
@@ -71,8 +72,11 @@ export const unreadFolder: FolderState = {
   conversations: new Map(),
 };
 
-/** `requests.json`: each kept folder's state, by the folder as kept. */
-export type State = ReadonlyMap<string, FolderState>;
+/** `requests.json`: each kept folder's state, by the folder as kept, and the last quota attempt of each pool they bill, by its id. */
+export interface State {
+  readonly folders: ReadonlyMap<string, FolderState>;
+  readonly quota: ReadonlyMap<string, QuotaAttempt>;
+}
 
 /** How long a conversation waiting on a step not finished must stay unchanged to be settled. */
 export const settleAfter = 10 * 60 * 1000;
@@ -160,6 +164,12 @@ const File = Schema.Struct({
       conversations: Schema.Record(Schema.String, CursorFile),
     }),
   ),
+  quota: Schema.optionalKey(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({ at: Schema.Finite, failures: Count }),
+    ),
+  ),
 });
 
 type StampsFile = typeof StampsFile.Type;
@@ -176,7 +186,9 @@ const stampsFileOf = (stamps: Stamps): StampsFile => ({
 
 /** `requests.json` read: an empty state when there is none, nothing when it does not read. */
 export const stateOf = (text: Option.Option<string>): Option.Option<State> => {
-  if (Option.isNone(text)) return Option.some(new Map());
+  if (Option.isNone(text)) {
+    return Option.some({ folders: new Map(), quota: new Map() });
+  }
   let json: unknown;
   try {
     json = JSON.parse(text.value);
@@ -185,8 +197,9 @@ export const stateOf = (text: Option.Option<string>): Option.Option<State> => {
   }
   const decoded = Schema.decodeUnknownResult(File)(json);
   if (Result.isFailure(decoded)) return Option.none();
-  return Option.some(
-    new Map(
+  return Option.some({
+    quota: new Map(Object.entries(decoded.success.quota ?? {})),
+    folders: new Map(
       Object.entries(decoded.success.folders).map(([folder, state]) => [
         folder,
         {
@@ -227,13 +240,13 @@ export const stateOf = (text: Option.Option<string>): Option.Option<State> => {
         },
       ]),
     ),
-  );
+  });
 };
 
 export const textOf = (state: State): string =>
   `${JSON.stringify({
     folders: Object.fromEntries(
-      [...state].map(([folder, each]) => [
+      [...state.folders].map(([folder, each]) => [
         folder,
         {
           ranAt: Option.getOrNull(each.ranAt),
@@ -271,6 +284,7 @@ export const textOf = (state: State): string =>
         },
       ]),
     ),
+    quota: Object.fromEntries(state.quota),
   })}\n`;
 
 /** The hub's limits for a report, and the machine's own for what it sends in one (`docs/specs/request-reporter/spec.md`). */

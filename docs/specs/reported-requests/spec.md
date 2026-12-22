@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-12-09
+last_verified: 2026-12-21
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -253,7 +253,7 @@ No pool may name an observed pool as its `fallback` (`the fallback pool "<id>" i
 - **Admission**: no scope is `observed`, so `decide` rejects every request to it by rule 4 (`WrongScope`, 403 `cota_hub_key_scope`), and A1 to A8 hold as they stand.
 - **Routes**: a route or a default pool naming it is refused as one that does not speak the client's protocol; an override naming it is `pool-not-for-client`.
 - **`GET /api/machine`**: `pools` lists it only to the owner (its kind `observed`, protocol `null`); every caller gets `observedPools`, `[{ id, provider, displayName }]` in order of id, so that a machine checks the pool it reports to.
-- **`GET /api/pools`**: listed with `kind: "observed"`, `protocol: null`, no windows, no plan and no quota login.
+- **`GET /api/pools`**: listed with `kind: "observed"`, `protocol: null` and no quota login, its windows and plan those a machine last reported (`docs/specs/quota-sources/spec.md`, Reported quota), and none until one has.
 - **Quota**: no quota reader is chosen for it, its requests carry no quota headers, and `PUT /api/pools/{pool}/quota-login` is `quota-login-not-taken` 400; `bun run quota:connect` refuses it.
 - **Fallback**: none, either way.
 - **Launches and configuring**: `cota` never launches to one and writes it into no client's file.
@@ -301,5 +301,5 @@ Of L15, the second half was built in 6b: a property test runs admission's `decid
 - **Reports from machines the owner did not give a hub key.** A report is a hub key's or the owner's.
 - **Splitting a declined report.** A report ClickHouse will not keep fails whole, and the reporter's run says so; the writer's splitting is for traffic the hub cannot ask again.
 - **Changing a reported request.** A call reported again with other values, or by another reporter, its key and its start the same, is held, and keeps the first: its `requests` and `request_items` rows. The report's items of it are still stored where the session does not hold them, and a later call of that report is built on it as the report gives it (A call sent again is built on as sent).
-- **Reading Antigravity's quota**, and a quota login for an observed pool (ADR-0029, Left out).
+- **The hub reading Antigravity's quota**, and a quota login for an observed pool (ADR-0029, Left out). A machine reports the quota its running client gives it (`docs/specs/request-reporter/spec.md`).
 - **A report in another form than the client's.** The hub never converts items into a protocol.

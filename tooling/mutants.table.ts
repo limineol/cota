@@ -239,6 +239,7 @@ export type Law =
   | "J26"
   | "J27"
   | "J28"
+  | "J29"
   | "E1"
   | "E2"
   | "E3"
@@ -383,6 +384,8 @@ const j8 =
   "J8: With `COTA=off`, or on a machine that has not joined, the client gets exactly the environment and arguments the launch was given.";
 const j28 =
   "J28: Every launch that starts its client gives it `PATH` as the launch was given it, the shims' directory included, and `COTA_POOL` naming the launch's override where it had one, so that a client it starts by name is launched again.";
+const j29 =
+  "J29: For any sequence of runs in which each pool's client is closed, answers or fails, a run asks a pool's client for its quota only once 120 seconds have passed since it last answered, or `min(15 minutes, 120 seconds × 2^(n−1))` since the last of `n` failures in a row, and the first run at or after then asks; finding the client closed is no ask, a clock set back holds no ask off, and only an answer is sent to the hub.";
 const j10 =
   "J10: After `cota shims`, the shell's file holds `cota`'s line exactly once, as its last line, and every other line as it was, in order.";
 const o1 =
@@ -8807,5 +8810,37 @@ export const layer = (policy: Admission.Policy) =>
     replace: "targets.size >= 0 && process.pid > 0,",
     killedBy:
       "matches each process strictly to the pool owning its data folder and never crosses accounts",
+  },
+  {
+    name: "Antigravity's client is asked for its quota at every run",
+    law: "J29",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: "const askPeriodMs = 120_000;",
+    replace: "const askPeriodMs = 1;",
+    killedBy: j29,
+  },
+  {
+    name: "a quota ask that fails is made again after the period, however many failed before it",
+    law: "J29",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: "      askPeriodMs * 2 ** Math.max(0, failures - 1),",
+    replace: "      askPeriodMs * 2 ** Math.min(0, failures - 1),",
+    killedBy: j29,
+  },
+  {
+    name: "a clock set back holds the next quota ask off until it catches up",
+    law: "J29",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: "    return now >= at && now < at + wait;",
+    replace: "    return now < at + wait;",
+    killedBy: j29,
+  },
+  {
+    name: "Antigravity's program is looked for in the first word of its path only",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: '    if (token.startsWith("-") || isAbsolutePath(token)) break;',
+    replace: "    if (token !== path) break;",
+    killedBy:
+      "parses agy acp CLI, default agy CLI, and IDE language_server command lines into their exact data folders",
   },
 ];

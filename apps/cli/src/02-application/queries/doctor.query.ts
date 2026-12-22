@@ -769,7 +769,7 @@ export const layer: Layer.Layer<
       const ranAt = Option.flatMap(state, (each) =>
         Option.flatMap(
           Option.fromUndefinedOr(
-            [...each.values()]
+            [...each.folders.values()]
               .flatMap((folder) => Option.toArray(folder.ranAt))
               .sort()
               .at(-1),
@@ -805,7 +805,7 @@ export const layer: Layer.Layer<
       const notReported = Option.match(state, {
         onNone: () => [],
         onSome: (each) =>
-          [...each].flatMap(([folder, kept]) =>
+          [...each.folders].flatMap(([folder, kept]) =>
             [...kept.conversations].flatMap(([conversation, cursor]) =>
               Option.match(cursor.notReported, {
                 onNone: () => [],
