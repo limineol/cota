@@ -2,7 +2,7 @@
 status: active
 scope: apps/cli
 owner: limineol
-last_verified: 2026-12-09
+last_verified: 2026-12-21
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -110,7 +110,7 @@ As `cota titles schedule` (`docs/specs/title-reporter/spec.md`), its own schedul
 | --- | --- |
 | macOS | `~/Library/LaunchAgents/cota.requests.plist` |
 | Linux | `$XDG_CONFIG_HOME/systemd/user/cota-requests.service` and `cota-requests.timer` |
-| Windows | the task `cota requests`, its definition kept as `requests-task.xml` in the state's directory |
+| Windows | the task `cota requests`, its definition kept as `requests-task.xml` in the state's directory, run through `conhost.exe --headless` as the titles' is |
 
 A Linux without a systemd user session says so, with the line that runs the reporter every minute from cron, and exits 1. Joining schedules it when the configuration keeps a folder, and runs it once; leaving removes it, before the titles'. A schedule of its own, not a second step of the titles': a slow report, megabytes over a slow link, never holds back a title, and each has its own error file and check.
 
