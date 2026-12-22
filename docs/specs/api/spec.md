@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-12-09
+last_verified: 2026-12-21
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -396,7 +396,7 @@ A `DisplayName` is `{ kind, key, name, source }`. `kind` is `pool`, `model`, `cl
 
 ### `GET /api/pools`
 
-Every pool of the configuration, in order of id, with its quota windows (W7). Asking starts a read of each pool whose quota reading is due and waits for them (`docs/specs/quota-readers/spec.md`, When the hub reads); which windows a pool has, and from which source, is `docs/specs/quota-sources/spec.md`. Every standing is worked out at the answer's time (in the example below, 10:03:00). A pool with nothing to read has `windows` empty.
+Every pool of the configuration, in the configuration's order, with its quota windows (W7). A pool whose id is only digits comes before the others, least first, as JavaScript orders the keys of the object the file is parsed into. Asking starts a read of each pool whose quota reading is due and waits for them (`docs/specs/quota-readers/spec.md`, When the hub reads); which windows a pool has, and from which source, is `docs/specs/quota-sources/spec.md`. Every standing is worked out at the answer's time (in the example below, 10:03:00). A pool with nothing to read has `windows` empty.
 
 `Pool`:
 

@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-12-09
+last_verified: 2026-12-21
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -97,7 +97,7 @@ A pool's plan is, in this order: for a pool with a Claude quota login, kept or e
 
 ## The quota API
 
-`GET /api/pools` (`docs/specs/api/spec.md`, the `pools` group) answers every pool of the configuration once, ordered by id, each with its windows as above, their standing and pace as `standing` (`quota.ts`) gives them at the answer's time, its plan, the state of its quota reading and of its quota login. Asking it is what starts a read of each pool whose reading is due (`docs/specs/quota-readers/spec.md`); it waits for those reads.
+`GET /api/pools` (`docs/specs/api/spec.md`, the `pools` group) answers every pool of the configuration once, in the configuration's order, each with its windows as above, their standing and pace as `standing` (`quota.ts`) gives them at the answer's time, its plan, the state of its quota reading and of its quota login. Asking it is what starts a read of each pool whose reading is due (`docs/specs/quota-readers/spec.md`); it waits for those reads.
 
 It reads the request log through one query of the request-log module, one ClickHouse query for all the pools asked about:
 
@@ -114,7 +114,7 @@ It is a method of `RequestLogReader`, answered in plain code by the in-memory re
 | W4 | **Only current windows.** No window answered resets at or before the answer's time, and a window without a reset was observed less than its length before it. | property |
 | W5 | **One answer per header window.** A window whose source is `headers` takes its percentage, its reset and its length from the quota headers of one request. | property |
 | W6 | **The API agrees with the calculation.** Every window's standing in an answer of `GET /api/pools` is what `standing` gives for that window at the answer's time. | property |
-| W7 | **Every pool once.** `GET /api/pools` answers each pool of the configuration exactly once, in order of id, whatever the request log, the readings and the quota logins hold. | contract |
+| W7 | **Every pool once.** `GET /api/pools` answers each pool of the configuration exactly once, in the configuration's order, whatever the request log, the readings and the quota logins hold. | contract |
 
 W1 to W6 run the query (`read-pools.laws.test.ts`) over a pool of each kind and protocol and generated request logs whose requests carry generated quota headers (complete, partial, malformed, empty, as recorded: Anthropic's without their 5-hour headers and Codex's with no secondary window; refusals and failures among them, with and without a login), at generated instants of the test clock on a half-hour grid around the logs' end, so that resets and observations often meet the clock, on the in-memory request log reader; each law is checked against the spec's table and rules written out again in the test, never against the code's. The query's pools there have no quota reader, so W1, W2 and W4 also run the rules (`sources.laws.test.ts`) over generated quota readings and quota headers that often tie, with fixed examples of a tie and of a window that resets at the answer's time or was observed exactly its length before it. W2 is held by the window's type too (its percentage is a required field). W6 compares each window's standing in the query's answer, which the endpoint translates field by field, with `standing` run on the window at the same instant; a contract test holds that translation over literal answers in every pace. W7 is a contract test over the harness's configuration (subscription and keyed pools of every protocol, and an observed pool) with generated request logs, pools outside the configuration among them, its Z.ai pool's usage endpoint answering a generated reading, each failure, or never, and its subscription pools each given no quota login, a kept one read from the constructed fixtures, or one whose refresh is refused; only its keyed pools and its observed pool answer no quota login. The read of the quota headers is held to the in-memory reader by H9 in the ClickHouse tier.
 

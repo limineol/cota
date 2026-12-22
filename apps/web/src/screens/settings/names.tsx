@@ -127,6 +127,7 @@ export function Names(props: {
     return nameRows(
       ids,
       names.data.names.filter((name) => name.kind === props.kind),
+      props.kind === "pool" ? [...configured().keys()] : [],
       ids.length < facetLimit,
     );
   });
@@ -151,9 +152,13 @@ export function Names(props: {
   });
 
   const failure = () => {
-    if (names.isError) return { error: names.error };
+    const title = "The hub could not read the display names.";
+    if (names.isError) return { title, error: names.error };
     const now = seen();
-    return now.state === "failed" ? { error: now.error } : null;
+    if (now.state === "failed") return { title, error: now.error };
+    return props.kind === "pool" && pools.isError && pools.data === undefined
+      ? { title: "The hub could not list its pools.", error: pools.error }
+      : null;
   };
 
   const yours = () =>
@@ -190,17 +195,25 @@ export function Names(props: {
             {(failed) => (
               <Problem
                 inside
-                title="The hub could not read the display names."
+                title={failed().title}
                 error={failed().error}
                 onRetry={() => {
                   if (names.isError) names.refetch();
                   const now = seen();
                   if (now.state === "failed") now.retry();
+                  if (pools.isError) pools.refetch();
                 }}
               />
             )}
           </Match>
-          <Match when={shown() === undefined}>
+          <Match
+            when={
+              shown() === undefined ||
+              (shown()?.length === 0 &&
+                props.kind === "pool" &&
+                pools.data === undefined)
+            }
+          >
             <Table aria-label="Display names loading">
               <NamesHead pools={props.kind === "pool"} />
               <TableBody>
@@ -246,6 +259,7 @@ export function Names(props: {
                             ? configured().get(entry().row.key)
                             : undefined
                         }
+                        poolsLoading={pools.data === undefined}
                         hue={hues().get(entry().row.key) ?? "neutral"}
                         glyph={
                           entry().kind === "pool"
@@ -261,7 +275,7 @@ export function Names(props: {
           </Match>
         </Switch>
       </ListPanelBody>
-      <Show when={(rows()?.length ?? 0) > 0}>
+      <Show when={failure() === null && (rows()?.length ?? 0) > 0}>
         <ListPanelFoot>
           <span>
             {plural(rows()?.length ?? 0, noun[props.kind])}
@@ -311,6 +325,7 @@ function NameItem(props: {
   readonly row: NameRow;
   readonly owner: boolean;
   readonly pool: Pool | undefined;
+  readonly poolsLoading: boolean;
   readonly hue: Hue;
   readonly glyph: JSX.Element;
 }) {
@@ -455,11 +470,16 @@ function NameItem(props: {
       <TableCell class="w-2/5 max-w-0">
         <span class="flex min-w-0 items-center gap-1.75">
           <Show when={props.kind === "pool"}>
-            <PoolMark
-              hue={props.hue}
-              name={props.row.name ?? props.row.key}
-              glyph={props.glyph}
-            />
+            <Show
+              when={!props.poolsLoading}
+              fallback={<Skeleton class="size-3.5 shrink-0" />}
+            >
+              <PoolMark
+                hue={props.hue}
+                name={props.row.name ?? props.row.key}
+                glyph={props.glyph}
+              />
+            </Show>
           </Show>
           <TableLabel title={props.row.key}>
             <code>{props.row.key}</code>
@@ -508,7 +528,13 @@ function NameItem(props: {
         <TableCell class="whitespace-nowrap">
           <Show
             when={props.pool}
-            fallback={<span title="Only configured pools have a hue">—</span>}
+            fallback={
+              props.poolsLoading ? (
+                <Skeleton class="h-8 w-24" />
+              ) : (
+                <span title="Only configured pools have a hue">—</span>
+              )
+            }
           >
             {(pool) => (
               <Show

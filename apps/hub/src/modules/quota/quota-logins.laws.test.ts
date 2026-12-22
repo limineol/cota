@@ -420,7 +420,10 @@ const played = (scene: Scene, store: Store) =>
               Layer.orDie(HubStore.layer({ path, steps: Hub.storeSteps })),
             ),
           );
-    const moduleLayer = Quota.overPorts(poolsById).pipe(
+    const moduleLayer = Quota.overPorts(
+      poolsById,
+      QuotaLog.pools.map((pool) => pool.id),
+    ).pipe(
       Layer.provideMerge(storeLayer),
       Layer.provide([
         InMemoryPoolHues.layer,
