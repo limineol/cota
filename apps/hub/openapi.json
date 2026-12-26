@@ -3,7 +3,7 @@
   "info": {
     "title": "Cota hub",
     "version": "0.0.1",
-    "description": "What the dashboard and the owner's agents read the request log and the pools' quotas through, and keep the owner's tasks in. The owner signs in; an agent sends a reader key."
+    "description": "What the dashboard and the owner's agents read the request log, the pools' quotas and the owner's pull requests through, and keep the owner's tasks in. The owner signs in; an agent sends a reader key."
   },
   "paths": {
     "/api/sign-out": {
@@ -8991,6 +8991,113 @@
           }
         }
       }
+    },
+    "/api/pull-requests": {
+      "get": {
+        "tags": ["pull-requests"],
+        "operationId": "pull-requests.list",
+        "parameters": [],
+        "security": [
+          {
+            "signIn": []
+          },
+          {
+            "hubKey": ["reader"]
+          },
+          {
+            "bearer": ["reader"]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PullRequests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullRequests"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in, or send a hub key the hub knows.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInRequiredEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not call this endpoint. | A browser request from another site may not change anything.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NotAllowedEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CrossSiteEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is over the API's limit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyTooLargeEncoded"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The API reads only JSON bodies.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedMediaTypeEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The hub store failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStoreProblemEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9125,6 +9232,31 @@
         "required": ["type"],
         "additionalProperties": false
       },
+      "HubStoreProblemEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["urn:cota:hub-store-unavailable"]
+          },
+          "status": {
+            "type": "number",
+            "enum": [503]
+          },
+          "title": {
+            "type": "string",
+            "enum": ["The hub store failed."]
+          }
+        },
+        "required": ["type"],
+        "additionalProperties": false
+      },
       "CrossSiteEncoded": {
         "type": "object",
         "properties": {
@@ -9202,6 +9334,191 @@
         "required": ["type"],
         "additionalProperties": false
       },
+      "PullRequests": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "readAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "refused",
+                      "rate-limited",
+                      "failed",
+                      "unreachable",
+                      "unreadable"
+                    ]
+                  },
+                  "detail": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": ["kind", "detail", "at"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "pullRequests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullRequest"
+            }
+          }
+        },
+        "required": [
+          "configured",
+          "readAt",
+          "failure",
+          "partial",
+          "pullRequests"
+        ],
+        "additionalProperties": false
+      },
+      "PullRequest": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string",
+            "enum": ["you", "fix", "others", "draft", "stale"]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "conflicts",
+              "checks-failed",
+              "changes-requested",
+              "maintainer",
+              "merging",
+              "checks-running",
+              "merge-unknown",
+              "review",
+              "no-reviewer",
+              "behind",
+              "blocked",
+              "ready",
+              "draft"
+            ]
+          },
+          "checks": {
+            "type": "string",
+            "enum": ["failed", "running", "passed", "none"]
+          },
+          "failedChecks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reviewers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reviewAskedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changesRequestedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "additions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "deletions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "stackedOn": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "repository",
+          "number",
+          "title",
+          "url",
+          "base",
+          "group",
+          "reason",
+          "checks",
+          "failedChecks",
+          "reviewers",
+          "reviewAskedAt",
+          "changesRequestedBy",
+          "additions",
+          "deletions",
+          "updatedAt",
+          "stackedOn"
+        ],
+        "additionalProperties": false
+      },
       "RequestLogProblemEncoded": {
         "type": "object",
         "properties": {
@@ -9222,31 +9539,6 @@
           "title": {
             "type": "string",
             "enum": ["The request log is unavailable."]
-          }
-        },
-        "required": ["type"],
-        "additionalProperties": false
-      },
-      "HubStoreProblemEncoded": {
-        "type": "object",
-        "properties": {
-          "detail": {
-            "type": "string"
-          },
-          "instance": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["urn:cota:hub-store-unavailable"]
-          },
-          "status": {
-            "type": "number",
-            "enum": [503]
-          },
-          "title": {
-            "type": "string",
-            "enum": ["The hub store failed."]
           }
         },
         "required": ["type"],
@@ -15094,6 +15386,9 @@
     },
     {
       "name": "tasks"
+    },
+    {
+      "name": "pull-requests"
     }
   ]
 }

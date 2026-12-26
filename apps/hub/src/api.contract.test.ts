@@ -59,6 +59,7 @@ const access: Readonly<Record<string, Access>> = {
   "DELETE /api/filings/{session}": "reader",
   "GET /api/task-changes": "reader",
   "GET /api/board": "reader",
+  "GET /api/pull-requests": "reader",
   "POST /api/sign-out": "owner",
   "GET /api/sign-ins": "owner",
   "DELETE /api/sign-ins": "owner",

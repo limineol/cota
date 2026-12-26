@@ -282,6 +282,33 @@ describe("parse", () => {
       }),
   );
 
+  it.effect(
+    "reads the GitHub token and the checks that wait for a person, and has none without [github]",
+    () =>
+      Effect.gen(function* () {
+        const pools = '[pools.codex]\nprotocol = "chatgpt-codex"';
+        const env = { ...environment, GITHUB: "github-token-7c1e" };
+        const read = (github: string) =>
+          Effect.map(parse(minimal(`${github}\n${pools}`), env), (config) =>
+            Option.getOrNull(
+              Option.map(config.github, ({ token, waitingChecks }) => [
+                Redacted.value(token),
+                waitingChecks,
+              ]),
+            ),
+          );
+        const token = '[github]\ntoken = { env = "GITHUB" }';
+        expect(yield* read(token)).toEqual(["github-token-7c1e", []]);
+        expect(
+          yield* read(`${token}\nwaiting_checks = ["approval-gate"]`),
+        ).toEqual(["github-token-7c1e", ["approval-gate"]]);
+        expect(yield* read("")).toBeNull();
+        expect(yield* problemsOf(minimal(`${token}\n${pools}`))).toBe(
+          'the environment variable GITHUB is not set\n  at ["github"]["token"]',
+        );
+      }),
+  );
+
   it.effect("needs a directory in [archive]", () =>
     Effect.gen(function* () {
       expect(

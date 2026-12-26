@@ -58,6 +58,7 @@ export const secrets = {
   keptLogin: "kept-login-for-personal-c42d",
   clickhousePassword: "clickhouse-password-77aa",
   ownerPassword: "owner-password-b9e4",
+  gitHubToken: "github-token-for-the-owner-2d6a",
 } as const;
 
 const environment = {
@@ -69,6 +70,7 @@ const environment = {
   PERSONAL_LOGIN: secrets.keptLogin,
   CLICKHOUSE_PASSWORD: secrets.clickhousePassword,
   COTA_OWNER_PASSWORD: secrets.ownerPassword,
+  GITHUB_TOKEN: secrets.gitHubToken,
 };
 
 export class Logs extends Context.Service<
@@ -108,6 +110,7 @@ const configText = (
   providerUrl: string,
   relay: string,
   signIn: boolean,
+  gitHub: boolean,
   dashboard: string,
 ) => `
 [hub]
@@ -121,6 +124,8 @@ ${relay}
 directory = ${JSON.stringify(dashboard)}
 
 ${signIn ? '[sign_in]\npassword = { env = "COTA_OWNER_PASSWORD" }' : ""}
+
+${gitHub ? '[github]\ntoken = { env = "GITHUB_TOKEN" }\nwaiting_checks = ["approval-gate"]' : ""}
 
 [clickhouse]
 url = "http://127.0.0.1:8123/"
@@ -308,6 +313,8 @@ export interface Options {
   readonly recorder?: Layer.Layer<RecordExchange.RecordExchange>;
   /** Whether the hub has an owner password, `secrets.ownerPassword`; it does unless this is false. */
   readonly signIn?: boolean;
+  /** Whether the hub has a GitHub token, `secrets.gitHubToken`; it does unless this is false. */
+  readonly gitHub?: boolean;
   /** The folder the hub serves the dashboard from; by default one that does not exist. */
   readonly dashboard?: string;
   /** The hub store's file, which a test may have written to; by default a scratch one, deleted with the layer. */
@@ -323,6 +330,9 @@ export const quotaPaths = {
   anthropicToken: "/quota/anthropic/token",
   chatgptToken: "/quota/chatgpt/token",
 } as const;
+
+/** Where the harness's hub queries GitHub, on the fake provider. */
+export const gitHubPath = "/github/graphql";
 
 const quotaEndpointsOf = (url: string) => ({
   usage: {
@@ -361,6 +371,7 @@ const hubOver = <Sql>(sql: Layer.Layer<Sql>, options: Options) =>
           fake.url,
           options.relay ?? "",
           options.signIn ?? true,
+          options.gitHub ?? true,
           options.dashboard ?? noDashboard,
         ),
       ).pipe(
@@ -372,6 +383,7 @@ const hubOver = <Sql>(sql: Layer.Layer<Sql>, options: Options) =>
       return Hub.layer(config, {
         protocols: options.protocols,
         quota: quotaEndpointsOf(fake.url),
+        github: `${fake.url}${gitHubPath}`,
       }).pipe(
         Layer.provide(options.recorder ?? RecordExchange.off),
         Layer.provideMerge(
