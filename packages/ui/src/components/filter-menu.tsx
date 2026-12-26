@@ -43,7 +43,7 @@ function FilterMenu(props: {
                 {(name) => (
                   <>
                     {" "}
-                    <FilterMenuChosen>{name}</FilterMenuChosen>
+                    <FilterMenuChosen title={name}>{name}</FilterMenuChosen>
                   </>
                 )}
               </For>
@@ -74,9 +74,12 @@ function FilterMenu(props: {
   );
 }
 
-function FilterMenuChosen(props: { children: JSX.Element }) {
+function FilterMenuChosen(props: { title?: string; children: JSX.Element }) {
   return (
-    <span class="max-w-32 truncate rounded-block bg-surface-3 px-1.5 leading-5 font-normal text-text">
+    <span
+      title={props.title}
+      class="max-w-32 truncate rounded-block bg-surface-3 px-1.5 leading-5 font-normal text-text"
+    >
       {props.children}
     </span>
   );

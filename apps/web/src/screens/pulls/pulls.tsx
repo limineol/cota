@@ -12,6 +12,13 @@ import {
   PageHeader,
   PageTitle,
 } from "@cota/ui/components/page";
+import {
+  ChecksDot,
+  type ChecksState,
+  DiffSize,
+  PullRequestLink,
+  WholeText,
+} from "@cota/ui/components/pull-request";
 import { Segmented } from "@cota/ui/components/segmented";
 import { Skeleton } from "@cota/ui/components/skeleton";
 import { Stat, StatLabel, StatNote, StatValue } from "@cota/ui/components/stat";
@@ -19,7 +26,6 @@ import {
   TaskGroup,
   TaskGroupHead,
   TaskList,
-  TaskNumber,
   TaskRow,
   TaskRowLine,
   TaskRowNote,
@@ -310,10 +316,16 @@ function Figures(props: {
   );
 }
 
-const checksText = ({ checks }: Pull) => {
-  if (checks.failing.length > 0) return `${checks.failing.length} failing`;
-  if (checks.running > 0) return `${checks.running} running`;
-  return checks.passed > 0 ? `${checks.passed} passed` : "No checks";
+const checksOf = ({
+  checks,
+}: Pull): { readonly state: ChecksState; readonly label: string } => {
+  if (checks.failing.length > 0) {
+    return { state: "failed", label: `Failed: ${checks.failing.join(", ")}` };
+  }
+  if (checks.running > 0) return { state: "running", label: "Checks running" };
+  return checks.passed > 0
+    ? { state: "passed", label: "Checks passed" }
+    : { state: "none", label: "No checks" };
 };
 
 /** One pull request: its title, where it is and why it is in its group, then its checks, size and last change. */
@@ -329,41 +341,61 @@ function PullRow(props: {
       askedAt === null ? "" : `, ${ago(props.now - Date.parse(askedAt))}`;
     return `${asked.slice(0, 2).join(", ")}${asked.length > 2 ? ` and ${asked.length - 2} more` : ""}${since}`;
   };
+  const checks = () => checksOf(props.pull);
   return (
     <TaskRow
       under={props.under}
       aside={
         <>
-          <span
-            class="w-20 text-right"
-            title={props.pull.checks.failing.join(", ") || undefined}
-          >
-            {checksText(props.pull)}
+          <ChecksDot state={checks().state} label={checks().label} />
+          <span class="flex w-32 justify-end">
+            <DiffSize
+              added={counted(props.pull.additions)}
+              removed={counted(props.pull.deletions)}
+            />
           </span>
-          <span class="w-28 text-right font-mono text-xs">
-            +{counted(props.pull.additions)} −{counted(props.pull.deletions)}
-          </span>
-          <span class="w-24 text-right whitespace-nowrap">
+          <span class="w-20 text-right whitespace-nowrap">
             {ago(props.now - updated(props.pull))}
           </span>
         </>
       }
     >
       <TaskRowLine>
-        <TaskTitle href={props.pull.url} target="_blank" rel="noreferrer">
-          {props.pull.title}
-        </TaskTitle>
+        <WholeText
+          whole={props.pull.title}
+          render={(rendered) => (
+            <TaskTitle
+              {...rendered}
+              href={props.pull.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {props.pull.title}
+            </TaskTitle>
+          )}
+        />
       </TaskRowLine>
       <TaskRowNote>
-        <TaskNumber>
+        <PullRequestLink href={props.pull.url}>
           {nameOf(props.pull)} #{props.pull.number}
-        </TaskNumber>
+        </PullRequestLink>
         <span class="text-text-2">{props.pull.why}</span>
         <Show when={props.pull.group === "waiting" ? reviewers() : null}>
-          {(names) => <span>{names()}</span>}
+          {(names) => (
+            <WholeText
+              whole={props.pull.asked.join(", ")}
+              shortened={props.pull.asked.length > 2}
+              render={(rendered) => <span {...rendered}>{names()}</span>}
+            />
+          )}
         </Show>
-        <span class="@2xl/panel:hidden">
-          {checksText(props.pull)}, {ago(props.now - updated(props.pull))}
+        <span class="flex items-center gap-2.5 @2xl/panel:hidden">
+          <ChecksDot state={checks().state} label={checks().label} />
+          <DiffSize
+            added={counted(props.pull.additions)}
+            removed={counted(props.pull.deletions)}
+          />
+          {ago(props.now - updated(props.pull))}
         </span>
       </TaskRowNote>
     </TaskRow>
