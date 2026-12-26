@@ -131,7 +131,10 @@ export const judged = Effect.fn("Move.judged")(function* (
   const now = yield* DateTime.now;
   const staleSince = DateTime.subtractDuration(now, staleAfter);
   return [...pullRequests].sort(newestFirst).map((pullRequest): Judged => {
-    const checks = Checks.together(pullRequest.checks, waitingChecks);
+    const known = Checks.together(pullRequest.checks, waitingChecks);
+    const checks = pullRequest.hasHiddenChecks
+      ? Checks.withHidden(known)
+      : known;
     const found = reasonOf(pullRequest, checks.state);
     const reason =
       pullRequest.isDraft &&

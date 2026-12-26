@@ -241,16 +241,11 @@ export const layer = (options: Options): Layer.Layer<GitHub> =>
       /** A pull request with every page of its checks; none when it is gone before the last. */
       const whole = Effect.fn("GitHub.whole")(function* (
         node: Answers.PullRequestNode,
-        isHidden: boolean,
+        hidesChecks: boolean,
       ) {
-        const withChecks = (checks: PullRequest["checks"]) =>
-          Option.some({
-            id: node.id,
-            pullRequest: Answers.pullRequestOf(node, checks),
-          });
-        if (isHidden) return withChecks(null);
         const first = Answers.checksOf(node.commits);
         const checks = [...first.checks];
+        let hasHiddenChecks = hidesChecks;
         let after = first.next;
         while (after !== null) {
           const more: Answer<typeof Answers.MoreChecks.Type> = yield* ask(
@@ -260,12 +255,15 @@ export const layer = (options: Options): Layer.Layer<GitHub> =>
           );
           const { node: found } = more.data;
           if (found === null) return Option.none<Found>();
-          if (more.errors.some(isHiddenCheck)) return withChecks(null);
+          if (more.errors.some(isHiddenCheck)) hasHiddenChecks = true;
           const page = Answers.checksOf(found.commits);
           checks.push(...page.checks);
           after = page.next;
         }
-        return withChecks(checks);
+        return Option.some({
+          id: node.id,
+          pullRequest: Answers.pullRequestOf(node, { checks, hasHiddenChecks }),
+        });
       });
 
       const detailsOf = Effect.fn("GitHub.detailsOf")(function* (
@@ -287,7 +285,7 @@ export const layer = (options: Options): Layer.Layer<GitHub> =>
         return Arr.getSomes(found);
       });
 
-      /** Those given, asked for again while GitHub works out whether they merge, without those gone by then. */
+      /** Those given, asked for again while GitHub works out whether they merge, without those gone by then. One it cannot ask for again stays unknown: the rest of the reading is whole. */
       const settled = Effect.fn("GitHub.settled")(function* (
         all: ReadonlyArray<Found>,
       ) {
@@ -302,9 +300,10 @@ export const layer = (options: Options): Layer.Layer<GitHub> =>
             Arr.chunksOf(unknown, mergesAtOnce),
             (ids) => ask(mergeQuery, { ids: [...ids] }, Answers.Merges),
             { concurrency: requestsAtOnce },
-          );
+          ).pipe(Effect.option);
+          if (Option.isNone(answers)) return held;
           const merges = new Map(
-            answers
+            answers.value
               .flatMap(({ data }) => data.nodes)
               .filter((node) => node !== null)
               .map((node) => [node.id, node]),

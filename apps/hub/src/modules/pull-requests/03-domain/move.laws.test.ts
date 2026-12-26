@@ -85,16 +85,15 @@ const anyPullRequest = Arbitrary.all({
   ),
   wantChanges: pick([[], ["ana"], ["ana", "bo"]]),
   checks: Arbitrary.array(check, { maxLength: 3 }),
-  areChecksHidden: pick([true, false, false, false]),
+  hasHiddenChecks: pick([true, false, false, false]),
 });
 
 const pullRequests = Arbitrary.array(anyPullRequest, { maxLength: 6 }).pipe(
   Arbitrary.map((drafts) =>
     drafts.map(
-      ({ age, areChecksHidden, checks, ...fields }, index): PullRequest =>
+      ({ age, ...fields }, index): PullRequest =>
         pullRequest({
           ...fields,
-          checks: areChecksHidden ? null : checks,
           number: index + 1,
           updatedAt: minutesBefore(age),
         }),
@@ -115,6 +114,7 @@ const reasonsOf = (
   one: PullRequest,
 ): ReadonlyArray<readonly [string, string]> => {
   const { state } = Checks.together(one.checks, waiting);
+  const isKnown = state === "failed" || state === "running";
   const persons = one.asked.filter(({ isTeam }) => !isTeam);
   const wanted =
     one.reviewDecision === "CHANGES_REQUESTED" ||
@@ -148,7 +148,7 @@ const reasonsOf = (
     [review && one.asked.length === 0, "no-reviewer", "you"],
     [one.mergeState === "BEHIND", "behind", "you"],
     [one.mergeState === "BLOCKED", "blocked", "you"],
-    [one.checks === null, "checks-unknown", "you"],
+    [one.hasHiddenChecks && !isKnown, "checks-unknown", "you"],
     [true, "ready", "you"],
   ];
   return rows.flatMap(([holds, reason, group]) =>
@@ -201,7 +201,7 @@ it.effect.prop(
       const reversed = all
         .map((one) => ({
           ...one,
-          checks: one.checks?.toReversed() ?? null,
+          checks: one.checks.toReversed(),
           asked: one.asked.toReversed(),
           wantChanges: one.wantChanges.toReversed(),
         }))
@@ -276,23 +276,31 @@ it.effect.prop(
 );
 
 it.effect.prop(
-  "PR9: a pull request whose checks the token may not read is never said to be ready, and one with nothing else against it is ready if they passed",
+  "PR9: a pull request whose checks the token may not all read is never said to be ready, and is what it would be without those hidden for any other reason",
   { all: pullRequests },
   ({ all }) =>
     Effect.gen(function* () {
-      const hidden = all.map((one) => ({ ...one, checks: null }));
-      const passed = all.map((one) => ({
-        ...one,
-        checks: [run("build", "SUCCESS")],
-      }));
-      const ifPassed = byNumber(yield* judge(passed));
-      for (const one of yield* judge(hidden)) {
-        const reason = ifPassed.get(one.pullRequest.number)?.reason;
-        expect(one.checks).toEqual({ state: "unknown", failed: [] });
+      const withHidden = (hasHiddenChecks: boolean) =>
+        judge(all.map((one) => ({ ...one, hasHiddenChecks })));
+      const without = byNumber(yield* withHidden(false));
+      for (const one of yield* withHidden(true)) {
+        const reason = without.get(one.pullRequest.number)?.reason;
         expect(one.reason).toBe(reason === "ready" ? "checks-unknown" : reason);
       }
     }),
 );
+
+it("checks beside hidden ones still say one failed or is running, and nothing better", () => {
+  const states = ["FAILURE", "PENDING", "SUCCESS"].map((state) =>
+    Checks.withHidden(Checks.together([status("deploy", state)], [])),
+  );
+  expect([...states, Checks.withHidden(Checks.together([], []))]).toEqual([
+    { state: "failed", failed: ["deploy"] },
+    { state: "running", failed: [] },
+    { state: "unknown", failed: [] },
+    { state: "unknown", failed: [] },
+  ]);
+});
 
 it.effect(
   "a pull request is stacked on the open one of its repository whose branch is its base, never on a fork's",

@@ -33,6 +33,7 @@ export const pullRequest = (
   reviewAskedAt: null,
   wantChanges: [],
   checks: [],
+  hasHiddenChecks: false,
   ...fields,
 });
 

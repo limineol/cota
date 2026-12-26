@@ -220,10 +220,11 @@ layer(FakeProvider.layer)("GitHub", (it) => {
   );
 
   it.effect(
-    "says of each pull request alone that the token may not read its checks, on the first page or a later one",
+    "says of each pull request alone that the token may not read all its checks, on the first page or a later one, and keeps those it may",
     () =>
       Effect.gen(function* () {
-        const passed = [run("build", "SUCCESS")];
+        const deployed = status("deploy", "FAILURE");
+        const passed = [run("build", "SUCCESS"), deployed];
         const hundreds = Array.from({ length: 250 }, (_, index) =>
           run(`check ${index}`, "SUCCESS"),
         );
@@ -242,10 +243,14 @@ layer(FakeProvider.layer)("GitHub", (it) => {
         expect(outcome).toMatchObject({
           success: {
             pullRequests: [
-              { number: 1, checks: passed },
-              { number: 2, checks: null },
-              { number: 3, checks: null },
-              { number: 4, checks: hundreds },
+              { number: 1, checks: passed, hasHiddenChecks: false },
+              { number: 2, checks: [deployed], hasHiddenChecks: true },
+              {
+                number: 3,
+                checks: hundreds.slice(0, 200),
+                hasHiddenChecks: true,
+              },
+              { number: 4, checks: hundreds, hasHiddenChecks: false },
             ],
           },
         });
@@ -312,14 +317,14 @@ layer(FakeProvider.layer)("GitHub", (it) => {
     }),
   );
 
-  it.effect("fails when it cannot ask again whether one merges", () =>
+  it.effect("keeps a reading when it cannot ask again whether one merges", () =>
     Effect.gen(function* () {
       const { outcome } = yield* settling(
         [pullRequest({ mergeable: "UNKNOWN" })],
         () => "fail",
       );
       expect(outcome).toMatchObject({
-        failure: { kind: "failed", detail: "GitHub answered 502." },
+        success: { pullRequests: [{ mergeable: "UNKNOWN" }] },
       });
     }),
   );

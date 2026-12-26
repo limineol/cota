@@ -9026,7 +9026,7 @@ export const layer = (policy: Admission.Policy) =>
     find: 'if (checks === "unknown") return "checks-unknown";',
     replace: 'if (checks === "unknown") return "ready";',
     killedBy:
-      "PR9: a pull request whose checks the token may not read is never said to be ready, and one with nothing else against it is ready if they passed",
+      "PR9: a pull request whose checks the token may not all read is never said to be ready, and is what it would be without those hidden for any other reason",
   },
   {
     name: "one refusal of checks hides those of the whole batch",
@@ -9034,15 +9034,15 @@ export const layer = (policy: Admission.Policy) =>
     find: "whole(node, hidden.has(index)),",
     replace: "whole(node, hidden.size > 0),",
     killedBy:
-      "says of each pull request alone that the token may not read its checks, on the first page or a later one",
+      "says of each pull request alone that the token may not read all its checks, on the first page or a later one, and keeps those it may",
   },
   {
     name: "a later page of checks refused is taken for an empty one",
     file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
-    find: "if (more.errors.some(isHiddenCheck)) return withChecks(null);",
+    find: "if (more.errors.some(isHiddenCheck)) hasHiddenChecks = true;",
     replace: "",
     killedBy:
-      "says of each pull request alone that the token may not read its checks, on the first page or a later one",
+      "says of each pull request alone that the token may not read all its checks, on the first page or a later one, and keeps those it may",
   },
   {
     name: "GitHub is asked again at once whether a pull request merges",
@@ -9083,5 +9083,20 @@ export const layer = (policy: Admission.Policy) =>
     replace: 'mergeable === "UNKNOWN" || mergeState === "";',
     killedBy:
       "asks again, 2 seconds apart, whether those GitHub does not know of yet merge, until it knows, and leaves out one gone by then",
+  },
+  {
+    name: "hidden checks hide one known to have failed",
+    file: `${pullRequestsModule}/03-domain/checks.ts`,
+    find: 'known.state === "failed" || known.state === "running"',
+    replace: 'known.state === "running"',
+    killedBy:
+      "checks beside hidden ones still say one failed or is running, and nothing better",
+  },
+  {
+    name: "a reading is lost when it cannot be asked again whether one merges",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: ").pipe(Effect.option);",
+    replace: ").pipe(Effect.map(Option.some));",
+    killedBy: "keeps a reading when it cannot ask again whether one merges",
   },
 ];

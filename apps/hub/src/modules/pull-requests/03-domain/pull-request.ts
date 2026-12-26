@@ -33,8 +33,9 @@ export interface PullRequest {
   readonly reviewAskedAt: DateTime.Utc | null;
   /** The reviewers whose latest opinion asks for changes. */
   readonly wantChanges: ReadonlyArray<string>;
-  /** The checks of its last commit; null when the token may not read them all. */
-  readonly checks: ReadonlyArray<Check> | null;
+  readonly checks: ReadonlyArray<Check>;
+  /** Whether it has checks the token may not read, besides `checks`. */
+  readonly hasHiddenChecks: boolean;
 }
 
 /** Whether GitHub has not worked out yet whether it merges. */

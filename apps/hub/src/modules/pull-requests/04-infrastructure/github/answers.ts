@@ -180,7 +180,7 @@ export const checksOf = (
 
 export const pullRequestOf = (
   node: PullRequestNode,
-  checks: PullRequest["checks"],
+  { checks, hasHiddenChecks }: Pick<PullRequest, "checks" | "hasHiddenChecks">,
 ): PullRequest => ({
   repository: node.repository.nameWithOwner,
   number: node.number,
@@ -210,4 +210,5 @@ export const pullRequestOf = (
     .filter(({ state }) => state === "CHANGES_REQUESTED")
     .map(({ author }) => author?.login ?? "ghost"),
   checks,
+  hasHiddenChecks,
 });

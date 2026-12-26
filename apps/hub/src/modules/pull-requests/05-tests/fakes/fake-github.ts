@@ -61,7 +61,7 @@ const commitsOf = (
   after: string | null | undefined,
   isRefused: boolean,
 ) => {
-  const contexts = paged((checks ?? []).map(checkNode), after);
+  const contexts = paged(checks, after);
   return {
     nodes: [
       {
@@ -70,9 +70,14 @@ const commitsOf = (
             contexts.nodes.length === 0
               ? null
               : {
-                  contexts: isRefused
-                    ? { ...contexts, nodes: contexts.nodes.map(() => null) }
-                    : contexts,
+                  contexts: {
+                    ...contexts,
+                    nodes: contexts.nodes.map((check) =>
+                      isRefused && check._tag === "Run"
+                        ? null
+                        : checkNode(check),
+                    ),
+                  },
                 },
         },
       },
@@ -152,7 +157,7 @@ const notFound = (path: ReadonlyArray<string | number>) => ({
  * GitHub's GraphQL API over the pull requests given, for the adapter's four
  * queries: 100 a page, `counted` in all, those at the indexes of `gone`
  * listed but gone when asked for by id. `refuses` says of which, by index and
- * page, the token may not read the checks. `merges` gives what a pull request,
+ * page, the token may not read the check runs. `merges` gives what a pull request,
  * by index, has changed to when it is asked for the nth time whether it
  * merges, or null when it is gone by then.
  */

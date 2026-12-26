@@ -30,10 +30,10 @@ waiting_checks = ["approval-gate", "license/cla"]
 
 - **Which.** Every open pull request the token's user wrote, in repositories that are not archived: `is:pr is:open author:@me archived:false`, newest change first. GitHub's search gives at most 1,000; when it counts more, the answer says it is partial.
 - **How.** The ids first, 100 a page. Then their details by id, in batches of 20, at most 5 at once. A pull request with more than 100 checks has the rest read, page by page, before it is judged.
-- **Whether it merges.** GitHub works that out only once it is asked, and answers `UNKNOWN` until it has. After the details, the hub asks again for those with `mergeable` or `mergeStateStatus` still `UNKNOWN`, for those two fields only, up to 100 by id in a request. It waits 2 seconds before each try, takes both fields from the new answer, and stops when none is unknown or after 3 tries. What is unknown then stays so (`merge-unknown`).
+- **Whether it merges.** GitHub works that out only once it is asked, and answers `UNKNOWN` until it has. After the details, the hub asks again for those with `mergeable` or `mergeStateStatus` still `UNKNOWN`, for those two fields only, up to 100 by id in a request. It waits 2 seconds before each try, takes both fields from the new answer, and stops when none is unknown or after 3 tries. What is unknown then, or when a try fails, stays so (`merge-unknown`): the rest of the reading is whole.
 - **All or nothing.** One failed request fails the reading: a part is never shown as the whole. A pull request that is gone when it is asked for by id (`null`) is left out.
 - **Each request** is a `POST` to `https://api.github.com/graphql` with `Authorization: Bearer <token>` and `User-Agent: cota/<version>`, abandoned after 30 seconds. No redirect is followed.
-- **An answer with `errors`** is a failure, whatever its status, but for a `NOT_FOUND` of an id that is gone, and a `FORBIDDEN` of a pull request's checks. GitHub answers the second to a token that may not read checks, as no fine-grained one may. The error's path says whose they are: that pull request's checks are `unknown`, whatever else of them was read, and no other's are.
+- **An answer with `errors`** is a failure, whatever its status, but for a `NOT_FOUND` of an id that is gone, and a `FORBIDDEN` of a pull request's checks. GitHub answers the second to a token that may not read checks, as no fine-grained one may. The error's path says whose they are: that pull request has hidden checks beside those read, and no other has.
 
 | Answer | Failure |
 | --- | --- |
@@ -56,7 +56,7 @@ A pull request's checks are those of its last commit.
 - It is **failed** when it ended `FAILURE`, `TIMED_OUT`, `STARTUP_FAILURE` or `ACTION_REQUIRED`, or is a status `FAILURE` or `ERROR`; **running** when it has not ended, or is a status `PENDING` or `EXPECTED`; **passed** when it ended `SUCCESS` or `NEUTRAL`. `SKIPPED`, `CANCELLED`, `STALE` and any the hub does not know count for nothing.
 - One named in `waiting_checks` never counts as running. It counts as failed or passed as any other.
 
-Together they are `failed` with one failed, else `running` with one running, else `passed` with one passed, else `none`. Those the token may not read are `unknown`.
+Together they are `failed` with one failed, else `running` with one running, else `passed` with one passed, else `none`. With hidden ones beside them, `failed` and `running` stand, as a hidden check cannot undo them, and anything else is `unknown`.
 
 ## Whose move it is
 
@@ -116,6 +116,6 @@ A pull request is **stacked on** another when both are of one repository, the ot
 - **PR6**: however many ask at once, one reading runs; no reading starts before the last one's 2 minutes, its backoff or its rate limit end.
 - **PR7**: once there is a good reading, asking never waits, and a failure never removes it.
 - **PR8**: no answer, failure or log line holds the token, and every request goes to the one endpoint with a query, never a mutation.
-- **PR9**: a pull request whose checks the token may not read is never `ready`.
+- **PR9**: a pull request with checks the token may not read is never `ready`.
 
 PR1 to PR4 and PR9 are property tests over generated pull requests (`03-domain/move.laws.test.ts`), PR1 against the table written out a second time. PR5 is one over generated stacks, circles among them (`apps/web/src/shared/domain/pull-requests.laws.test.ts`). PR6 and PR7 run on a test clock (`03-domain/readings.laws.test.ts`). PR8 reads every request a fake GitHub receives (`04-infrastructure/github/github.test.ts`), and the contract test looks for the token in a whole hub's answers and log. None of them runs against GitHub itself; the module was run against it once, by hand, on 2026-12-26.
