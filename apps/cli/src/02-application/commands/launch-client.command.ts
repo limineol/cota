@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Result } from "effect";
+import { Clock, Context, Effect, Layer, Option, Result } from "effect";
 import { CodexProviders } from "#02-application/interfaces/codex-providers.ts";
 import { Environment } from "#02-application/interfaces/environment.ts";
 import { Files, type FilesFailed } from "#02-application/interfaces/files.ts";
@@ -19,6 +19,7 @@ import type {
   ConfigurationInvalid,
 } from "#03-domain/configuration.ts";
 import * as Launch from "#03-domain/launch.ts";
+import * as LaunchChain from "#03-domain/launch-chain.ts";
 import {
   type DirectoryUnknown,
   keptAnswersFile,
@@ -54,6 +55,9 @@ export class LaunchClient extends Context.Service<
     ) => Effect.Effect<number, ConfigurationUnread>;
   }
 >()("@cota/cli/LaunchClient") {}
+
+/** The status of a launch that stopped. */
+const stopped = 1;
 
 /** The status of a client that was found but could not be started, as a shell gives it. */
 const couldNotStart = 126;
@@ -251,6 +255,16 @@ export const layer: Layer.Layer<
           yield* terminal.printError(`${decision.line}\n`);
           return decision.status;
         }
+        const chain = LaunchChain.launchedAt(
+          variables[LaunchChain.chainVariable],
+          yield* Clock.currentTimeMillis,
+        );
+        if (Option.isNone(chain)) {
+          yield* terminal.printError(
+            `cota: ${command} was launched ${LaunchChain.longestChain} times in a row, each by the one before, so ${decision.command} starts cota's shim and not the client; it did not start.\n`,
+          );
+          return stopped;
+        }
         if (Option.isSome(decision.notice)) {
           yield* terminal.printError(`${decision.notice.value}\n`);
         }
@@ -267,7 +281,10 @@ export const layer: Layer.Layer<
           );
         }
         const started = yield* Effect.result(
-          processes.start(decision.command, decision.args, decision.variables),
+          processes.start(decision.command, decision.args, {
+            ...decision.variables,
+            [LaunchChain.chainVariable]: chain.value,
+          }),
         );
         if (Result.isFailure(started)) {
           yield* terminal.printError(

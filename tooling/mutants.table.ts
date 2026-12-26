@@ -7571,10 +7571,17 @@ export const layer = (policy: Admission.Policy) =>
   {
     name: "cota started as claude.exe reads its arguments as its own",
     file: cliShims,
-    find: "  return command === undefined ? args : [command, ...args];",
+    find: '  return name === "claude.exe" ? ["claude", ...args] : args;',
     replace: "  return args;",
     killedBy:
       "reads the client from the name cota was started by, and leaves any other start as given",
+  },
+  {
+    name: "a chain of launches has no end",
+    file: "apps/cli/src/03-domain/launch-chain.ts",
+    find: "  return before >= longestChain",
+    replace: "  return before < 0",
+    killedBy: "ends at its longest when each launch starts the next at once",
   },
   {
     name: "cota's own .exe shim is taken for the real client",
@@ -7582,7 +7589,7 @@ export const layer = (policy: Admission.Policy) =>
     find: '  path.replace(/\\.exe$/i, ".cmd");',
     replace: "  path;",
     killedBy:
-      "give each client an .exe that is cota, found again as a shim and never as the client, and removed with the .cmd",
+      "give Claude Code alone an .exe that is cota, found again as a shim and never as the client, and removed with the .cmd",
   },
   {
     name: "a Windows scheduled task runs cota directly instead of through conhost.exe --headless",

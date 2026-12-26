@@ -58,7 +58,7 @@ const paths: Effect.Effect<Paths, unknown> = Effect.fromResult(
 
 layer(windows())("the shims on Windows", (it) => {
   it.effect(
-    "give each client an .exe that is cota, found again as a shim and never as the client, and removed with the .cmd",
+    "give Claude Code alone an .exe that is cota, found again as a shim and never as the client, and removed with the .cmd",
     () =>
       Effect.gen(function* () {
         const files = yield* Files;
@@ -69,6 +69,13 @@ layer(windows())("the shims on Windows", (it) => {
 
         yield* install.execute(where);
         expect(yield* files.sameFile(claude, program)).toBe(true);
+        expect(yield* files.list(where.shims)).toEqual([
+          "claude.cmd",
+          "claude.exe",
+          "codex.cmd",
+          "opencode.cmd",
+          "pi.cmd",
+        ]);
         expect(yield* install.execute(where)).toEqual([
           "cota: the shims and their PATH line were in place already.",
         ]);

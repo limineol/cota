@@ -5,7 +5,7 @@ import {
   shimMarker,
 } from "@cota/hub/shim";
 import { Option } from "effect";
-import { type Command, commands } from "./client.ts";
+import type { Command } from "./client.ts";
 import type { System } from "./system.ts";
 
 export { isShim, markedFileOf, shimHeadBytes, shimMarker };
@@ -36,24 +36,26 @@ export const shimOf = (system: System, cota: string, command: Command): Shim =>
       };
 
 /**
- * The other name of `cota` that a client's shim has on Windows, where a
- * program that starts a client without a shell runs only an `.exe`: T3 Code
- * passes over the `.cmd` and starts the real client.
+ * The other name of `cota` that Claude Code's shim has on Windows, where the
+ * Claude Agent SDK runs only an `.exe`: T3 Code passes over the `.cmd` and
+ * starts the real Claude Code. No other client has one: mise's `codex.exe`
+ * runs the first `codex.exe` on `PATH`, which would be `cota` again.
  */
 export const programNameOf = (
   system: System,
   command: Command,
 ): Option.Option<string> =>
-  system === "win32" ? Option.some(`${command}.exe`) : Option.none();
+  system === "win32" && command === "claude"
+    ? Option.some("claude.exe")
+    : Option.none();
 
-/** The arguments `cota` was given, after the client's name when it was started by one of its names of a client. */
+/** The arguments `cota` was given, after `claude` when it was started by that name. */
 export const argumentsOf = (
   program: string,
   args: ReadonlyArray<string>,
 ): ReadonlyArray<string> => {
   const name = program.split(/[\\/]/).at(-1)?.toLowerCase();
-  const command = commands.find((each) => name === `${each}.exe`);
-  return command === undefined ? args : [command, ...args];
+  return name === "claude.exe" ? ["claude", ...args] : args;
 };
 
 /** The `cota` a shim runs, read back from its text. */
