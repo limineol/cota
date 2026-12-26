@@ -20,6 +20,9 @@ colors:
   progress: "#b07a00"
   done: "#6f52d9"
   asked: "#1a5ec8"
+  link: "#1a5ec8"
+  added: "#1a7346"
+  removed: "#c22f2b"
   pool-1: "#c75a14"
   pool-2: "#2f7bd6"
   pool-3: "#14855e"
@@ -51,6 +54,9 @@ colors:
   progress-dark: "#e0ad35"
   done-dark: "#8f8cf5"
   asked-dark: "#4d9cf7"
+  link-dark: "#4d9cf7"
+  added-dark: "#4cc38a"
+  removed-dark: "#f26d6a"
   pool-1-dark: "#d95926"
   pool-2-dark: "#3987e5"
   pool-3-dark: "#199e70"
@@ -283,6 +289,24 @@ components:
   live-dark:
     backgroundColor: "{colors.surface-dark}"
     textColor: "{colors.ok-dark}"
+  github-link:
+    backgroundColor: "{colors.surface-2}"
+    textColor: "{colors.link}"
+  github-link-dark:
+    backgroundColor: "{colors.surface-2-dark}"
+    textColor: "{colors.link-dark}"
+  lines-added:
+    backgroundColor: "{colors.surface-2}"
+    textColor: "{colors.added}"
+  lines-added-dark:
+    backgroundColor: "{colors.surface-2-dark}"
+    textColor: "{colors.added-dark}"
+  lines-removed:
+    backgroundColor: "{colors.surface-2}"
+    textColor: "{colors.removed}"
+  lines-removed-dark:
+    backgroundColor: "{colors.surface-2-dark}"
+    textColor: "{colors.removed-dark}"
 ---
 
 # Cota's design
@@ -295,11 +319,13 @@ A graphite console: monochrome, with colour kept for data, and every quantity dr
 
 ## Colors
 
-Tokens are named for their role, never their value: `bg`, `rail`, `surface` to `surface-3`, `border` and `border-strong`, `text` to `text-3`, `on-text`, `danger`, `warn` and `ok` for state, and `progress`, `done` and `asked` for a task's and a session's. Red means an error and amber a window near its limit.
+Tokens are named for their role, never their value: `bg`, `rail`, `surface` to `surface-3`, `border` and `border-strong`, `text` to `text-3`, `on-text`, `danger`, `warn` and `ok` for state, `progress`, `done` and `asked` for a task's and a session's, and `link`, `added` and `removed` for a pull request. Red means an error, but for a diff's removed lines, and amber a window near its limit.
 
 **Pool hues.** `pool-1` to `pool-8` and `pool-ink` (a high-contrast monochrome ink for monochrome providers such as ChatGPT/OpenAI) are the categorical set a pool's blocks, meter fill and mark are drawn in, with `pool-neutral` as the grey overflow (`docs/specs/dashboard/spec.md`, Pool hues). A pool takes the hue the owner chose in Settings, else its provider's signature hue when free (`anthropic` orange `pool-1`, `google`/`antigravity` blue `pool-2`, `chatgpt`/`openai` `pool-ink`), else the next unused hue from `pool-1` to `pool-8`, else `pool-neutral`. Dark keeps the prototype's hues but the fourth, a purple in place of its amber, which is what a meter turns near its limit; light darkens each to hold its contrast on white. `tooling/design.test.ts` holds the set: every hue, `pool-ink` and the neutral one have at least 3:1 contrast against `surface` in their theme (WCAG 1.4.11, for graphics); each numbered hue stays apart from the next by a CIEDE2000 difference of at least 8 in normal vision and under protanopia, deuteranopia and tritanopia (Machado et al., full severity), in both themes; and every hue and `pool-ink` stay apart from `warn` and from `danger` by at least 12 in normal vision, in both themes, so a meter's warning never looks like a pool. Red and amber are not in the set: they mean an error and a window near its limit.
 
-**Task states.** `progress`, `done` and `asked` are the board's states, beside `danger` and `ok`: a task in progress is amber and a done one violet, a dropped one `text-3`; a session that asked the owner is blue, a stalled one `danger`, a working one `ok` and live, and one whose turn it is or that is idle a grey. They answer "what state?" as `danger`, `warn` and `ok` do, never "which pool?", and appear only on the board and a task's page. `tooling/design.test.ts` holds each at 3:1 or more against `surface` in both themes, and in progress, done, asked you and `danger` apart from each other by a CIEDE2000 difference of at least 12. A word set on a tint of one of them is `text`, so it reads at AA on any surface.
+**Task states.** `progress`, `done` and `asked` are the board's states, beside `danger` and `ok`: a task in progress is amber and a done one violet, a dropped one `text-3`; a session that asked the owner is blue, a stalled one `danger`, a working one `ok` and live, and one whose turn it is or that is idle a grey. They answer "what state?" as `danger`, `warn` and `ok` do, never "which pool?", and appear only on the board, a task's page and the pull requests, where they say whose move it is and that checks run. `tooling/design.test.ts` holds each at 3:1 or more against `surface` in both themes, and in progress, done, asked you and `danger` apart from each other by a CIEDE2000 difference of at least 12. A word set on a tint of one of them is `text`, so it reads at AA on any surface.
+
+**Pull requests.** `link` is the blue of a link that leaves Cota for GitHub, and of no other link; `added` and `removed` are the green and red of a diff's lines, and of nothing else. They are what a reader of GitHub already knows. Each is text, held by `tooling/design.test.ts` at 4.5:1 or more against `surface` and `surface-2` in both themes.
 
 **Token ramp.** `ramp-1` to `ramp-4` are one ordinal ramp for the kinds of tokens, cheapest to dearest: cache read, cache write, uncached input, output. The bulk, cache reads, recedes into the surface and output stands out most; the test holds each step at more contrast against `surface` than the one before, in both themes.
 
@@ -383,6 +409,13 @@ The errors screen's parts:
 
 - `error-cause`: a cause of failure in the errors table's first cell: `error-cause-title`, its headline (`docs/specs/dashboard/spec.md`, An error's headline) held to two lines and, when the message holds more, a button with a chevron that opens the whole message in `error-cause-detail`; under it, quietly, `error-cause-facts`: the provider and model, each an `error-cause-value` button that filters the list by it, and the status and error type as `error-cause-fact`s. `error-cause-latest` is the icon link to its latest request, named by its tooltip.
 
+The pull requests' parts:
+
+- `checks-dot`: how a pull request's checks stand as one dot, `ok` passed, `progress` and live running, `danger` failed, an empty ring with none; its words, and the checks that failed, are its tooltip and its text for assistive technology.
+- `diff-size`: lines added in `added` with a `+` and removed in `removed` with a `−`, in mono.
+- `pull-request-link`: a repository's name and a number in mono, the `link` to it on GitHub.
+- `whole-text`: a text that may be cut off, whose tooltip gives it whole on hover and on keyboard focus only while it is.
+
 The SQL console's parts:
 
 - `code-editor`: code typed into a textarea laid over a toned copy of its text, with line numbers in `text-3`, in mono at the body size. Its tones are ink and weight only: keywords semibold, numbers medium, names in ink, strings in `text-2`, comments italic and punctuation in `text-3`. Tab indents by two spaces unless Escape came just before, so the keyboard can still leave it; ⌘↵ or Ctrl+↵ runs. `code-editor-panel` holds it over `code-editor-bar`, whose run button writes its shortcut in `kbd`, and `code-editor-status`, a quiet figure at the bar's end.
@@ -417,13 +450,13 @@ The command palette's parts:
 
 Each rule has an id to cite in a review, the scope it applies to, what holds it, and a **Bad** and a **Good** example. The bad examples are what a screen tends to become when it is built from habit; none of them is in the repository. A correction made twice in review becomes a rule here.
 
-**Rejected on sight**, because they are what every dashboard looks like and none of them says anything about a quota: a hero or a greeting at the top of a screen; a card inside a card; a shadow under a panel; a gradient; an accent colour on a button or a link; an icon in a tinted circle beside every figure; a donut, a pie, a sparkline or a smooth area chart; a spinner in the middle of an empty panel; a pill around every label; an emoji in the interface.
+**Rejected on sight**, because they are what every dashboard looks like and none of them says anything about a quota: a hero or a greeting at the top of a screen; a card inside a card; a shadow under a panel; a gradient; an accent colour on a button or a link (a link to GitHub is `link`, below); an icon in a tinted circle beside every figure; a donut, a pie, a sparkline or a smooth area chart; a spinner in the middle of an empty panel; a pill around every label; an emoji in the interface.
 
 ### `colour-is-data`
 
 **Scope:** every screen and component. **Held by:** the theme (there is no accent token to reach for), review.
 
-The interface is monochrome: `text` on `surface`, and the selected state is `text` itself. A hue on screen always answers "which pool?", and `danger`, `warn` and `ok`, and on the board `progress`, `done` and `asked`, answer "what state?". Nothing is coloured to look inviting.
+The interface is monochrome: `text` on `surface`, and the selected state is `text` itself. A hue on screen always answers "which pool?", and `danger`, `warn` and `ok`, and on the board `progress`, `done` and `asked`, answer "what state?". Nothing is coloured to look inviting. One link is coloured: `link`, on a link that leaves Cota for GitHub.
 
 **Bad:** an accent that means nothing.
 
@@ -461,9 +494,9 @@ const hue = poolHues(pools).get(pool.id) ?? "neutral";
 
 ### `red-is-an-error`
 
-**Scope:** `danger`, `warn`, `ok`. **Held by:** `tooling/design.test.ts` (no pool hue within reach of `warn` or `danger`), review.
+**Scope:** `danger`, `warn`, `ok`, `added`, `removed`. **Held by:** `tooling/design.test.ts` (no pool hue within reach of `warn` or `danger`), review.
 
-Red means something failed or a window is full. Amber means a window is near its limit or ahead of its pace. Green means live. A figure that merely went down is not red, and a figure that went up is red only where up is worse.
+Red means something failed or a window is full. Amber means a window is near its limit or ahead of its pace. Green means live. A figure that merely went down is not red, and a figure that went up is red only where up is worse. The one red that is no error is `removed`, on the lines a diff removes beside those it adds.
 
 **Bad:** every fall is red and every rise green.
 

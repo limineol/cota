@@ -59,8 +59,8 @@ function DiffSize(
       )}
       {...rest}
     >
-      <span class="text-ok">+{props.added}</span>
-      <span class="text-danger">−{props.removed}</span>
+      <span class="text-added">+{props.added}</span>
+      <span class="text-removed">−{props.removed}</span>
     </span>
   );
 }
@@ -74,7 +74,7 @@ function PullRequestLink(props: ComponentProps<"a">) {
       target="_blank"
       rel="noreferrer"
       class={cn(
-        "shrink-0 font-mono text-xs text-asked tabular-nums underline-offset-3 outline-none hover:underline focus-visible:underline",
+        "shrink-0 font-mono text-xs text-link tabular-nums underline-offset-3 outline-none hover:underline focus-visible:underline",
         props.class,
       )}
       {...rest}
@@ -90,9 +90,6 @@ function WholeText(props: {
 }): JSX.Element {
   const [open, setOpen] = createSignal(false);
   let drawn: HTMLElement | undefined;
-  const keep = (event: { currentTarget: HTMLElement }) => {
-    drawn = event.currentTarget;
-  };
   const isCut = () =>
     drawn !== undefined && drawn.scrollWidth > drawn.clientWidth;
   return (
@@ -105,8 +102,9 @@ function WholeText(props: {
     >
       <TooltipTrigger
         render={props.render}
-        onPointerEnter={keep}
-        onFocusIn={keep}
+        ref={(element: HTMLElement) => {
+          drawn = element;
+        }}
       />
       <TooltipContent align="start">{props.whole}</TooltipContent>
     </Tooltip>

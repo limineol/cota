@@ -158,6 +158,22 @@ describe("DESIGN.md", () => {
     expect(close).toEqual([]);
   });
 
+  it("gives a link to GitHub and a diff's lines at least 4.5:1 contrast against the surfaces they are read on, in both themes", () => {
+    const below = themes.flatMap(({ theme, colors }) =>
+      ["link", "added", "removed"].flatMap((token) =>
+        ["surface", "surface-2"]
+          .map((surface) => ({
+            theme,
+            token,
+            surface,
+            ratio: contrast(colourOf(colors, token), colourOf(colors, surface)),
+          }))
+          .filter(({ ratio }) => ratio < 4.5),
+      ),
+    );
+    expect(below).toEqual([]);
+  });
+
   it("orders the token ramp from the least contrast against the surface to the most, in both themes", () => {
     for (const { colors } of themes) {
       const ratios = [1, 2, 3, 4].map((step) =>

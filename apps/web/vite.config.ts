@@ -41,7 +41,10 @@ export default defineConfig({
         route("/sessions/$session", "screens/session/session.route.tsx"),
         route("/board", "screens/board/board.route.tsx"),
         route("/board/$task", "screens/board/task.route.tsx"),
-        route("/pulls", "screens/pulls/pulls.route.tsx"),
+        route(
+          "/pull-requests",
+          "screens/pull-requests/pull-requests.route.tsx",
+        ),
         route("/errors", "screens/errors/errors.route.tsx"),
         route("/sql", "screens/sql/sql.route.tsx"),
         route("/requests/$id", "screens/request/request.route.tsx"),

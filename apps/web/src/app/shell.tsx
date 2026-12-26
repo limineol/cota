@@ -161,7 +161,7 @@ function Navigation(props: {
         />
         <SidebarItem
           render={(rendered) => (
-            <Link {...rendered} to="/pulls" onClick={navigated} />
+            <Link {...rendered} to="/pull-requests" onClick={navigated} />
           )}
           icon={<GitPullRequest />}
           label="Pull requests"
