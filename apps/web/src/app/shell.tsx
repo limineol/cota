@@ -1,6 +1,7 @@
 import { Button } from "@cota/ui/components/button";
 import {
   CircleAlert,
+  GitPullRequest,
   LayoutGrid,
   List,
   LogOut,
@@ -157,6 +158,13 @@ function Navigation(props: {
           )}
           icon={<List />}
           label="Board"
+        />
+        <SidebarItem
+          render={(rendered) => (
+            <Link {...rendered} to="/pulls" onClick={navigated} />
+          )}
+          icon={<GitPullRequest />}
+          label="Pull requests"
         />
         <SidebarItem
           render={(rendered) => (
