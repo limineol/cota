@@ -27,6 +27,8 @@ export const Checks: Story = {
     </div>
   ),
   play: async ({ canvas, userEvent }) => {
+    await userEvent.tab();
+    await waitFor(() => expect(tooltip()).toHaveTextContent("Checks passed"));
     await userEvent.hover(canvas.getByText("Failed: build, lint"));
     await waitFor(() =>
       expect(tooltip()).toHaveTextContent("Failed: build, lint"),

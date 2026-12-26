@@ -9000,7 +9000,7 @@ export const layer = (policy: Admission.Policy) =>
     replace:
       "let after: string | null = first.next === null ? first.next : null;",
     killedBy:
-      "reads the checks past the first 100, page by page, before it gives a pull request",
+      "reads the checks past the first 100, page by page and of the same commit, before it gives a pull request",
   },
   {
     name: "pull requests stacked in a circle are not drawn",
@@ -9095,8 +9095,17 @@ export const layer = (policy: Admission.Policy) =>
   {
     name: "a reading is lost when it cannot be asked again whether one merges",
     file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
-    find: ").pipe(Effect.option);",
-    replace: ").pipe(Effect.map(Option.some));",
+    find: '({ kind }) => kind !== "rate-limited",',
+    replace: "() => false,",
     killedBy: "keeps a reading when it cannot ask again whether one merges",
+  },
+  {
+    name: "a rate limit met while merge states settle is not waited for",
+    law: "PR6",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: '({ kind }) => kind !== "rate-limited",',
+    replace: "() => true,",
+    killedBy:
+      "fails when a rate limit stops it asking again whether one merges, to wait for its end",
   },
 ];

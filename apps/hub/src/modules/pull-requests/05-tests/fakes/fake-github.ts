@@ -25,6 +25,8 @@ const iso = (at: DateTime.Utc | null) =>
 
 const idOf = (index: number) => `PR_${index}`;
 
+const commitIdOf = (id: string) => `C_${id.slice(3)}`;
+
 const paged = <A>(all: ReadonlyArray<A>, after: string | null | undefined) => {
   const from = Number(after ?? 0);
   const hasNextPage = from + page < all.length;
@@ -56,42 +58,32 @@ const checkNode = (check: Check) =>
         createdAt: iso(check.startedAt),
       };
 
-const commitsOf = (
+const commitOf = (
   { checks }: PullRequest,
+  id: string,
   after: string | null | undefined,
   isRefused: boolean,
 ) => {
   const contexts = paged(checks, after);
   return {
-    nodes: [
-      {
-        commit: {
-          statusCheckRollup:
-            contexts.nodes.length === 0
-              ? null
-              : {
-                  contexts: {
-                    ...contexts,
-                    nodes: contexts.nodes.map((check) =>
-                      isRefused && check._tag === "Run"
-                        ? null
-                        : checkNode(check),
-                    ),
-                  },
-                },
-        },
-      },
-    ],
+    id: commitIdOf(id),
+    statusCheckRollup:
+      contexts.nodes.length === 0
+        ? null
+        : {
+            contexts: {
+              ...contexts,
+              nodes: contexts.nodes.map((check) =>
+                isRefused && check._tag === "Run" ? null : checkNode(check),
+              ),
+            },
+          },
   };
 };
 
 const refusal = (path: ReadonlyArray<string | number>) => ({
   type: "FORBIDDEN",
-  path: [
-    ...path,
-    ...["commits", "nodes", 0, "commit"],
-    ...["statusCheckRollup", "contexts", "nodes", 0],
-  ],
+  path: [...path, ...["statusCheckRollup", "contexts", "nodes", 0]],
   message: "Resource not accessible by personal access token",
 });
 
@@ -138,7 +130,9 @@ const nodeOf = (pullRequest: PullRequest, id: string, isRefused: boolean) => ({
         ? []
         : [{ createdAt: iso(pullRequest.reviewAskedAt) }],
   },
-  commits: commitsOf(pullRequest, null, isRefused),
+  commits: {
+    nodes: [{ commit: commitOf(pullRequest, id, null, isRefused) }],
+  },
 });
 
 export const json = (body: unknown, rest: Script = {}): Script => ({
@@ -184,7 +178,7 @@ export const answering = (
   let mergesAsked = 0;
   return (seen: Seen): Script => {
     const { query, variables } = askedOf(seen);
-    const indexOf = (id: string) => Number(id.slice(3));
+    const indexOf = (id: string) => Number(id.slice(id.indexOf("_") + 1));
     const found = (id: string) => {
       const index = indexOf(id);
       return gone.includes(index) ? undefined : pullRequests[index];
@@ -221,7 +215,7 @@ export const answering = (
         node === null
           ? [notFound(["nodes", index])]
           : refuses(indexOf(node.id), null)
-            ? [refusal(["nodes", index])]
+            ? [refusal(["nodes", index, "commits", "nodes", 0, "commit"])]
             : [],
       );
       return json({
@@ -236,9 +230,12 @@ export const answering = (
       ? json({ data: { node: null }, errors: [notFound(["node"])] })
       : json({
           data: {
-            node: {
-              commits: commitsOf(pullRequest, variables.after, isRefused),
-            },
+            node: commitOf(
+              pullRequest,
+              idOf(indexOf(id)),
+              variables.after,
+              isRefused,
+            ),
           },
           ...(isRefused ? { errors: [refusal(["node"])] } : {}),
         });

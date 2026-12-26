@@ -16,6 +16,7 @@ import {
   type HttpClientResponse,
 } from "effect/http";
 import { GitHub } from "#modules/pull-requests/02-application/interfaces/github.ts";
+import type { Check } from "#modules/pull-requests/03-domain/checks.ts";
 import {
   isMergeUnknown,
   type PullRequest,
@@ -243,22 +244,22 @@ export const layer = (options: Options): Layer.Layer<GitHub> =>
         node: Answers.PullRequestNode,
         hidesChecks: boolean,
       ) {
-        const first = Answers.checksOf(node.commits);
-        const checks = [...first.checks];
+        const commit = node.commits.nodes.at(-1)?.commit;
+        const checks: Array<Check> = [];
         let hasHiddenChecks = hidesChecks;
-        let after = first.next;
-        while (after !== null) {
+        let page = commit && Answers.checksOf(commit);
+        checks.push(...(page?.checks ?? []));
+        while (commit !== undefined && page?.next != null) {
           const more: Answer<typeof Answers.MoreChecks.Type> = yield* ask(
             checksQuery,
-            { id: node.id, after },
+            { id: commit.id, after: page.next },
             Answers.MoreChecks,
           );
           const { node: found } = more.data;
           if (found === null) return Option.none<Found>();
           if (more.errors.some(isHiddenCheck)) hasHiddenChecks = true;
-          const page = Answers.checksOf(found.commits);
+          page = Answers.checksOf(found);
           checks.push(...page.checks);
-          after = page.next;
         }
         return Option.some({
           id: node.id,
@@ -285,7 +286,7 @@ export const layer = (options: Options): Layer.Layer<GitHub> =>
         return Arr.getSomes(found);
       });
 
-      /** Those given, asked for again while GitHub works out whether they merge, without those gone by then. One it cannot ask for again stays unknown: the rest of the reading is whole. */
+      /** Those given, asked for again while GitHub works out whether they merge, without those gone by then. One it cannot ask for again stays unknown, as the rest of the reading is whole, but for a rate limit, which the next reading has to wait for. */
       const settled = Effect.fn("GitHub.settled")(function* (
         all: ReadonlyArray<Found>,
       ) {
@@ -300,7 +301,13 @@ export const layer = (options: Options): Layer.Layer<GitHub> =>
             Arr.chunksOf(unknown, mergesAtOnce),
             (ids) => ask(mergeQuery, { ids: [...ids] }, Answers.Merges),
             { concurrency: requestsAtOnce },
-          ).pipe(Effect.option);
+          ).pipe(
+            Effect.asSome,
+            Effect.catchIf(
+              ({ kind }) => kind !== "rate-limited",
+              () => Effect.succeedNone,
+            ),
+          );
           if (Option.isNone(answers)) return held;
           const merges = new Map(
             answers.value

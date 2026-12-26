@@ -51,7 +51,7 @@ const step = 50;
 
 /**
  * Reads pull requests whose merge state GitHub gives as `merges` says once it
- * is asked again, moving the clock on until the reading ends, with the ids it
+ * is asked again, or all that `failing` answers then, moving the clock on until the reading ends, with the ids it
  * was asked again for and how long after the request before.
  */
 const settling = (
@@ -59,18 +59,14 @@ const settling = (
   merges: (
     index: number,
     time: number,
-  ) => Partial<Pick<PullRequest, "mergeable" | "mergeState">> | null | "fail",
+  ) => Partial<Pick<PullRequest, "mergeable" | "mergeState">> | null,
+  failing?: FakeProvider.Script,
 ) =>
   Effect.gen(function* () {
     const asked: Array<{ ids: ReadonlyArray<string>; waited: number }> = [];
     let clock = 0;
     let last = 0;
-    const answer = FakeGitHub.answering(pullRequests, {
-      merges: (index, time) => {
-        const merge = merges(index, time);
-        return merge === "fail" ? {} : merge;
-      },
-    });
+    const answer = FakeGitHub.answering(pullRequests, { merges });
     const fiber = yield* Effect.forkChild(
       reading((seen) => {
         const { query, variables } = FakeGitHub.askedOf(seen);
@@ -78,7 +74,7 @@ const settling = (
         last = clock;
         if (variables.ids !== undefined && !query.includes("title")) {
           asked.push({ ids: variables.ids, waited });
-          if (merges(0, asked.length) === "fail") return { status: 502 };
+          if (failing !== undefined) return failing;
         }
         return answer(seen);
       }),
@@ -161,18 +157,21 @@ layer(FakeProvider.layer)("GitHub", (it) => {
   );
 
   it.effect(
-    "reads the checks past the first 100, page by page, before it gives a pull request",
+    "reads the checks past the first 100, page by page and of the same commit, before it gives a pull request",
     () =>
       Effect.gen(function* () {
         const checks = Array.from({ length: 250 }, (_, index) =>
           run(`check ${index}`, index === 249 ? "FAILURE" : "SUCCESS"),
         );
-        const { outcome } = yield* reading(
+        const { outcome, seen } = yield* reading(
           FakeGitHub.answering([pullRequest({ checks })]),
         );
         expect(outcome).toMatchObject({
           success: { pullRequests: [{ checks }] },
         });
+        expect(
+          seen.flatMap((one) => FakeGitHub.askedOf(one).variables.id ?? []),
+        ).toEqual(["C_0", "C_0"]);
       }),
   );
 
@@ -321,12 +320,28 @@ layer(FakeProvider.layer)("GitHub", (it) => {
     Effect.gen(function* () {
       const { outcome } = yield* settling(
         [pullRequest({ mergeable: "UNKNOWN" })],
-        () => "fail",
+        () => ({}),
+        { status: 502 },
       );
       expect(outcome).toMatchObject({
         success: { pullRequests: [{ mergeable: "UNKNOWN" }] },
       });
     }),
+  );
+
+  it.effect(
+    "fails when a rate limit stops it asking again whether one merges, to wait for its end",
+    () =>
+      Effect.gen(function* () {
+        const { outcome } = yield* settling(
+          [pullRequest({ mergeable: "UNKNOWN" })],
+          () => ({}),
+          { status: 429, headers: [["retry-after", "1800"]] },
+        );
+        expect(outcome).toMatchObject({
+          failure: { kind: "rate-limited", retryAt: { _tag: "Some" } },
+        });
+      }),
   );
 
   it.effect("tells each way GitHub fails apart, and when a limit ends", () =>

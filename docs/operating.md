@@ -188,6 +188,8 @@ The Pull requests screen shows your open pull requests on GitHub, grouped by who
 
 The hub only reads with it, whichever it is. Where an organization uses single sign-on, also authorize a classic token for it: Configure SSO, beside the token in GitHub's list. Until then its pull requests can be missing.
 
+Every reader key, such as `agents`, then reads this list too: the names of your private repositories, and the titles, branches, reviewers and failed checks of your pull requests there.
+
 Put the token in `secrets/` (paste it, then Enter and Ctrl-D), name it in `cota.toml`, and restart the hub:
 
 ```sh

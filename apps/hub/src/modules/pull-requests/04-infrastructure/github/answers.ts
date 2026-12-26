@@ -54,25 +54,20 @@ const CheckNode = Schema.Union([
   }),
 ]);
 
-const Commits = Schema.Struct({
-  nodes: Schema.Array(
+const Commit = Schema.Struct({
+  id: Schema.String,
+  statusCheckRollup: Schema.NullOr(
     Schema.Struct({
-      commit: Schema.Struct({
-        statusCheckRollup: Schema.NullOr(
-          Schema.Struct({
-            contexts: Schema.NullOr(
-              Schema.Struct({
-                pageInfo: Page,
-                nodes: Schema.Array(Schema.NullOr(CheckNode)),
-              }),
-            ),
-          }),
-        ),
-      }),
+      contexts: Schema.NullOr(
+        Schema.Struct({
+          pageInfo: Page,
+          nodes: Schema.Array(Schema.NullOr(CheckNode)),
+        }),
+      ),
     }),
   ),
 });
-type Commits = typeof Commits.Type;
+type Commit = typeof Commit.Type;
 
 const PullRequestNode = Schema.Struct({
   id: Schema.String,
@@ -123,7 +118,9 @@ const PullRequestNode = Schema.Struct({
   timelineItems: Schema.Struct({
     nodes: Schema.Array(Schema.Struct({ createdAt: Time })),
   }),
-  commits: Commits,
+  commits: Schema.Struct({
+    nodes: Schema.Array(Schema.Struct({ commit: Commit })),
+  }),
 });
 export type PullRequestNode = typeof PullRequestNode.Type;
 
@@ -144,14 +141,14 @@ export const Merges = Schema.Struct({
 });
 
 export const MoreChecks = Schema.Struct({
-  node: Schema.NullOr(Schema.Struct({ commits: Commits })),
+  node: Schema.NullOr(Commit),
 });
 
-/** One page of a pull request's checks, and the cursor the next is read after. */
+/** One page of a commit's checks, and the cursor the next is read after. */
 export const checksOf = (
-  commits: Commits,
+  commit: Commit,
 ): { readonly checks: ReadonlyArray<Check>; readonly next: string | null } => {
-  const contexts = commits.nodes.at(-1)?.commit.statusCheckRollup?.contexts;
+  const contexts = commit.statusCheckRollup?.contexts;
   if (contexts == null) return { checks: [], next: null };
   return {
     checks: contexts.nodes

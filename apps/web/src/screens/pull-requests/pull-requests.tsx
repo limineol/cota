@@ -106,7 +106,14 @@ function PullRequestsPage() {
   };
 
   const pullRequests = () => read.data?.pullRequests ?? [];
-  const everyOwner = createMemo(() => ownersOf(pullRequests()));
+  /** Every owner, and those chosen who have none open any more, so they can be unticked. */
+  const everyOwner = createMemo(() => {
+    const open = ownersOf(pullRequests());
+    const gone = owners().filter(
+      (owner) => !open.some((each) => each.owner === owner),
+    );
+    return [...open, ...gone.map((owner) => ({ owner, count: 0 }))];
+  });
   const shown = createMemo(() =>
     pullRequests().filter(
       (each) => owners().length === 0 || owners().includes(ownerOf(each)),
@@ -151,7 +158,7 @@ function PullRequestsPage() {
                     checked={owners().includes(owner)}
                     onCheckedChange={(on) => toggleOwner(owner, on)}
                     count={counted(count)}
-                    fraction={count / (everyOwner()[0]?.count ?? 1)}
+                    fraction={count / (everyOwner()[0]?.count || 1)}
                   >
                     {owner}
                   </FilterMenuItem>

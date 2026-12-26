@@ -13,7 +13,7 @@ const dots: Record<ChecksState, string> = {
   unknown: "border border-text-3",
 };
 
-/** How a pull request's checks stand, as one dot: green passed, amber and live running, red failed, an empty ring with none or none that can be read; `label` says it in words on hover and to assistive technology. */
+/** How a pull request's checks stand, as one dot: green passed, amber and live running, red failed, an empty ring with none or none that can be read; `label` says it in words on hover, on keyboard focus and to assistive technology. */
 function ChecksDot(props: { state: ChecksState; label: string }) {
   return (
     <Tooltip openDelay={200}>
@@ -23,7 +23,8 @@ function ChecksDot(props: { state: ChecksState; label: string }) {
             {...rendered}
             data-slot="checks-dot"
             data-state={props.state}
-            class="relative inline-flex size-2 shrink-0"
+            tabindex={0}
+            class="relative inline-flex size-2 shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
           >
             <span
               aria-hidden="true"

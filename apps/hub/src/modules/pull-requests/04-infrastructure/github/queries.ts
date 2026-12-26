@@ -7,22 +7,16 @@ export const listQuery = `query($after: String) {
   }
 }`;
 
-const commits = (contexts: string) => `commits(last: 1) {
-  nodes {
-    commit {
-      statusCheckRollup {
-        contexts(${contexts}) {
-          pageInfo { hasNextPage endCursor }
-          nodes {
-            __typename
-            ... on CheckRun {
-              name status conclusion startedAt
-              checkSuite { workflowRun { workflow { name } } }
-            }
-            ... on StatusContext { context state createdAt }
-          }
-        }
+const checks = (contexts: string) => `statusCheckRollup {
+  contexts(${contexts}) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      __typename
+      ... on CheckRun {
+        name status conclusion startedAt
+        checkSuite { workflowRun { workflow { name } } }
       }
+      ... on StatusContext { context state createdAt }
     }
   }
 }`;
@@ -36,7 +30,7 @@ export const detailsQuery = `query($ids: [ID!]!) {
       mergeable mergeStateStatus isInMergeQueue autoMergeRequest { enabledAt }
       reviewDecision
       repository { nameWithOwner viewerPermission }
-      reviewRequests(first: 20) {
+      reviewRequests(first: 100) {
         nodes {
           requestedReviewer {
             __typename
@@ -47,11 +41,11 @@ export const detailsQuery = `query($ids: [ID!]!) {
           }
         }
       }
-      latestOpinionatedReviews(first: 20) { nodes { state author { login } } }
+      latestOpinionatedReviews(first: 100) { nodes { state author { login } } }
       timelineItems(last: 1, itemTypes: [REVIEW_REQUESTED_EVENT]) {
         nodes { ... on ReviewRequestedEvent { createdAt } }
       }
-      ${commits("first: 100")}
+      commits(last: 1) { nodes { commit { id ${checks("first: 100")} } } }
     }
   }
 }`;
@@ -63,9 +57,9 @@ export const mergeQuery = `query($ids: [ID!]!) {
   }
 }`;
 
-/** The checks of one pull request after a cursor, 100 a page. */
+/** The checks of one commit after a cursor, 100 a page. */
 export const checksQuery = `query($id: ID!, $after: String) {
   node(id: $id) {
-    ... on PullRequest { ${commits("first: 100, after: $after")} }
+    ... on Commit { id ${checks("first: 100, after: $after")} }
   }
 }`;

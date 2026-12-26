@@ -118,6 +118,22 @@ export const OneOwner: Story = {
   },
 };
 
+export const OwnerWithNoneLeft: Story = {
+  ...page("/pull-requests?owner=gone", everyGroup),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: /Owner/ }));
+    await userEvent.click(
+      await within(document.body).findByRole("menuitemcheckbox", {
+        name: /gone/,
+      }),
+    );
+    await userEvent.keyboard("{Escape}");
+    await expect(
+      await canvas.findByText("10 open, 2 waiting on you, read 5m ago"),
+    ).toBeVisible();
+  },
+};
+
 export const DraftsWithAStack: Story = {
   ...page("/pull-requests?view=drafts", everyGroup),
   play: async ({ canvas }) => {
