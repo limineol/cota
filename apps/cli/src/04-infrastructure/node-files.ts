@@ -126,8 +126,14 @@ export const layer: Layer.Layer<Files> = Layer.succeed(
       }),
     link: (path, file) =>
       attempt(path, async () => {
-        await rm(path, { force: true });
-        await link(file, path);
+        const beside = `${path}.${randomUUID()}.tmp`;
+        try {
+          await link(file, beside);
+          await rename(beside, path);
+        } finally {
+          // Renaming one name of a file to another name of it leaves both.
+          await rm(beside, { force: true });
+        }
       }),
     head: (path, bytes) =>
       missing(

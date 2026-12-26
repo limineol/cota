@@ -341,7 +341,7 @@ describe("launch laws", () => {
   );
 
   it.effect.prop(
-    "J8: With `COTA=off`, or on a machine that has not joined, the client gets exactly the environment and arguments the launch was given.",
+    "J8: With `COTA=off`, or on a machine that has not joined, the client gets exactly the arguments the launch was given, and its environment with nothing but `COTA_LAUNCHES` added.",
     { drawn },
     ({ drawn }) =>
       Effect.sync(() => {

@@ -295,7 +295,7 @@ The title reporter's `titles` check comes after these (`docs/specs/title-reporte
 | J5 | **`cota`'s part is exactly the pools given.** After a rewrite, `cota`'s part of a file names exactly the pools given, each with its models, and after the rewrite with none, the file holds nothing of `cota`'s. | property |
 | J6 | **A launch spends only its pool's login.** A launch to a subscription pool starts its client with the own login only when the pool is the own pool, with a machine login only when it is that login's pool, and otherwise not at all. | property |
 | J7 | **A keyed pool is never reached directly.** No launch whose pool is keyed starts its client without the hub's address. | property |
-| J8 | **The bypass changes nothing.** With `COTA=off`, or on a machine that has not joined, the client gets exactly the environment and arguments the launch was given. | property |
+| J8 | **The bypass changes nothing.** With `COTA=off`, or on a machine that has not joined, the client gets exactly the arguments the launch was given, and its environment with nothing but `COTA_LAUNCHES` added. | property |
 | J9 | **Secrets stay off command lines and out of output.** No launch, shim, schedule or rewrite puts a hub key or a login in any command's arguments, and no command but `cota hub-key keyed` prints one. | property, contract |
 | J10 | **The `PATH` line is once, and last.** After `cota shims`, the shell's file holds `cota`'s line exactly once, as its last line, and every other line as it was, in order. | property |
 | J14 | **A failed check names its fix.** Every check that fails or warns says what is wrong and the command that fixes it. | types, property |

@@ -1,4 +1,4 @@
-import { Option } from "effect";
+import { DateTime, Effect, Option } from "effect";
 
 /** The variable that carries a chain of launches from one to the next: `<launches> <time of the last, in milliseconds>`. */
 export const chainVariable = "COTA_LAUNCHES";
@@ -15,14 +15,14 @@ export const chainGapMs = 10_000;
  * client up on `PATH`, finds `cota`'s shim again, and each would start the
  * other without end.
  */
-export const launchedAt = (
+export const launched = Effect.fnUntraced(function* (
   chain: string | undefined,
-  now: number,
-): Option.Option<string> => {
+) {
+  const now = DateTime.toEpochMillis(yield* DateTime.now);
   const written = chain?.match(/^(\d+) (\d+)$/);
   const goesOn = Math.abs(now - Number(written?.[2])) <= chainGapMs;
   const before = goesOn ? Number(written?.[1]) : 0;
   return before >= longestChain
-    ? Option.none()
+    ? Option.none<string>()
     : Option.some(`${before + 1} ${now}`);
-};
+});

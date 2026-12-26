@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer, Option, Result } from "effect";
+import { Context, Effect, Layer, Option, Result } from "effect";
 import { CodexProviders } from "#02-application/interfaces/codex-providers.ts";
 import { Environment } from "#02-application/interfaces/environment.ts";
 import { Files, type FilesFailed } from "#02-application/interfaces/files.ts";
@@ -255,9 +255,8 @@ export const layer: Layer.Layer<
           yield* terminal.printError(`${decision.line}\n`);
           return decision.status;
         }
-        const chain = LaunchChain.launchedAt(
+        const chain = yield* LaunchChain.launched(
           variables[LaunchChain.chainVariable],
-          yield* Clock.currentTimeMillis,
         );
         if (Option.isNone(chain)) {
           yield* terminal.printError(

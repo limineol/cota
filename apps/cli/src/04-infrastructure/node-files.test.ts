@@ -27,4 +27,16 @@ layer(NodeFiles.layer)("the machine's files", (it) => {
       expect(yield* files.read(cota)).toEqual(Option.some("cota"));
     }),
   );
+
+  it.effect("link keeps what a name had when the file cannot be linked", () =>
+    Effect.gen(function* () {
+      const files = yield* Files;
+      const root = yield* directory;
+      const claude = join(root, "claude");
+      writeFileSync(claude, "the shim before");
+      yield* Effect.flip(files.link(claude, join(root, "gone")));
+      expect(yield* files.read(claude)).toEqual(Option.some("the shim before"));
+      expect(yield* files.list(root)).toEqual(["claude"]);
+    }),
+  );
 });
