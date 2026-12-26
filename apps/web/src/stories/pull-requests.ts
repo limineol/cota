@@ -106,6 +106,41 @@ export const manyPullRequests: ReadonlyArray<PullRequest> = [
   }),
 ];
 
+/** One pull request for each reason whose words name its base or its checks, or that its checks cannot be read. */
+export const wordedPullRequests: ReadonlyArray<PullRequest> = [
+  pullRequest("acme/api", 101, 5 * minute, {
+    title: "Close idle connections",
+    group: "you",
+    reason: "checks-unknown",
+    checks: "unknown",
+  }),
+  pullRequest("acme/api", 102, 10 * minute, {
+    title: "Count retries by receiver",
+    group: "you",
+    reason: "behind",
+  }),
+  pullRequest("acme/web", 103, 15 * minute, {
+    title: "Sort the invoices by date",
+    group: "fix",
+    reason: "conflicts",
+    base: "billing-grid-with-filters-totals-and-a-sticky-head",
+  }),
+  pullRequest("acme/web", 104, 20 * minute, {
+    title: "Keep the filters in the address",
+    group: "fix",
+    reason: "checks-failed",
+    checks: "failed",
+    failedChecks: ["end-to-end / browsers (webkit, phone, shard 3 of 8)"],
+  }),
+  pullRequest("acme/web", 105, 25 * minute, {
+    title: "Load the charts later",
+    group: "fix",
+    reason: "checks-failed",
+    checks: "failed",
+    failedChecks: ["build", "lint", "test"],
+  }),
+];
+
 const read = (body: Partial<Answer>): Fixture =>
   answer("pull-requests", "list", {
     configured: true,
@@ -125,6 +160,10 @@ const failure: Answer["failure"] = {
 };
 
 export const everyGroup = [...shared, read({})];
+export const worded = [
+  ...shared,
+  read({ pullRequests: [...wordedPullRequests] }),
+];
 export const partOfMany = [...shared, read({ partial: true })];
 export const noneOpen = [...shared, read({ pullRequests: [] })];
 export const failedSince = [...shared, read({ failure })];

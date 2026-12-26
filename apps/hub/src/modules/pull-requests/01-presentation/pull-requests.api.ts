@@ -22,7 +22,7 @@ export const PullRequest = Schema.Struct({
   base: Schema.String,
   group: Group,
   reason: Reason,
-  checks: Schema.Literals(["failed", "running", "passed", "none"]),
+  checks: Schema.Literals(["failed", "running", "passed", "none", "unknown"]),
   failedChecks: Schema.Array(Schema.String),
   reviewers: Schema.Array(Schema.String),
   reviewAskedAt: Schema.NullOr(Time),

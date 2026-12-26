@@ -23,12 +23,21 @@ export const Checks: Story = {
       <ChecksDot state="running" label="Checks running" />
       <ChecksDot state="failed" label="Failed: build, lint" />
       <ChecksDot state="none" label="No checks" />
+      <ChecksDot state="unknown" label="Checks not readable with this token" />
     </div>
   ),
   play: async ({ canvas, userEvent }) => {
     await userEvent.hover(canvas.getByText("Failed: build, lint"));
     await waitFor(() =>
       expect(tooltip()).toHaveTextContent("Failed: build, lint"),
+    );
+    await userEvent.hover(
+      canvas.getByText("Checks not readable with this token"),
+    );
+    await waitFor(() =>
+      expect(tooltip()).toHaveTextContent(
+        "Checks not readable with this token",
+      ),
     );
   },
 };

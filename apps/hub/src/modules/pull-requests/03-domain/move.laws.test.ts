@@ -85,14 +85,16 @@ const anyPullRequest = Arbitrary.all({
   ),
   wantChanges: pick([[], ["ana"], ["ana", "bo"]]),
   checks: Arbitrary.array(check, { maxLength: 3 }),
+  areChecksHidden: pick([true, false, false, false]),
 });
 
 const pullRequests = Arbitrary.array(anyPullRequest, { maxLength: 6 }).pipe(
   Arbitrary.map((drafts) =>
     drafts.map(
-      ({ age, ...fields }, index): PullRequest =>
+      ({ age, areChecksHidden, checks, ...fields }, index): PullRequest =>
         pullRequest({
           ...fields,
+          checks: areChecksHidden ? null : checks,
           number: index + 1,
           updatedAt: minutesBefore(age),
         }),
@@ -146,6 +148,7 @@ const reasonsOf = (
     [review && one.asked.length === 0, "no-reviewer", "you"],
     [one.mergeState === "BEHIND", "behind", "you"],
     [one.mergeState === "BLOCKED", "blocked", "you"],
+    [one.checks === null, "checks-unknown", "you"],
     [true, "ready", "you"],
   ];
   return rows.flatMap(([holds, reason, group]) =>
@@ -198,7 +201,7 @@ it.effect.prop(
       const reversed = all
         .map((one) => ({
           ...one,
-          checks: one.checks.toReversed(),
+          checks: one.checks?.toReversed() ?? null,
           asked: one.asked.toReversed(),
           wantChanges: one.wantChanges.toReversed(),
         }))
@@ -269,6 +272,25 @@ it.effect.prop(
           waiting,
         ).state,
       ).toBe("failed");
+    }),
+);
+
+it.effect.prop(
+  "PR9: a pull request whose checks the token may not read is never said to be ready, and one with nothing else against it is ready if they passed",
+  { all: pullRequests },
+  ({ all }) =>
+    Effect.gen(function* () {
+      const hidden = all.map((one) => ({ ...one, checks: null }));
+      const passed = all.map((one) => ({
+        ...one,
+        checks: [run("build", "SUCCESS")],
+      }));
+      const ifPassed = byNumber(yield* judge(passed));
+      for (const one of yield* judge(hidden)) {
+        const reason = ifPassed.get(one.pullRequest.number)?.reason;
+        expect(one.checks).toEqual({ state: "unknown", failed: [] });
+        expect(one.reason).toBe(reason === "ready" ? "checks-unknown" : reason);
+      }
     }),
 );
 

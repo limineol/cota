@@ -9437,13 +9437,14 @@
               "no-reviewer",
               "behind",
               "blocked",
+              "checks-unknown",
               "ready",
               "draft"
             ]
           },
           "checks": {
             "type": "string",
-            "enum": ["failed", "running", "passed", "none"]
+            "enum": ["failed", "running", "passed", "none", "unknown"]
           },
           "failedChecks": {
             "type": "array",

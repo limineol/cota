@@ -11,6 +11,7 @@ import {
   noneOpen,
   notSetUp,
   partOfMany,
+  worded,
 } from "#stories/pull-requests.ts";
 
 const meta = { title: "Screens/Pull requests" } satisfies Meta;
@@ -52,6 +53,35 @@ export const ByWhoseMove: Story = {
       canvas.getByRole("link", { name: /Needs fixing 2/ }),
     ).toHaveTextContent("Quietest for 3d 0h");
   },
+};
+
+const reasonsShown: NonNullable<Story["play"]> = async ({ canvas }) => {
+  const yours = await canvas.findByRole("region", { name: "Your move" });
+  await expect(rowsOf(yours)[0]).toMatch(/api #101Ready if its checks passed/);
+  await expect(rowsOf(yours)[0]).toMatch(/Checks not readable with this token/);
+  await expect(rowsOf(yours)[1]).toMatch(/api #102Behind main/);
+  const fixes = rowsOf(canvas.getByRole("region", { name: "Needs fixing" }));
+  await expect(fixes[0]).toMatch(
+    /Conflicts with billing-grid-with-filters-totals-and-a-sticky-head/,
+  );
+  await expect(fixes[1]).toMatch(
+    /end-to-end \/ browsers \(webkit, phone, shard 3 of 8\) failed/,
+  );
+  await expect(fixes[2]).toMatch(/web #1053 checks failed/);
+  await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+    window.innerWidth,
+  );
+};
+
+export const ReasonsByName: Story = {
+  ...page("/pull-requests", worded),
+  play: reasonsShown,
+};
+
+export const NarrowReasonsByName: Story = {
+  ...page("/pull-requests", worded),
+  globals: { viewport: { value: "mobile2" } },
+  play: reasonsShown,
 };
 
 export const CutOffTitles: Story = {

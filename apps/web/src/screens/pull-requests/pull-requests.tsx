@@ -450,7 +450,7 @@ function PullRequestRow(props: {
         <PullRequestLink href={props.pullRequest.url}>
           {nameOf(props.pullRequest)} #{props.pullRequest.number}
         </PullRequestLink>
-        <span class="text-text-2">{reasonWord[props.pullRequest.reason]}</span>
+        <span class="text-text-2">{reasonWord(props.pullRequest)}</span>
         <Show when={review()}>
           {(names) => (
             <WholeText

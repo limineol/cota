@@ -2,6 +2,7 @@ import { expect, layer } from "@effect/vitest";
 import { DateTime, Effect, Fiber, Option, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 import { GitHub } from "#modules/pull-requests/02-application/interfaces/github.ts";
+import type { PullRequest } from "#modules/pull-requests/03-domain/pull-request.ts";
 import type { ReadFailure } from "#modules/pull-requests/03-domain/readings.ts";
 import * as FakeGitHub from "#modules/pull-requests/05-tests/fakes/fake-github.ts";
 import {
@@ -45,6 +46,51 @@ const many = (count: number) =>
   Array.from({ length: count }, (_, index) =>
     pullRequest({ number: index + 1, head: `branch-${index}` }),
   );
+
+const step = 50;
+
+/**
+ * Reads pull requests whose merge state GitHub gives as `merges` says once it
+ * is asked again, moving the clock on until the reading ends, with the ids it
+ * was asked again for and how long after the request before.
+ */
+const settling = (
+  pullRequests: ReadonlyArray<PullRequest>,
+  merges: (
+    index: number,
+    time: number,
+  ) => Partial<Pick<PullRequest, "mergeable" | "mergeState">> | null | "fail",
+) =>
+  Effect.gen(function* () {
+    const asked: Array<{ ids: ReadonlyArray<string>; waited: number }> = [];
+    let clock = 0;
+    let last = 0;
+    const answer = FakeGitHub.answering(pullRequests, {
+      merges: (index, time) => {
+        const merge = merges(index, time);
+        return merge === "fail" ? {} : merge;
+      },
+    });
+    const fiber = yield* Effect.forkChild(
+      reading((seen) => {
+        const { query, variables } = FakeGitHub.askedOf(seen);
+        const waited = clock - last;
+        last = clock;
+        if (variables.ids !== undefined && !query.includes("title")) {
+          asked.push({ ids: variables.ids, waited });
+          if (merges(0, asked.length) === "fail") return { status: 502 };
+        }
+        return answer(seen);
+      }),
+    );
+    while (fiber.pollUnsafe() === undefined) {
+      yield* Effect.promise(() => Bun.sleep(5));
+      clock += step;
+      yield* TestClock.adjust(step);
+    }
+    const { outcome } = yield* Fiber.join(fiber);
+    return { outcome, asked };
+  });
 
 const failureOf = (answer: FakeProvider.Script) =>
   Effect.gen(function* () {
@@ -174,38 +220,108 @@ layer(FakeProvider.layer)("GitHub", (it) => {
   );
 
   it.effect(
-    "reads the pull requests of a token that may not read checks, without them",
+    "says of each pull request alone that the token may not read its checks, on the first page or a later one",
     () =>
       Effect.gen(function* () {
-        const answer = FakeGitHub.answering([
-          pullRequest({ checks: [run("build", "SUCCESS")] }),
-        ]);
-        const { outcome } = yield* reading((seen) => {
-          const script = answer(seen);
-          if (FakeGitHub.askedOf(seen).variables.ids === undefined) {
-            return script;
-          }
-          const body = JSON.parse(String(script.chunks?.[0]));
-          const { contexts } =
-            body.data.nodes[0].commits.nodes[0].commit.statusCheckRollup;
-          contexts.nodes = [null];
-          return FakeGitHub.json({
-            ...body,
-            errors: [
-              {
-                type: "FORBIDDEN",
-                path: [
-                  ..."nodes 0 commits nodes 0 commit".split(" "),
-                  ..."statusCheckRollup contexts nodes 0".split(" "),
-                ],
-              },
-            ],
-          });
-        });
+        const passed = [run("build", "SUCCESS")];
+        const hundreds = Array.from({ length: 250 }, (_, index) =>
+          run(`check ${index}`, "SUCCESS"),
+        );
+        const { outcome } = yield* reading(
+          FakeGitHub.answering(
+            [passed, passed, hundreds, hundreds].map((checks, index) =>
+              pullRequest({ number: index + 1, checks }),
+            ),
+            {
+              refuses: (index, after) =>
+                (index === 1 && after === null) ||
+                (index === 2 && after === "200"),
+            },
+          ),
+        );
         expect(outcome).toMatchObject({
-          success: { pullRequests: [{ number: 1, checks: [] }] },
+          success: {
+            pullRequests: [
+              { number: 1, checks: passed },
+              { number: 2, checks: null },
+              { number: 3, checks: null },
+              { number: 4, checks: hundreds },
+            ],
+          },
         });
       }),
+  );
+
+  it.effect(
+    "asks again, 2 seconds apart, whether those GitHub does not know of yet merge, until it knows, and leaves out one gone by then",
+    () =>
+      Effect.gen(function* () {
+        const { outcome, asked } = yield* settling(
+          [
+            pullRequest({ number: 1 }),
+            pullRequest({ number: 2, mergeable: "UNKNOWN" }),
+            pullRequest({ number: 3, mergeState: "UNKNOWN" }),
+            pullRequest({ number: 4, mergeable: "UNKNOWN" }),
+          ],
+          (index, time) => {
+            if (index === 3) return null;
+            if (index === 1) {
+              return { mergeable: "CONFLICTING", mergeState: "DIRTY" };
+            }
+            return time === 2 ? { mergeState: "BEHIND" } : {};
+          },
+        );
+        expect(outcome).toMatchObject({
+          success: {
+            pullRequests: [
+              { number: 1, mergeable: "MERGEABLE", mergeState: "CLEAN" },
+              { number: 2, mergeable: "CONFLICTING", mergeState: "DIRTY" },
+              { number: 3, mergeable: "MERGEABLE", mergeState: "BEHIND" },
+            ],
+          },
+        });
+        expect(asked.map(({ ids }) => ids)).toEqual([
+          ["PR_1", "PR_2", "PR_3"],
+          ["PR_2"],
+        ]);
+        for (const { waited } of asked) {
+          expect(waited).toBeGreaterThanOrEqual(2000);
+        }
+      }),
+  );
+
+  it.effect(
+    "asks at most 3 times whether a pull request merges, and gives it as unknown after that",
+    () =>
+      Effect.gen(function* () {
+        const { outcome, asked } = yield* settling(
+          [pullRequest({ mergeable: "UNKNOWN" })],
+          () => ({}),
+        );
+        expect(asked).toHaveLength(3);
+        expect(outcome).toMatchObject({
+          success: { pullRequests: [{ mergeable: "UNKNOWN" }] },
+        });
+      }),
+  );
+
+  it.effect("asks nothing more when GitHub knows whether each merges", () =>
+    Effect.gen(function* () {
+      const { seen } = yield* reading(FakeGitHub.answering(many(3)));
+      expect(seen).toHaveLength(2);
+    }),
+  );
+
+  it.effect("fails when it cannot ask again whether one merges", () =>
+    Effect.gen(function* () {
+      const { outcome } = yield* settling(
+        [pullRequest({ mergeable: "UNKNOWN" })],
+        () => "fail",
+      );
+      expect(outcome).toMatchObject({
+        failure: { kind: "failed", detail: "GitHub answered 502." },
+      });
+    }),
   );
 
   it.effect("tells each way GitHub fails apart, and when a limit ends", () =>

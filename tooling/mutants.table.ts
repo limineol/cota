@@ -281,7 +281,8 @@ export type Law =
   | "PR5"
   | "PR6"
   | "PR7"
-  | "PR8";
+  | "PR8"
+  | "PR9";
 
 const tasksModule = "apps/hub/src/modules/tasks";
 const taskRequest = `${tasksModule}/03-domain/request.ts`;
@@ -9017,5 +9018,70 @@ export const layer = (policy: Admission.Policy) =>
     replace: "return base === undefined || base === item;",
     killedBy:
       "draws a group in the hub's order, each stack under its first, and a circle from the one that comes first",
+  },
+  {
+    name: "a pull request whose checks cannot be read is ready",
+    law: "PR9",
+    file: `${pullRequestsModule}/03-domain/move.ts`,
+    find: 'if (checks === "unknown") return "checks-unknown";',
+    replace: 'if (checks === "unknown") return "ready";',
+    killedBy:
+      "PR9: a pull request whose checks the token may not read is never said to be ready, and one with nothing else against it is ready if they passed",
+  },
+  {
+    name: "one refusal of checks hides those of the whole batch",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: "whole(node, hidden.has(index)),",
+    replace: "whole(node, hidden.size > 0),",
+    killedBy:
+      "says of each pull request alone that the token may not read its checks, on the first page or a later one",
+  },
+  {
+    name: "a later page of checks refused is taken for an empty one",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: "if (more.errors.some(isHiddenCheck)) return withChecks(null);",
+    replace: "",
+    killedBy:
+      "says of each pull request alone that the token may not read its checks, on the first page or a later one",
+  },
+  {
+    name: "GitHub is asked again at once whether a pull request merges",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: "const mergeWait = Duration.seconds(2);",
+    replace: "const mergeWait = Duration.seconds(1);",
+    killedBy:
+      "asks again, 2 seconds apart, whether those GitHub does not know of yet merge, until it knows, and leaves out one gone by then",
+  },
+  {
+    name: "a merge state still unknown is asked for only once more",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: "const mergeTries = 3;",
+    replace: "const mergeTries = 1;",
+    killedBy:
+      "asks again, 2 seconds apart, whether those GitHub does not know of yet merge, until it knows, and leaves out one gone by then",
+  },
+  {
+    name: "GitHub is asked a fourth time whether a pull request merges",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: "const mergeTries = 3;",
+    replace: "const mergeTries = 4;",
+    killedBy:
+      "asks at most 3 times whether a pull request merges, and gives it as unknown after that",
+  },
+  {
+    name: "a pull request gone while its merge state settles is kept",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: "if (merge === undefined) return [];",
+    replace: "if (merge === undefined) return [one];",
+    killedBy:
+      "asks again, 2 seconds apart, whether those GitHub does not know of yet merge, until it knows, and leaves out one gone by then",
+  },
+  {
+    name: "only a pull request's mergeable makes it asked for again",
+    file: `${pullRequestsModule}/03-domain/pull-request.ts`,
+    find: 'mergeable === "UNKNOWN" || mergeState === "UNKNOWN";',
+    replace: 'mergeable === "UNKNOWN" || mergeState === "";',
+    killedBy:
+      "asks again, 2 seconds apart, whether those GitHub does not know of yet merge, until it knows, and leaves out one gone by then",
   },
 ];

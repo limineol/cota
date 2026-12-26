@@ -184,7 +184,7 @@ The Pull requests screen shows your open pull requests on GitHub, grouped by who
 | Token | Reaches | Can write |
 | --- | --- | --- |
 | Classic, with the scopes `repo` and `read:org` | every repository you do, whoever owns it, with its checks | yes: whoever holds it can push wherever you can. GitHub has no read-only one |
-| Fine-grained, with read access to pull requests | the repositories of one user or organization, without their checks: the screen shows none, and can call one ready whose checks failed | no |
+| Fine-grained, with read access to pull requests | the repositories of one user or organization, without their checks: the screen says it cannot read them, and "Ready if its checks passed" where nothing else is in the way | no |
 
 The hub only reads with it, whichever it is. Where an organization uses single sign-on, also authorize a classic token for it: Configure SSO, beside the token in GitHub's list. Until then its pull requests can be missing.
 

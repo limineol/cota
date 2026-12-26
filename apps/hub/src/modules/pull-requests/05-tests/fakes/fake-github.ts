@@ -59,17 +59,35 @@ const checkNode = (check: Check) =>
 const commitsOf = (
   { checks }: PullRequest,
   after: string | null | undefined,
-) => ({
-  nodes: [
-    {
-      commit: {
-        statusCheckRollup:
-          checks.length === 0
-            ? null
-            : { contexts: paged(checks.map(checkNode), after) },
+  isRefused: boolean,
+) => {
+  const contexts = paged((checks ?? []).map(checkNode), after);
+  return {
+    nodes: [
+      {
+        commit: {
+          statusCheckRollup:
+            contexts.nodes.length === 0
+              ? null
+              : {
+                  contexts: isRefused
+                    ? { ...contexts, nodes: contexts.nodes.map(() => null) }
+                    : contexts,
+                },
+        },
       },
-    },
+    ],
+  };
+};
+
+const refusal = (path: ReadonlyArray<string | number>) => ({
+  type: "FORBIDDEN",
+  path: [
+    ...path,
+    ...["commits", "nodes", 0, "commit"],
+    ...["statusCheckRollup", "contexts", "nodes", 0],
   ],
+  message: "Resource not accessible by personal access token",
 });
 
 const reviewerNode = ({ name, isTeam }: PullRequest["asked"][number]) => ({
@@ -81,7 +99,7 @@ const reviewerNode = ({ name, isTeam }: PullRequest["asked"][number]) => ({
         : { __typename: "User", login: name },
 });
 
-const nodeOf = (pullRequest: PullRequest, id: string) => ({
+const nodeOf = (pullRequest: PullRequest, id: string, isRefused: boolean) => ({
   id,
   number: pullRequest.number,
   title: pullRequest.title,
@@ -115,7 +133,7 @@ const nodeOf = (pullRequest: PullRequest, id: string) => ({
         ? []
         : [{ createdAt: iso(pullRequest.reviewAskedAt) }],
   },
-  commits: commitsOf(pullRequest, null),
+  commits: commitsOf(pullRequest, null, isRefused),
 });
 
 export const json = (body: unknown, rest: Script = {}): Script => ({
@@ -131,25 +149,39 @@ const notFound = (path: ReadonlyArray<string | number>) => ({
 });
 
 /**
- * GitHub's GraphQL API over the pull requests given, for the adapter's three
+ * GitHub's GraphQL API over the pull requests given, for the adapter's four
  * queries: 100 a page, `counted` in all, those at the indexes of `gone`
- * listed but gone when asked for by id.
+ * listed but gone when asked for by id. `refuses` says of which, by index and
+ * page, the token may not read the checks. `merges` gives what a pull request,
+ * by index, has changed to when it is asked for the nth time whether it
+ * merges, or null when it is gone by then.
  */
-export const answering =
-  (
-    pullRequests: ReadonlyArray<PullRequest>,
-    {
-      counted = pullRequests.length,
-      gone = [],
-    }: {
-      readonly counted?: number;
-      readonly gone?: ReadonlyArray<number>;
-    } = {},
-  ) =>
-  (seen: Seen): Script => {
+export const answering = (
+  pullRequests: ReadonlyArray<PullRequest>,
+  {
+    counted = pullRequests.length,
+    gone = [],
+    refuses = () => false,
+    merges = () => ({}),
+  }: {
+    readonly counted?: number;
+    readonly gone?: ReadonlyArray<number>;
+    readonly refuses?: (
+      index: number,
+      after: string | null | undefined,
+    ) => boolean;
+    readonly merges?: (
+      index: number,
+      time: number,
+    ) => Partial<Pick<PullRequest, "mergeable" | "mergeState">> | null;
+  } = {},
+) => {
+  let mergesAsked = 0;
+  return (seen: Seen): Script => {
     const { query, variables } = askedOf(seen);
+    const indexOf = (id: string) => Number(id.slice(3));
     const found = (id: string) => {
-      const index = Number(id.slice(3));
+      const index = indexOf(id);
       return gone.includes(index) ? undefined : pullRequests[index];
     };
     if (query.includes("search(")) {
@@ -160,23 +192,50 @@ export const answering =
         },
       });
     }
+    if (variables.ids !== undefined && !query.includes("title")) {
+      mergesAsked++;
+      return json({
+        data: {
+          nodes: variables.ids.map((id) => {
+            const merge = merges(indexOf(id), mergesAsked);
+            if (merge === null) return null;
+            const { mergeable, mergeState } = { ...found(id), ...merge };
+            return { id, mergeable, mergeStateStatus: mergeState };
+          }),
+        },
+      });
+    }
     if (variables.ids !== undefined) {
       const nodes = variables.ids.map((id) => {
         const pullRequest = found(id);
-        return pullRequest === undefined ? null : nodeOf(pullRequest, id);
+        return pullRequest === undefined
+          ? null
+          : nodeOf(pullRequest, id, refuses(indexOf(id), null));
       });
       const errors = nodes.flatMap((node, index) =>
-        node === null ? [notFound(["nodes", index])] : [],
+        node === null
+          ? [notFound(["nodes", index])]
+          : refuses(indexOf(node.id), null)
+            ? [refusal(["nodes", index])]
+            : [],
       );
       return json({
         data: { nodes },
         ...(errors.length === 0 ? {} : { errors }),
       });
     }
-    const pullRequest = found(variables.id ?? "");
+    const id = variables.id ?? "";
+    const pullRequest = found(id);
+    const isRefused = refuses(indexOf(id), variables.after);
     return pullRequest === undefined
       ? json({ data: { node: null }, errors: [notFound(["node"])] })
       : json({
-          data: { node: { commits: commitsOf(pullRequest, variables.after) } },
+          data: {
+            node: {
+              commits: commitsOf(pullRequest, variables.after, isRefused),
+            },
+          },
+          ...(isRefused ? { errors: [refusal(["node"])] } : {}),
         });
   };
+};

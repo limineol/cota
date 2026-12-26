@@ -33,8 +33,16 @@ export interface PullRequest {
   readonly reviewAskedAt: DateTime.Utc | null;
   /** The reviewers whose latest opinion asks for changes. */
   readonly wantChanges: ReadonlyArray<string>;
-  readonly checks: ReadonlyArray<Check>;
+  /** The checks of its last commit; null when the token may not read them all. */
+  readonly checks: ReadonlyArray<Check> | null;
 }
+
+/** Whether GitHub has not worked out yet whether it merges. */
+export const isMergeUnknown = ({
+  mergeable,
+  mergeState,
+}: Pick<PullRequest, "mergeable" | "mergeState">) =>
+  mergeable === "UNKNOWN" || mergeState === "UNKNOWN";
 
 /** Every open pull request of the owner's, as GitHub answered at one time. */
 export interface PullRequestReading {

@@ -411,7 +411,7 @@ The errors screen's parts:
 
 The pull requests' parts:
 
-- `checks-dot`: how a pull request's checks stand as one dot, `ok` passed, `progress` and live running, `danger` failed, an empty ring with none; its words, and the checks that failed, are its tooltip and its text for assistive technology.
+- `checks-dot`: how a pull request's checks stand as one dot, `ok` passed, `progress` and live running, `danger` failed, an empty ring with none or with none the token may read; its words, and the checks that failed, are its tooltip and its text for assistive technology.
 - `diff-size`: lines added in `added` with a `+` and removed in `removed` with a `−`, in mono.
 - `pull-request-link`: a repository's name and a number in mono, the `link` to it on GitHub.
 - `whole-text`: a text that may be cut off, whose tooltip gives it whole on hover and on keyboard focus only while it is.

@@ -1,6 +1,6 @@
 import { DateTime, Duration, Effect, Schema } from "effect";
 import * as Checks from "./checks.ts";
-import type { PullRequest } from "./pull-request.ts";
+import { isMergeUnknown, type PullRequest } from "./pull-request.ts";
 
 export const Group = Schema.Literals([
   "you",
@@ -23,6 +23,7 @@ export const Reason = Schema.Literals([
   "no-reviewer",
   "behind",
   "blocked",
+  "checks-unknown",
   "ready",
   "draft",
 ]);
@@ -54,6 +55,7 @@ const groupOf: Record<Exclude<Reason, "draft">, "you" | "fix" | "others"> = {
   "no-reviewer": "you",
   behind: "you",
   blocked: "you",
+  "checks-unknown": "you",
   ready: "you",
 };
 
@@ -87,12 +89,11 @@ const reasonOf = (
   }
   if (pullRequest.isMerging) return "merging";
   if (checks === "running") return "checks-running";
-  if (mergeable === "UNKNOWN" || mergeState === "UNKNOWN") {
-    return "merge-unknown";
-  }
+  if (isMergeUnknown(pullRequest)) return "merge-unknown";
   if (reviewWanted) return asked.length > 0 ? "review" : "no-reviewer";
   if (mergeState === "BEHIND") return "behind";
   if (mergeState === "BLOCKED") return "blocked";
+  if (checks === "unknown") return "checks-unknown";
   return "ready";
 };
 

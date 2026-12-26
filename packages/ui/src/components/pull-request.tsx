@@ -3,16 +3,17 @@ import { createSignal, omit, Show } from "solid-js";
 import { cn } from "#lib/utils.ts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx";
 
-export type ChecksState = "passed" | "running" | "failed" | "none";
+export type ChecksState = "passed" | "running" | "failed" | "none" | "unknown";
 
 const dots: Record<ChecksState, string> = {
   passed: "bg-ok",
   running: "bg-progress",
   failed: "bg-danger",
   none: "border border-text-3",
+  unknown: "border border-text-3",
 };
 
-/** How a pull request's checks stand, as one dot: green passed, amber and live running, red failed, an empty ring with none; `label` says it in words on hover and to assistive technology. */
+/** How a pull request's checks stand, as one dot: green passed, amber and live running, red failed, an empty ring with none or none that can be read; `label` says it in words on hover and to assistive technology. */
 function ChecksDot(props: { state: ChecksState; label: string }) {
   return (
     <Tooltip openDelay={200}>

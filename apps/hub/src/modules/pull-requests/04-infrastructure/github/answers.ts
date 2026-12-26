@@ -131,6 +131,18 @@ export const Details = Schema.Struct({
   nodes: Schema.Array(Schema.NullOr(PullRequestNode)),
 });
 
+export const Merges = Schema.Struct({
+  nodes: Schema.Array(
+    Schema.NullOr(
+      Schema.Struct({
+        id: Schema.String,
+        mergeable: Schema.String,
+        mergeStateStatus: Schema.String,
+      }),
+    ),
+  ),
+});
+
 export const MoreChecks = Schema.Struct({
   node: Schema.NullOr(Schema.Struct({ commits: Commits })),
 });
@@ -168,7 +180,7 @@ export const checksOf = (
 
 export const pullRequestOf = (
   node: PullRequestNode,
-  checks: ReadonlyArray<Check>,
+  checks: PullRequest["checks"],
 ): PullRequest => ({
   repository: node.repository.nameWithOwner,
   number: node.number,

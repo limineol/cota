@@ -24,7 +24,7 @@ Cota is a rewrite of a private prototype. The prototype is the reference for beh
 | 5 | **Release** | The hub's image and its deployment by Compose, with an upgrade and a rollback; an import of the prototype's log; the memory skill and its evals; the docs whole, with recipes; published images, the repository made public | A fresh install from the README by an agent |
 | 6 | **Reported requests** | The request log also keeps the model calls of a client that cannot be pointed at the hub, Antigravity first, as a machine's `cota` reads them from the client's own record: observed pools, the hub's intake, the request reporter and its reader, and the dashboard's reported mark | Generated records reported through a whole hub, delivered again and in any cut, stored once; the reader confirmed on Antigravity's own record |
 | 7 | **Tasks** | The owner's work as tasks and subtasks the hub keeps, with todos, links and filed sessions; agents changing them as the owner does, every change kept with who made it; each session's activity; `cota tasks` and its skill; the board and the history; a backfill of past work | Laws TK1 to TK8 over both repositories and both readers; the board as stories; a backfill of the owner's sessions, read by the owner in the history |
-| 8 | **Pull requests** | The owner's open pull requests, read from GitHub by the hub with a token the owner gives it, and grouped by whose move it is: the owner's, an agent's or someone else's; the API's endpoint and the dashboard's screen | Laws PR1 to PR8, the adapter against a fake GitHub; the screen as stories |
+| 8 | **Pull requests** | The owner's open pull requests, read from GitHub by the hub with a token the owner gives it, and grouped by whose move it is: the owner's, an agent's or someone else's; the API's endpoint and the dashboard's screen | Laws PR1 to PR9, the adapter against a fake GitHub; the screen as stories |
 
 ### Milestone 2 as a stack
 
@@ -145,7 +145,7 @@ The backfill of the owner's past sessions follows 7e, on the owner's go, since i
 
 The owner decided on 2026-12-26 that the hub reads their open pull requests from GitHub, since most of the agents' work ends as one and GitHub does not say which of them wait for the owner. It is one pull request, `feat/pull-requests`, decided in ADR-0033 and the spec `pull-requests`.
 
-**It is built**: the module `pull-requests`, off until `[github]` names a token; `GET /api/pull-requests`, open to the reader key; and the Pull requests screen (`/pull-requests`). It has run against a fake GitHub only. Not built, on purpose: merging or anything else that writes to GitHub, webhooks, and keeping readings past a restart.
+**It is built**: the module `pull-requests`, off until `[github]` names a token; `GET /api/pull-requests`, open to the reader key; and the Pull requests screen (`/pull-requests`). Its tests run against a fake GitHub; it was run against GitHub itself once, by hand. Not built, on purpose: merging or anything else that writes to GitHub, webhooks, and keeping readings past a restart.
 
 ## Parity with the prototype
 

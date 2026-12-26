@@ -56,6 +56,13 @@ export const detailsQuery = `query($ids: [ID!]!) {
   }
 }`;
 
+/** Whether each pull request merges, which GitHub works out once it is asked. */
+export const mergeQuery = `query($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on PullRequest { id mergeable mergeStateStatus }
+  }
+}`;
+
 /** The checks of one pull request after a cursor, 100 a page. */
 export const checksQuery = `query($id: ID!, $after: String) {
   node(id: $id) {

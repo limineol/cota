@@ -30,9 +30,10 @@ waiting_checks = ["approval-gate", "license/cla"]
 
 - **Which.** Every open pull request the token's user wrote, in repositories that are not archived: `is:pr is:open author:@me archived:false`, newest change first. GitHub's search gives at most 1,000; when it counts more, the answer says it is partial.
 - **How.** The ids first, 100 a page. Then their details by id, in batches of 20, at most 5 at once. A pull request with more than 100 checks has the rest read, page by page, before it is judged.
-- **All or nothing.** One failed request fails the reading: a part is never shown as the whole. A pull request that is gone when its details are asked for (`null`) is left out.
+- **Whether it merges.** GitHub works that out only once it is asked, and answers `UNKNOWN` until it has. After the details, the hub asks again for those with `mergeable` or `mergeStateStatus` still `UNKNOWN`, for those two fields only, up to 100 by id in a request. It waits 2 seconds before each try, takes both fields from the new answer, and stops when none is unknown or after 3 tries. What is unknown then stays so (`merge-unknown`).
+- **All or nothing.** One failed request fails the reading: a part is never shown as the whole. A pull request that is gone when it is asked for by id (`null`) is left out.
 - **Each request** is a `POST` to `https://api.github.com/graphql` with `Authorization: Bearer <token>` and `User-Agent: cota/<version>`, abandoned after 30 seconds. No redirect is followed.
-- **An answer with `errors`** is a failure, whatever its status, but for a `NOT_FOUND` of an id that is gone, and a `FORBIDDEN` of a pull request's checks. GitHub answers the second to a token that may not read checks, as no fine-grained one may: those checks count for nothing, so the screen says there are none, and the pull request can be `ready` with a check that failed.
+- **An answer with `errors`** is a failure, whatever its status, but for a `NOT_FOUND` of an id that is gone, and a `FORBIDDEN` of a pull request's checks. GitHub answers the second to a token that may not read checks, as no fine-grained one may. The error's path says whose they are: that pull request's checks are `unknown`, whatever else of them was read, and no other's are.
 
 | Answer | Failure |
 | --- | --- |
@@ -55,7 +56,7 @@ A pull request's checks are those of its last commit.
 - It is **failed** when it ended `FAILURE`, `TIMED_OUT`, `STARTUP_FAILURE` or `ACTION_REQUIRED`, or is a status `FAILURE` or `ERROR`; **running** when it has not ended, or is a status `PENDING` or `EXPECTED`; **passed** when it ended `SUCCESS` or `NEUTRAL`. `SKIPPED`, `CANCELLED`, `STALE` and any the hub does not know count for nothing.
 - One named in `waiting_checks` never counts as running. It counts as failed or passed as any other.
 
-Together they are `failed` with one failed, else `running` with one running, else `passed` with one passed, else `none`.
+Together they are `failed` with one failed, else `running` with one running, else `passed` with one passed, else `none`. Those the token may not read are `unknown`.
 
 ## Whose move it is
 
@@ -74,6 +75,7 @@ The **reason** is the first of these that holds:
 | `no-reviewer` | a review is required, and nobody is asked | `you` |
 | `behind` | GitHub says its branch must be brought up to its base | `you` |
 | `blocked` | GitHub blocks it for a reason it does not give | `you` |
+| `checks-unknown` | its checks are `unknown` | `you` |
 | `ready` | none of these | `you` |
 
 A reviewer asked for changes when GitHub's decision is `CHANGES_REQUESTED`, or, where the repository requires no review and GitHub decides nothing, when a reviewer's latest opinion is that. They have been asked again when each of them is among those asked, by name: a team asked is not its members, and changes asked for by nobody GitHub names, or by an account since deleted, are never asked for again.
@@ -99,7 +101,7 @@ A pull request is **stacked on** another when both are of one repository, the ot
 
 - **Now** holds the groups `you`, `fix` and `others`, in that order, each newest change first. A pull request stacked on one in its group is drawn under it. Where they are stacked in a circle, the first of them leads.
 - **Four figures**: your move, needs fixing, waiting on others, and drafts, each with how long the one left longest has been left.
-- **A row**: the title; the repository and number, a blue link to GitHub; the reason in words, with who is asked and since when while it waits for a review; one dot for its checks (green passed, amber running, red failed, an empty ring for none), whose words and failed checks are its tooltip; lines added in green and removed in red; and its last change.
+- **A row**: the title; the repository and number, a blue link to GitHub; the reason in words, naming its base when it conflicts with or is behind it, and the check that failed, or how many did, with who is asked and since when while it waits for a review; one dot for its checks (green passed, amber running, red failed, an empty ring for none or for those the token may not read), whose words and failed checks are its tooltip; lines added in green and removed in red; and its last change.
 - **What is cut off is shown whole** on hover and on keyboard focus.
 - **It asks again every minute**, and says when what it shows was read. A failure is shown over the last good reading, never in its place; with no good reading, it is all there is.
 - **Not configured**, it says how to turn it on.
@@ -114,5 +116,6 @@ A pull request is **stacked on** another when both are of one repository, the ot
 - **PR6**: however many ask at once, one reading runs; no reading starts before the last one's 2 minutes, its backoff or its rate limit end.
 - **PR7**: once there is a good reading, asking never waits, and a failure never removes it.
 - **PR8**: no answer, failure or log line holds the token, and every request goes to the one endpoint with a query, never a mutation.
+- **PR9**: a pull request whose checks the token may not read is never `ready`.
 
-PR1 to PR4 are property tests over generated pull requests (`03-domain/move.laws.test.ts`), PR1 against the table written out a second time. PR5 is one over generated stacks, circles among them (`apps/web/src/shared/domain/pull-requests.laws.test.ts`). PR6 and PR7 run on a test clock (`03-domain/readings.laws.test.ts`). PR8 reads every request a fake GitHub receives (`04-infrastructure/github/github.test.ts`), and the contract test looks for the token in a whole hub's answers and log. None of them has run against GitHub itself.
+PR1 to PR4 and PR9 are property tests over generated pull requests (`03-domain/move.laws.test.ts`), PR1 against the table written out a second time. PR5 is one over generated stacks, circles among them (`apps/web/src/shared/domain/pull-requests.laws.test.ts`). PR6 and PR7 run on a test clock (`03-domain/readings.laws.test.ts`). PR8 reads every request a fake GitHub receives (`04-infrastructure/github/github.test.ts`), and the contract test looks for the token in a whole hub's answers and log. None of them runs against GitHub itself; the module was run against it once, by hand, on 2026-12-26.

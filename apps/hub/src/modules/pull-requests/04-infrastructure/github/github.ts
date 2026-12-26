@@ -16,11 +16,14 @@ import {
   type HttpClientResponse,
 } from "effect/http";
 import { GitHub } from "#modules/pull-requests/02-application/interfaces/github.ts";
-import type { PullRequest } from "#modules/pull-requests/03-domain/pull-request.ts";
+import {
+  isMergeUnknown,
+  type PullRequest,
+} from "#modules/pull-requests/03-domain/pull-request.ts";
 import { ReadFailure } from "#modules/pull-requests/03-domain/readings.ts";
 import hub from "#package.json" with { type: "json" };
 import * as Answers from "./answers.ts";
-import { checksQuery, detailsQuery, listQuery } from "./queries.ts";
+import { checksQuery, detailsQuery, listQuery, mergeQuery } from "./queries.ts";
 
 export const endpoint = "https://api.github.com/graphql";
 
@@ -38,6 +41,12 @@ const mostFound = 1000;
 // GitHub gives up on the details of 50 with their checks.
 const detailsAtOnce = 20;
 const requestsAtOnce = 5;
+
+// GitHub works out whether a pull request merges only once it is asked, and
+// answers UNKNOWN until it has.
+const mergesAtOnce = 100;
+const mergeTries = 3;
+const mergeWait = Duration.seconds(2);
 
 const failure = (
   kind: ReadFailure["kind"],
@@ -101,9 +110,17 @@ const isGone = ({ type, path = [] }: GraphQlError) =>
   ((path.length === 2 && path[0] === "nodes") ||
     (path.length === 1 && path[0] === "node"));
 
-/** Whether an error says only that the token may not read a check: a fine-grained one never may. */
+/** Whether an error says only that the token may not read a check of one pull request: a fine-grained one never may. */
 const isHiddenCheck = ({ type, path = [] }: GraphQlError) =>
-  type === "FORBIDDEN" && path.includes("statusCheckRollup");
+  type === "FORBIDDEN" &&
+  path.includes("statusCheckRollup") &&
+  (path[0] === "node" || (path[0] === "nodes" && typeof path[1] === "number"));
+
+/** An answer's data, and the errors it has beside it that do not fail a reading. */
+interface Answer<A> {
+  readonly data: A;
+  readonly errors: ReadonlyArray<GraphQlError>;
+}
 
 /** Sends one of the adapter's queries and decodes its data, or says why not, as the pull requests spec's table of answers does. */
 const querying =
@@ -112,7 +129,7 @@ const querying =
     query: string,
     variables: Schema.JsonObject,
     data: Schema.Codec<A, unknown>,
-  ): Effect.Effect<A, ReadFailure> =>
+  ): Effect.Effect<Answer<A>, ReadFailure> =>
     Effect.gen(function* () {
       const response = yield* http
         .execute(
@@ -159,9 +176,12 @@ const querying =
       if (!errors.every((error) => isGone(error) || isHiddenCheck(error))) {
         return yield* failure("failed", "GitHub answered with an error.");
       }
-      return yield* Schema.decodeUnknownEffect(data)(envelope.data).pipe(
-        Effect.mapError(unreadable),
-      );
+      return {
+        data: yield* Schema.decodeUnknownEffect(data)(envelope.data).pipe(
+          Effect.mapError(unreadable),
+        ),
+        errors,
+      };
     }).pipe(
       Effect.timeoutOrElse({
         duration: longestCall,
@@ -173,6 +193,12 @@ const querying =
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.withSpan("GitHub.query"),
     );
+
+/** A pull request with the id GitHub knows it by. */
+interface Found {
+  readonly id: string;
+  readonly pullRequest: PullRequest;
+}
 
 export interface Options {
   readonly token: Redacted.Redacted;
@@ -197,11 +223,12 @@ export const layer = (options: Options): Layer.Layer<GitHub> =>
         let after: string | null = null;
         let count = 0;
         do {
-          const { search }: typeof Answers.Listed.Type = yield* ask(
+          const listing: Answer<typeof Answers.Listed.Type> = yield* ask(
             listQuery,
             { after },
             Answers.Listed,
           );
+          const { search }: typeof Answers.Listed.Type = listing.data;
           for (const node of search.nodes) if (node !== null) ids.add(node.id);
           count = search.issueCount;
           after = search.pageInfo.hasNextPage
@@ -214,37 +241,92 @@ export const layer = (options: Options): Layer.Layer<GitHub> =>
       /** A pull request with every page of its checks; none when it is gone before the last. */
       const whole = Effect.fn("GitHub.whole")(function* (
         node: Answers.PullRequestNode,
+        isHidden: boolean,
       ) {
+        const withChecks = (checks: PullRequest["checks"]) =>
+          Option.some({
+            id: node.id,
+            pullRequest: Answers.pullRequestOf(node, checks),
+          });
+        if (isHidden) return withChecks(null);
         const first = Answers.checksOf(node.commits);
         const checks = [...first.checks];
         let after = first.next;
         while (after !== null) {
-          const more: typeof Answers.MoreChecks.Type = yield* ask(
+          const more: Answer<typeof Answers.MoreChecks.Type> = yield* ask(
             checksQuery,
             { id: node.id, after },
             Answers.MoreChecks,
           );
-          if (more.node === null) return Option.none<PullRequest>();
-          const page = Answers.checksOf(more.node.commits);
+          const { node: found } = more.data;
+          if (found === null) return Option.none<Found>();
+          if (more.errors.some(isHiddenCheck)) return withChecks(null);
+          const page = Answers.checksOf(found.commits);
           checks.push(...page.checks);
           after = page.next;
         }
-        return Option.some(Answers.pullRequestOf(node, checks));
+        return withChecks(checks);
       });
 
       const detailsOf = Effect.fn("GitHub.detailsOf")(function* (
         ids: ReadonlyArray<string>,
       ) {
-        const { nodes } = yield* ask(
+        const { data, errors } = yield* ask(
           detailsQuery,
           { ids: [...ids] },
           Answers.Details,
         );
-        const pullRequests = yield* Effect.forEach(
-          nodes.filter((node) => node !== null),
-          whole,
+        const hidden = new Set(
+          errors.filter(isHiddenCheck).map(({ path }) => path?.[1]),
         );
-        return Arr.getSomes(pullRequests);
+        const found = yield* Effect.forEach(data.nodes, (node, index) =>
+          node === null
+            ? Effect.succeed(Option.none<Found>())
+            : whole(node, hidden.has(index)),
+        );
+        return Arr.getSomes(found);
+      });
+
+      /** Those given, asked for again while GitHub works out whether they merge, without those gone by then. */
+      const settled = Effect.fn("GitHub.settled")(function* (
+        all: ReadonlyArray<Found>,
+      ) {
+        let held = all;
+        for (let tries = 0; tries < mergeTries; tries++) {
+          const unknown = held
+            .filter(({ pullRequest }) => isMergeUnknown(pullRequest))
+            .map(({ id }) => id);
+          if (unknown.length === 0) return held;
+          yield* Effect.sleep(mergeWait);
+          const answers = yield* Effect.forEach(
+            Arr.chunksOf(unknown, mergesAtOnce),
+            (ids) => ask(mergeQuery, { ids: [...ids] }, Answers.Merges),
+            { concurrency: requestsAtOnce },
+          );
+          const merges = new Map(
+            answers
+              .flatMap(({ data }) => data.nodes)
+              .filter((node) => node !== null)
+              .map((node) => [node.id, node]),
+          );
+          const asked = new Set(unknown);
+          held = held.flatMap((one) => {
+            if (!asked.has(one.id)) return [one];
+            const merge = merges.get(one.id);
+            if (merge === undefined) return [];
+            return [
+              {
+                id: one.id,
+                pullRequest: {
+                  ...one.pullRequest,
+                  mergeable: merge.mergeable,
+                  mergeState: merge.mergeStateStatus,
+                },
+              },
+            ];
+          });
+        }
+        return held;
       });
 
       return GitHub.of({
@@ -255,7 +337,11 @@ export const layer = (options: Options): Layer.Layer<GitHub> =>
             detailsOf,
             { concurrency: requestsAtOnce },
           );
-          return { pullRequests: batches.flat(), partial };
+          const found = yield* settled(batches.flat());
+          return {
+            pullRequests: found.map(({ pullRequest }) => pullRequest),
+            partial,
+          };
         }).pipe(Effect.withSpan("GitHub.pullRequests")),
       });
     }),

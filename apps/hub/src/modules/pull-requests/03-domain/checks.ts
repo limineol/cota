@@ -18,7 +18,8 @@ export type Check =
       readonly startedAt: DateTime.Utc | null;
     };
 
-export type State = "failed" | "running" | "passed" | "none";
+/** `unknown` when the token may not read them. */
+export type State = "failed" | "running" | "passed" | "none" | "unknown";
 
 /** How a pull request's checks stand together, and the names of those that failed. */
 export interface Checks {
@@ -71,9 +72,10 @@ const supersedes = (one: Check, other: Check): boolean => {
 
 /** How checks stand together, each by its latest run, where one that waits for a person never counts as running. */
 export const together = (
-  checks: ReadonlyArray<Check>,
+  checks: ReadonlyArray<Check> | null,
   waitingChecks: ReadonlyArray<string>,
 ): Checks => {
+  if (checks === null) return { state: "unknown", failed: [] };
   const latest = new Map<string, Check>();
   for (const check of checks) {
     const identity = identityOf(check);
