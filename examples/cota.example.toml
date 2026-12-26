@@ -74,6 +74,16 @@ directory = "/srv/cota/dashboard"
 [sign_in]
 password = { env = "COTA_OWNER_PASSWORD" }
 
+# The GitHub token the hub reads your open pull requests with, for the
+# dashboard's Pull requests screen. Optional: without it the hub never calls
+# GitHub. docs/operating.md, Pull requests, says which token to make.
+# waiting_checks names the checks that wait for a person, which never count as
+# running.
+#
+# [github]
+# token = { env = "COTA_GITHUB_TOKEN" }
+# waiting_checks = ["approval-gate"]
+
 # A hub key opens the pools of one scope. The subscription key rides in a
 # client's environment, where every command the client runs can read it, and
 # spends nothing without that client's own login. The keyed key spends the

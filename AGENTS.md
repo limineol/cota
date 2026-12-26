@@ -24,6 +24,7 @@ Paths are under `apps/hub/src`.
 | `api.ts`, a group (`01-presentation/*.api.ts`), or `shared/01-presentation` | ADR-0011, the api spec, and "An API endpoint" below |
 | `modules/sign-in`, or who may call an endpoint | ADR-0012 and the sign-in spec |
 | `modules/display-names` | ADR-0013 and the display-names spec |
+| `modules/pull-requests` | ADR-0033 and the pull requests spec (`docs/specs/pull-requests/spec.md`). It only ever queries GitHub, at its adapter's constant endpoint. Tests use `05-tests/fakes/fake-github.ts`, never GitHub, and every repository, person and title in them is invented |
 | `modules/dashboard` | ADR-0031 and the dashboard files spec (`docs/specs/dashboard-files/spec.md`) |
 | `config/` | ADR-0009 |
 | The hub store (`shared/04-infrastructure/hub-store`), or a module's SQLite adapter | ADR-0013 and the hub store spec |

@@ -2,7 +2,7 @@
 status: active
 scope: repository
 owner: limineol
-last_verified: 2026-11-24
+last_verified: 2026-12-26
 review_by: 2027-02-19
 supersedes: []
 code:
@@ -11,13 +11,14 @@ code:
   - examples/cota.example.toml
   - apps/hub/src/restore-archive.ts
   - apps/hub/src/modules/quota/01-presentation/connect.ts
+  - apps/hub/src/modules/pull-requests
   - skills/cota-memory/SKILL.md
   - apps/cli/src/cli.ts
 ---
 
 # Operating a deployment
 
-A deployment is the hub and its ClickHouse, run by Docker Compose from the hub directory that [`install.md`](install.md) made. This page is the deployment day to day: what is where, its health and its log, signing in, what to copy, the archive, quota logins, hub keys, SQL, the memory skill, the machines, and what to do when something fails.
+A deployment is the hub and its ClickHouse, run by Docker Compose from the hub directory that [`install.md`](install.md) made. This page is the deployment day to day: what is where, its health and its log, signing in, what to copy, the archive, quota logins, hub keys, pull requests, SQL, the memory skill, the machines, and what to do when something fails.
 
 Every command runs in the hub directory, `~/cota-hub`, unless it says otherwise, and the hub is on the install's port, 8080: put yours in its place.
 
@@ -32,7 +33,7 @@ cd ~/cota-hub
 | `compose.yaml` | The two services, what they mount, the address the hub is published on | no |
 | `.env` | `COTA_HUB_IMAGE` (the hub image), `COTA_UID` and `COTA_GID` (your user and group, which the hub runs as), `COTA_BIND` and `COTA_PORT` (where it is published) | no |
 | `cota.toml` | The configuration: the pools, the hub keys by the files that hold them, the limits | no, but it names every secret |
-| `secrets/` | One file per secret: ClickHouse's password, the hub keys, the keys the hub holds for API plans, the login of a fallback pool | yes |
+| `secrets/` | One file per secret: ClickHouse's password, the hub keys, the keys the hub holds for API plans, the login of a fallback pool, the GitHub token if you give one | yes |
 | `store/` | The hub store, `cota.sqlite`: the owner password's hash, passkeys' public keys, sign-ins, display names, routes and quota logins | yes: quota logins are kept unencrypted |
 | `archive/` | The archive: one directory per ended day of the request log | every conversation, in the clear |
 | `previous/` | What a rollback needs, made by an upgrade ([`upgrading.md`](upgrading.md)) | as `store/` |
@@ -175,6 +176,33 @@ docker compose restart hub
 ```
 
 Give it to the machine as a join does ([`install.md`](install.md), Each machine, step 2), from `secrets/laptop`. To retire a key, remove its table from `cota.toml` and its file from `secrets/`, and restart the hub: every machine that sends it is refused from then on (401), and doctor's `hub-keys` check fails there until it joins again with another. A key that leaked is retired the same way.
+
+## Pull requests
+
+The Pull requests screen shows your open pull requests on GitHub, grouped by whose move it is. It is off until you give the hub a GitHub token. Make one in GitHub's settings, under Developer settings:
+
+| Token | Reaches | Can write |
+| --- | --- | --- |
+| Classic, with the scopes `repo` and `read:org` | every repository you do, whoever owns it, with its checks | yes: whoever holds it can push wherever you can. GitHub has no read-only one |
+| Fine-grained, with read access to pull requests | the repositories of one user or organization, without their checks: the screen shows none, and can call one ready whose checks failed | no |
+
+The hub only reads with it, whichever it is. Where an organization uses single sign-on, also authorize a classic token for it: Configure SSO, beside the token in GitHub's list. Until then its pull requests can be missing.
+
+Put the token in `secrets/` (paste it, then Enter and Ctrl-D), name it in `cota.toml`, and restart the hub:
+
+```sh
+(umask 077 && cat > secrets/github)
+cat >> cota.toml <<'EOF'
+
+[github]
+token = { file = "/etc/cota/secrets/github" }
+EOF
+docker compose restart hub
+```
+
+A check that waits for a person, such as one that passes on approval, would show as running until then. Name those under `[github]`, as GitHub shows them, and restart the hub: `waiting_checks = ["approval-gate"]`.
+
+When the screen says GitHub refused the token, it has expired, was revoked or lacks a scope: put a new one in the same file and restart the hub. To turn it off, remove the table and the file, restart the hub, and delete the token on GitHub.
 
 ## SQL
 
