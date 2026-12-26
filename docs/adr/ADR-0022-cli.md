@@ -2,7 +2,7 @@
 status: accepted
 scope: apps/cli
 owner: limineol
-last_verified: 2026-11-23
+last_verified: 2026-12-26
 review_by: 2027-02-17
 supersedes: []
 code:
@@ -118,7 +118,9 @@ OpenCode's and Pi's titles are not reported in milestone 4. Its behaviour, its d
 
 > Amended by ADR-0029: doctor's last check is the request reporter's, `requests`, which is its own spec's (`docs/specs/request-reporter/spec.md`).
 
-**What Windows does differently**, in one place: a `.cmd` shim, and the user's `Path` in place of a shell's file; no `execve`, so `cota` waits as the client's parent; a real client installed by npm is a `.cmd`, which is started through `cmd.exe` with its arguments quoted for it (a known source of injection when arguments are not), so `cota` prefers a client's `.exe` when both exist; the machine's name from `COMPUTERNAME`; files guarded by the profile's permissions, not modes; Pi's key by `!"<cota>" hub-key keyed`, the command elsewhere's with the path in double quotes; and the title reporter's task triggered twice a minute.
+> Amended on 2026-12-26: on Windows a shim is also `<client>.exe`, a hard link to `cota.exe`, beside the `.cmd`. T3 Code starts Claude Code through the Claude Agent SDK, which runs no `.cmd`; it passed over the shim and started the real client, so no Claude Code session of a Windows machine reached the hub but the short ones T3 Code starts through a shell. Seen on Windows 11 with Bun 1.4.2: a compiled program's `process.execPath` is the name it was started by, a link made while the program runs can be removed while it runs, and a child it started ends when it is killed. This is the alternative "Shims as copies or links of the binary" below, taken for Windows alone, where the name is known and a link takes no room.
+
+**What Windows does differently**, in one place: a `.cmd` shim with an `.exe` beside it, and the user's `Path` in place of a shell's file; no `execve`, so `cota` waits as the client's parent; a real client installed by npm is a `.cmd`, which is started through `cmd.exe` with its arguments quoted for it (a known source of injection when arguments are not), so `cota` prefers a client's `.exe` when both exist; the machine's name from `COMPUTERNAME`; files guarded by the profile's permissions, not modes; Pi's key by `!"<cota>" hub-key keyed`, the command elsewhere's with the path in double quotes; and the title reporter's task triggered twice a minute.
 
 **Left to milestone 5**: publishing `cota` (where, and under which npm name, is the owner's), signing it for macOS and Windows, `cota update`, and keeping a machine's clients' configuration current without the owner running `cota configure`.
 

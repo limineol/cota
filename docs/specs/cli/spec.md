@@ -2,7 +2,7 @@
 status: active
 scope: apps/cli
 owner: limineol
-last_verified: 2026-11-30
+last_verified: 2026-12-26
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -17,7 +17,7 @@ code:
 
 `cota`, the one command a machine runs: joining a hub, launching Claude Code, Codex, OpenCode and Pi through it, keeping the machine's logins, configuring the clients that read a configuration file, and doctor. ADR-0022 gives the reasons, and where each file lives; which pool a project bills is `docs/specs/routes/spec.md`; reporting session titles is `docs/specs/title-reporter/spec.md`.
 
-**Status.** Active. Milestone 4b built everything here but the title reporter's parts, which milestone 4c built (`docs/specs/title-reporter/spec.md`): step 7 of Joining, the schedule's removal in Leaving, `cota titles` and doctor's `titles` check; and milestone 6d the request reporter's (`docs/specs/request-reporter/spec.md`): its keys, `cota requests`, the step of Joining after the title reporter's, the first removal in Leaving and doctor's `requests` check; and milestone 7d `cota tasks` (`docs/specs/tasks/spec.md`). The parts only Windows runs (the `.cmd` shims, the user's `Path` through PowerShell, doctor's `path` check there, Pi's key command there) are built behind their ports, and their pure parts are tested, but none was run on Windows: ADR-0022, Facts to confirm, lists what must be tried there, and this spec changes with what is found. So do the client facts it relies on that were not seen on a real client.
+**Status.** Active. Milestone 4b built everything here but the title reporter's parts, which milestone 4c built (`docs/specs/title-reporter/spec.md`): step 7 of Joining, the schedule's removal in Leaving, `cota titles` and doctor's `titles` check; and milestone 6d the request reporter's (`docs/specs/request-reporter/spec.md`): its keys, `cota requests`, the step of Joining after the title reporter's, the first removal in Leaving and doctor's `requests` check; and milestone 7d `cota tasks` (`docs/specs/tasks/spec.md`). The parts only Windows runs (the shims there, the user's `Path` through PowerShell, doctor's `path` check there, Pi's key command there) are built behind their ports, and their pure parts are tested, but none was run on Windows: ADR-0022, Facts to confirm, lists what must be tried there, and this spec changes with what is found. So do the client facts it relies on that were not seen on a real client.
 
 ## Commands
 
@@ -173,13 +173,13 @@ by       route 1 of claude-code, acme/*
    exec '<cota>' claude "$@"
    ```
 
-   on Windows `<client>.cmd`, `@rem cota: this shim launches its client through cota; cota shims rewrites it.` and `@"<cota.exe>" <client> %*`. `<cota>` is the path of the `cota` that wrote it, in single quotes as the shell reads them. The marker is the words `cota: this shim launches its client through cota`.
+   on Windows `<client>.cmd`, `@rem cota: this shim launches its client through cota; cota shims rewrites it.` and `@"<cota.exe>" <client> %*`; and beside it `<client>.exe`, another name of `cota.exe` (a hard link, so both are on one drive), made again when it is not the `cota` that runs. Started by that name, `cota` puts the client's name before its arguments (`argumentsOf`, `03-domain/shims.ts`). It is there for a program that starts a client without a shell, which on Windows runs only an `.exe`: T3 Code, given the `.cmd` alone, starts the real Claude Code. The `.cmd` carries the marker for both, so whoever asks whether an `.exe` is a shim reads the `.cmd` beside it. `<cota>` is the path of the `cota` that wrote it, in single quotes as the shell reads them. The marker is the words `cota: this shim launches its client through cota`.
 2. The directory is put first on `PATH`:
    - zsh: the line `export PATH="<shims>:$PATH" # cota: keep last` at the end of `~/.zshrc`; bash: the same in `~/.bashrc`, and in the first of `~/.bash_profile`, `~/.bash_login` and `~/.profile` that exists, which is the one a login bash reads, when it does not read `~/.bashrc` (it names `.bashrc`); other POSIX shells: `~/.profile`. A line of `cota`'s (one ending `# cota: keep last`) that is not last is removed and written again last; nothing else in the file changes, and a file already so is not written. A file written keeps its mode; a new one is 0644. The shell is `$SHELL`'s.
    - fish: `$XDG_CONFIG_HOME/fish/conf.d/cota.fish` (default `~/.config/fish/conf.d/cota.fish`), a file of `cota`'s, which runs `fish_add_path --prepend --move --path '<shims>'` (`--move`, so that a directory already on `PATH` is moved first).
    - Windows: the user's `Path` variable, with the directory first, read with `[Environment]::GetEnvironmentVariable('Path', 'User')` and written with `[Environment]::SetEnvironmentVariable('Path', …, 'User')` through `powershell.exe -NoProfile -NonInteractive`, the value passed in an environment variable and never in the command's text, behind the port `UserPath` (`02-application/interfaces/user-path.ts`, `04-infrastructure/powershell-user-path.ts`). The new value is a function of the old (`03-domain/user-path.ts`, J18): the directory first, every other entry as it was and in order, the directory's other entries removed, entries compared without case and without a trailing separator; a `Path` already so is not written. `cota shims --remove` takes the directory out the same way.
 3. On a machine that joined with `--no-shims`, `cota shims` also removes `shims = false` from `config.toml`, and says so.
-4. `cota shims --remove` removes the shims of `cota`'s (those with the marker), the shims' directory when it is then empty, `cota`'s line from each of `~/.zshrc`, `~/.bashrc`, `~/.bash_profile`, `~/.bash_login` and `~/.profile` whatever the shell, fish's file, and the `Path` entry on Windows, and nothing else.
+4. `cota shims --remove` removes the shims of `cota`'s (those with the marker, each with its `.exe` on Windows), the shims' directory when it is then empty, `cota`'s line from each of `~/.zshrc`, `~/.bashrc`, `~/.bash_profile`, `~/.bash_login` and `~/.profile` whatever the shell, fish's file, and the `Path` entry on Windows, and nothing else.
 
 Each says, one line each, what it wrote or removed, or that all was in place already.
 

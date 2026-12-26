@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import {
   access,
   chmod,
+  link,
   lstat,
   mkdir,
   open,
@@ -33,6 +34,8 @@ const reasonOf = (cause: unknown): string => {
       return "it is a directory";
     case "ENOSPC":
       return "the disk is full";
+    case "EXDEV":
+      return "it is on another drive than cota";
     case "EROFS":
       return "its file system is read-only";
     default:
@@ -109,6 +112,23 @@ export const layer: Layer.Layer<Files> = Layer.succeed(
           () => false,
         ),
       ),
+    sameFile: (path, other) =>
+      Effect.promise(async () => {
+        try {
+          const [one, two] = await Promise.all([
+            stat(path, { bigint: true }),
+            stat(other, { bigint: true }),
+          ]);
+          return one.dev === two.dev && one.ino === two.ino;
+        } catch {
+          return false;
+        }
+      }),
+    link: (path, file) =>
+      attempt(path, async () => {
+        await rm(path, { force: true });
+        await link(file, path);
+      }),
     head: (path, bytes) =>
       missing(
         path,

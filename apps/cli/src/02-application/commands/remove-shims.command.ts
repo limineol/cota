@@ -40,6 +40,12 @@ export const layer: Layer.Layer<
             const file = `${paths.shims}${paths.separator}${Shims.shimOf(system, "", command).name}`;
             const head = yield* files.head(file, Shims.shimHeadBytes);
             if (Option.exists(head, Shims.isShim)) {
+              const name = Shims.programNameOf(system, command);
+              if (Option.isSome(name)) {
+                yield* files.remove(
+                  `${paths.shims}${paths.separator}${name.value}`,
+                );
+              }
               removed = (yield* files.remove(file)) || removed;
             }
           }

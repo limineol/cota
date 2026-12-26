@@ -361,6 +361,16 @@ export const layer: Layer.Layer<
           );
           continue;
         }
+        const name = Shims.programNameOf(system, command);
+        if (Option.isSome(name)) {
+          const path = `${paths.shims}${paths.separator}${name.value}`;
+          if (!(yield* files.sameFile(path, cota.value))) {
+            problems.push(
+              `${path} is not ${cota.value}, so a program that starts ${command} without a shell skips cota`,
+            );
+            continue;
+          }
+        }
         if (!inCheckouts.has(cota.value)) {
           const checkout = yield* checkoutOf(cota.value, paths);
           if (Option.isSome(checkout))

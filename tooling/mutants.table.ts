@@ -7569,6 +7569,22 @@ export const layer = (policy: Admission.Policy) =>
     killedBy: j9,
   },
   {
+    name: "cota started as claude.exe reads its arguments as its own",
+    file: cliShims,
+    find: "  return command === undefined ? args : [command, ...args];",
+    replace: "  return args;",
+    killedBy:
+      "reads the client from the name cota was started by, and leaves any other start as given",
+  },
+  {
+    name: "cota's own .exe shim is taken for the real client",
+    file: "apps/hub/src/shared/03-domain/shim.ts",
+    find: '  path.replace(/\\.exe$/i, ".cmd");',
+    replace: "  path;",
+    killedBy:
+      "give each client an .exe that is cota, found again as a shim and never as the client, and removed with the .cmd",
+  },
+  {
     name: "a Windows scheduled task runs cota directly instead of through conhost.exe --headless",
     file: cliSchedule,
     find: '    "      <Command>%SystemRoot%\\\\System32\\\\conhost.exe</Command>",\n    `      <Arguments>--headless ${xml(windowsQuoted(program))} ${reporter} report</Arguments>`,',

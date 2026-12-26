@@ -2,7 +2,7 @@ import { Context, Effect, Layer, Option } from "effect";
 import { Environment } from "#02-application/interfaces/environment.ts";
 import { Files } from "#02-application/interfaces/files.ts";
 import { pathWithout } from "#03-domain/launch.ts";
-import { isShim, shimHeadBytes } from "#03-domain/shims.ts";
+import { isShim, markedFileOf, shimHeadBytes } from "#03-domain/shims.ts";
 import type { Variables } from "#03-domain/system.ts";
 
 export class FindCommand extends Context.Service<
@@ -61,7 +61,7 @@ export const layer: Layer.Layer<FindCommand, never, Environment | Files> =
               const path = `${directory.replace(/[\\/]+$/, "")}${separator}${name}`;
               if (!(yield* files.executable(path))) continue;
               const head = yield* files
-                .head(path, shimHeadBytes)
+                .head(markedFileOf(path), shimHeadBytes)
                 .pipe(Effect.orElseSucceed(() => Option.none<string>()));
               if (Option.exists(head, isShim)) continue;
               return Option.some(path);

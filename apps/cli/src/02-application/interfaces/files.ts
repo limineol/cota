@@ -35,6 +35,13 @@ export class Files extends Context.Service<
     readonly executable: (path: string) => Effect.Effect<boolean>;
     /** Whether a path is a symbolic link, whatever it points to. */
     readonly isLink: (path: string) => Effect.Effect<boolean>;
+    /** Whether two paths are names of one file; false when either does not exist. */
+    readonly sameFile: (path: string, other: string) => Effect.Effect<boolean>;
+    /** Makes a path another name of a file on the same drive (a hard link), in place of what the path named. */
+    readonly link: (
+      path: string,
+      file: string,
+    ) => Effect.Effect<void, FilesFailed>;
     /** The first bytes of a file, as text, or none when it does not exist or is not a file. */
     readonly head: (
       path: string,

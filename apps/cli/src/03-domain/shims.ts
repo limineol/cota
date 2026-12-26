@@ -1,9 +1,14 @@
-import { isShim, shimHeadBytes, shimMarker } from "@cota/hub/shim";
+import {
+  isShim,
+  markedFileOf,
+  shimHeadBytes,
+  shimMarker,
+} from "@cota/hub/shim";
 import { Option } from "effect";
-import type { Command } from "./client.ts";
+import { type Command, commands } from "./client.ts";
 import type { System } from "./system.ts";
 
-export { isShim, shimHeadBytes, shimMarker };
+export { isShim, markedFileOf, shimHeadBytes, shimMarker };
 
 /** The words that end `cota`'s line in a shell's file. */
 export const pathLineMarker = "# cota: keep last";
@@ -29,6 +34,27 @@ export const shimOf = (system: System, cota: string, command: Command): Shim =>
         name: command,
         text: `#!/bin/sh\n# ${shimMarker}; cota shims rewrites it.\nexec ${shellQuoted(cota)} ${command} "$@"\n`,
       };
+
+/**
+ * The other name of `cota` that a client's shim has on Windows, where a
+ * program that starts a client without a shell runs only an `.exe`: T3 Code
+ * passes over the `.cmd` and starts the real client.
+ */
+export const programNameOf = (
+  system: System,
+  command: Command,
+): Option.Option<string> =>
+  system === "win32" ? Option.some(`${command}.exe`) : Option.none();
+
+/** The arguments `cota` was given, after the client's name when it was started by one of its names of a client. */
+export const argumentsOf = (
+  program: string,
+  args: ReadonlyArray<string>,
+): ReadonlyArray<string> => {
+  const name = program.split(/[\\/]/).at(-1)?.toLowerCase();
+  const command = commands.find((each) => name === `${each}.exe`);
+  return command === undefined ? args : [command, ...args];
+};
 
 /** The `cota` a shim runs, read back from its text. */
 export const cotaOf = (text: string): Option.Option<string> => {

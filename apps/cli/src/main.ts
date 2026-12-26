@@ -1,5 +1,6 @@
 import { Effect, Layer } from "effect";
 import * as Cota from "#01-presentation/cota.ts";
+import { argumentsOf } from "#03-domain/shims.ts";
 import * as AntigravityLocalQuota from "#04-infrastructure/antigravity-local-quota.ts";
 import * as CurlRequestReports from "#04-infrastructure/curl-request-reports.ts";
 import * as CurlTitleReports from "#04-infrastructure/curl-title-reports.ts";
@@ -46,7 +47,7 @@ const ports = Layer.mergeAll(
 );
 
 const status = await Effect.runPromise(
-  Cota.run(process.argv.slice(2)).pipe(
+  Cota.run(argumentsOf(process.execPath, process.argv.slice(2))).pipe(
     Effect.provide(Cli.layer.pipe(Layer.provideMerge(ports))),
   ),
 );
