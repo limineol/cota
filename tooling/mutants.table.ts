@@ -8996,9 +8996,8 @@ export const layer = (policy: Admission.Policy) =>
   {
     name: "the checks past the first 100 are not read",
     file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
-    find: "let after = first.next;",
-    replace:
-      "let after: string | null = first.next === null ? first.next : null;",
+    find: "while (commit !== undefined && page?.next != null) {",
+    replace: 'while (commit !== undefined && page?.next === "") {',
     killedBy:
       "reads the checks past the first 100, page by page and of the same commit, before it gives a pull request",
   },
