@@ -273,7 +273,15 @@ export type Law =
   | "TK3"
   | "TK4"
   | "TK5"
-  | "TK6";
+  | "TK6"
+  | "PR1"
+  | "PR2"
+  | "PR3"
+  | "PR4"
+  | "PR5"
+  | "PR6"
+  | "PR7"
+  | "PR8";
 
 const tasksModule = "apps/hub/src/modules/tasks";
 const taskRequest = `${tasksModule}/03-domain/request.ts`;
@@ -646,6 +654,7 @@ const i17 =
   "I17: over any sequence of setting, changing and forgetting the password and making and removing passkeys, sent one after another or together, on hubs with and without a configured password, a hub that was set up stays set up, and the commands refused as the last way in are exactly those that would leave no way in";
 const displayNames = "apps/hub/src/modules/display-names";
 const quotaModule = "apps/hub/src/modules/quota";
+const pullRequestsModule = "apps/hub/src/modules/pull-requests";
 const sources = `${quotaModule}/03-domain/sources.ts`;
 const quotaHeaders = `${quotaModule}/03-domain/quota-headers.ts`;
 const readPools = `${quotaModule}/02-application/queries/read-pools.query.ts`;
@@ -8807,5 +8816,207 @@ export const layer = (policy: Admission.Policy) =>
     replace: "targets.size >= 0 && process.pid > 0,",
     killedBy:
       "matches each process strictly to the pool owning its data folder and never crosses accounts",
+  },
+  {
+    name: "a check's first run counts in place of its last",
+    law: "PR2",
+    file: `${pullRequestsModule}/03-domain/checks.ts`,
+    find: ": start > otherStart;",
+    replace: ": start < otherStart;",
+    killedBy:
+      "PR2: a run superseded by a later one of the same workflow and name never changes the answer",
+  },
+  {
+    name: "checks of one name in two workflows are one check",
+    law: "PR2",
+    file: `${pullRequestsModule}/03-domain/checks.ts`,
+    find: 'check._tag === "Run" ? [check.workflow, check.name] : [check.name],',
+    replace: "[check._tag, check.name],",
+    killedBy:
+      "PR2: a check of another workflow with the same name counts for itself",
+  },
+  {
+    name: "a run still to start is older than the one it replaces",
+    file: `${pullRequestsModule}/03-domain/checks.ts`,
+    find: "? Number.POSITIVE_INFINITY\n",
+    replace: "? Number.NEGATIVE_INFINITY\n",
+    killedBy:
+      "a run that waits to start counts over the one it replaces, and one that ended without starting does not",
+  },
+  {
+    name: "of two runs started together the first given counts",
+    law: "PR3",
+    file: `${pullRequestsModule}/03-domain/checks.ts`,
+    find: "? worstFirst.indexOf(stateOf(one)) < worstFirst.indexOf(stateOf(other))",
+    replace: "? false",
+    killedBy:
+      "PR3: the order GitHub gives checks, reviewers and pull requests in changes nothing answered",
+  },
+  {
+    name: "a waiting check counts as running",
+    law: "PR4",
+    file: `${pullRequestsModule}/03-domain/checks.ts`,
+    find: 'state !== "running" || !waitingChecks.includes(name),',
+    replace: 'state !== "running" || waitingChecks.length >= 0 || name === "",',
+    killedBy:
+      "PR4: a check that waits for a person never makes the checks running, and still counts when it fails",
+  },
+  {
+    name: "a waiting check that failed is left out too",
+    law: "PR4",
+    file: `${pullRequestsModule}/03-domain/checks.ts`,
+    find: 'state !== "running" || !waitingChecks.includes(name),',
+    replace: 'state === "none" || !waitingChecks.includes(name),',
+    killedBy:
+      "PR4: a check that waits for a person never makes the checks running, and still counts when it fails",
+  },
+  {
+    name: "a pull request the owner may not merge is the owner's move",
+    law: "PR1",
+    file: `${pullRequestsModule}/03-domain/move.ts`,
+    find: "if (permission === null || !mayMerge.includes(permission)) {",
+    replace: "if (permission !== null && !mayMerge.includes(permission)) {",
+    killedBy:
+      "PR1: every pull request is in exactly one group, and its group and reason are the first of the table's that hold, drafts and stale ones set aside",
+  },
+  {
+    name: "a team asked to review counts as the person who wanted changes",
+    law: "PR1",
+    file: `${pullRequestsModule}/03-domain/move.ts`,
+    find: "!isTeam && name === reviewer",
+    replace: "(isTeam || !isTeam) && name === reviewer",
+    killedBy:
+      "PR1: every pull request is in exactly one group, and its group and reason are the first of the table's that hold, drafts and stale ones set aside",
+  },
+  {
+    name: "a pull request is stale only after its 14 days",
+    law: "PR1",
+    file: `${pullRequestsModule}/03-domain/move.ts`,
+    find: "const isStale = DateTime.isLessThanOrEqualTo(",
+    replace: "const isStale = DateTime.isLessThan(",
+    killedBy:
+      "PR1: every pull request is in exactly one group, and its group and reason are the first of the table's that hold, drafts and stale ones set aside",
+  },
+  {
+    name: "a draft with nothing wrong is said to be ready",
+    law: "PR1",
+    file: `${pullRequestsModule}/03-domain/move.ts`,
+    find: '        ? "draft"\n        : found;',
+    replace: "        ? found\n        : found;",
+    killedBy:
+      "PR1: every pull request is in exactly one group, and its group and reason are the first of the table's that hold, drafts and stale ones set aside",
+  },
+  {
+    name: "a fork's branch is a base",
+    file: `${pullRequestsModule}/03-domain/move.ts`,
+    find: "!other.isCrossRepository &&",
+    replace: "other.number > 0 &&",
+    killedBy:
+      "a pull request is stacked on the open one of its repository whose branch is its base, never on a fork's",
+  },
+  {
+    name: "each ask starts a reading of its own",
+    law: "PR6",
+    file: `${pullRequestsModule}/03-domain/readings.ts`,
+    find: "if (Option.isSome(held.running)) {",
+    replace: "if (Option.isSome(held.running) && Option.isSome(held.last)) {",
+    killedBy:
+      "PR6: however many ask at once, one reading runs, and none starts before the last one's 2 minutes, its backoff or its rate limit end, while the first ask after does start one",
+  },
+  {
+    name: "a rate limit's end is not waited for",
+    law: "PR6",
+    file: `${pullRequestsModule}/03-domain/readings.ts`,
+    find: "onSome: (retryAt) => DateTime.max(waited, retryAt),",
+    replace: "onSome: () => waited,",
+    killedBy:
+      "PR6: however many ask at once, one reading runs, and none starts before the last one's 2 minutes, its backoff or its rate limit end, while the first ask after does start one",
+  },
+  {
+    name: "failures never lengthen the wait",
+    law: "PR6",
+    file: `${pullRequestsModule}/03-domain/readings.ts`,
+    find: "2 ** state.failures",
+    replace: "2 ** 0",
+    killedBy:
+      "PR6: after one to five failures in a row the next reading waits 2, 4, 8, 15 and 15 minutes",
+  },
+  {
+    name: "a failure drops the last good reading",
+    law: "PR7",
+    file: `${pullRequestsModule}/03-domain/readings.ts`,
+    find: "    ...state,\n    failure: Option.some({ failure, at }),",
+    replace:
+      "    ...state,\n    last: Option.none(),\n    failure: Option.some({ failure, at }),",
+    killedBy:
+      "PR7: once there is a good reading asking never waits, and a failure never removes it",
+  },
+  {
+    name: "an ask waits for a reading though there is a good one",
+    law: "PR7",
+    file: `${pullRequestsModule}/03-domain/readings.ts`,
+    find: "if (Option.isNone(last) && Option.isSome(running)) {",
+    replace:
+      "if ((Option.isNone(last) || last.value.at !== undefined) && Option.isSome(running)) {",
+    killedBy:
+      "PR7: once there is a good reading asking never waits, and a failure never removes it",
+  },
+  {
+    name: "a redirect of GitHub's is followed, token and all",
+    law: "PR8",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: 'redirect: "manual"',
+    replace: 'redirect: "follow"',
+    killedBy:
+      "PR8: every request is a query posted to the one endpoint with the token, and a redirect is a failure, never followed",
+  },
+  {
+    name: "a rate limit's end is believed however far it is",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: "millis >= DateTime.toEpochMillis(latest)",
+    replace: "millis >= Number.MAX_VALUE",
+    killedBy: "tells each way GitHub fails apart, and when a limit ends",
+  },
+  {
+    name: "a 403 for want of permission is taken for a rate limit",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: "  (status === 403 &&\n    (",
+    replace: "  (status === 403 ||\n    (",
+    killedBy: "tells each way GitHub fails apart, and when a limit ends",
+  },
+  {
+    name: "a pull request gone since it was listed fails the reading",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: '  type === "NOT_FOUND" &&',
+    replace: '  type === "GONE" &&',
+    killedBy:
+      "leaves out a pull request that is gone when its details are asked for",
+  },
+  {
+    name: "the checks past the first 100 are not read",
+    file: `${pullRequestsModule}/04-infrastructure/github/github.ts`,
+    find: "let after = first.next;",
+    replace:
+      "let after: string | null = first.next === null ? first.next : null;",
+    killedBy:
+      "reads the checks past the first 100, page by page, before it gives a pull request",
+  },
+  {
+    name: "pull requests stacked in a circle are not drawn",
+    law: "PR5",
+    file: "apps/web/src/shared/domain/pull-requests.ts",
+    find: "if (base === undefined) return passed.size === 0;",
+    replace:
+      "if (base === undefined || base === item) return passed.size === 0;",
+    killedBy:
+      "PR5: every pull request of a view is drawn once, in its group, right under the stack it is on, however they are stacked",
+  },
+  {
+    name: "every one of a circle leads its stack",
+    file: "apps/web/src/shared/domain/pull-requests.ts",
+    find: "items.find((one) => one === item || passed.has(one)) === item",
+    replace: "items.includes(item)",
+    killedBy:
+      "draws a group in the hub's order, each stack under its first, and a circle from the one that comes first",
   },
 ];
