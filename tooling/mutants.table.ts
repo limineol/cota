@@ -9005,17 +9005,16 @@ export const layer = (policy: Admission.Policy) =>
     name: "pull requests stacked in a circle are not drawn",
     law: "PR5",
     file: "apps/web/src/shared/domain/pull-requests.ts",
-    find: "if (base === undefined) return passed.size === 0;",
-    replace:
-      "if (base === undefined || base === item) return passed.size === 0;",
+    find: "return base === undefined ? passed.size === 0 : base === item;",
+    replace: "return base === undefined && passed.size === 0;",
     killedBy:
       "PR5: every pull request of a view is drawn once, in its group, right under the stack it is on, however they are stacked",
   },
   {
-    name: "every one of a circle leads its stack",
+    name: "one stacked on another leads when it comes first",
     file: "apps/web/src/shared/domain/pull-requests.ts",
-    find: "items.find((one) => one === item || passed.has(one)) === item",
-    replace: "items.includes(item)",
+    find: "return base === undefined ? passed.size === 0 : base === item;",
+    replace: "return base === undefined || base === item;",
     killedBy:
       "draws a group in the hub's order, each stack under its first, and a circle from the one that comes first",
   },

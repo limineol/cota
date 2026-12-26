@@ -75,6 +75,7 @@ const stacked = <I extends Item>(
         .flatMap((other) => withStack(other, true)),
     ];
   };
+  // Every one of a circle leads, and all but the first given are drawn by then.
   const leads = (item: I) => {
     const passed = new Set<I>();
     let base = baseOf(item);
@@ -82,11 +83,7 @@ const stacked = <I extends Item>(
       passed.add(base);
       base = baseOf(base);
     }
-    if (base === undefined) return passed.size === 0;
-    return (
-      base === item &&
-      items.find((one) => one === item || passed.has(one)) === item
-    );
+    return base === undefined ? passed.size === 0 : base === item;
   };
   return items.filter(leads).flatMap((item) => withStack(item, false));
 };
