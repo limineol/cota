@@ -11,8 +11,9 @@ export const chainGapMs = 10_000;
 
 /**
  * The chain a launch leaves its client, or none when it would be too long: a
- * version manager's command that looks its client up on `PATH` finds `cota`'s
- * shim again, and each would start the other without end.
+ * version manager's command that has lost its client's install looks the
+ * client up on `PATH`, finds `cota`'s shim again, and each would start the
+ * other without end.
  */
 export const launchedAt = (
   chain: string | undefined,

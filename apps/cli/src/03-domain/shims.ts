@@ -38,8 +38,7 @@ export const shimOf = (system: System, cota: string, command: Command): Shim =>
 /**
  * The other name of `cota` that Claude Code's shim has on Windows, where the
  * Claude Agent SDK runs only an `.exe`: T3 Code passes over the `.cmd` and
- * starts the real Claude Code. No other client has one: mise's `codex.exe`
- * runs the first `codex.exe` on `PATH`, which would be `cota` again.
+ * starts the real Claude Code. No other client is known to be started so.
  */
 export const programNameOf = (
   system: System,
