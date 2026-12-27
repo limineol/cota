@@ -93,7 +93,7 @@ Cota is a rewrite, in the open, of a private hub its author used. Everything tha
 
 What has been run, and where:
 
-- Every gate (types, lints, tests, proofs, mutants, the dashboard's stories, and the slow tier: the deployment's test and the evals' rehearsals) passes on one Mac, Apple silicon, with OrbStack, and in the repository's CI workflow, on GitHub's Linux runners, for every pull request and push to `main`.
+- Every gate (types, lints, tests, proofs, mutants, the dashboard's stories, and the slow tier: the deployment's test and the evals' rehearsals) passes on one Mac, Apple silicon, with OrbStack, and, all but the mutants, in the repository's CI workflow, on GitHub's Linux runners, for every pull request and push to `main`.
 - The deployment, on that Mac under OrbStack, and in a Docker engine inside an Ubuntu container in the install evals. The recipes were each read against a deployment there (each says how). The install prompt's hub, and its `cota` for that Mac, were followed by hand against the published 0.1.0, and so were its upgrade and rollback (ADR-0028); the install eval follows it in CI against a stand-in of the release that holds the tree's own build.
 - `cota`, on macOS and in Ubuntu containers. On Windows it has only been started: CI runs `cota --version` there, and nothing else of it has run.
 - Claude Code, as the installer, passed every criterion of the install eval in three of eight runs, the last of them on the deployment the prompt installs now; the others failed on the eval's own faults or ended before they were done ([the install evals spec's Results](docs/specs/install-evals/spec.md#results)). The memory skill's commands find every answer in their scripted eval; no agent has been given the skill yet.
