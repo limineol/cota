@@ -48,6 +48,7 @@ interface TestReport {
 const root = join(import.meta.dir, "..");
 const verdict =
   process.argv.includes("--verdict") || process.env.CI !== undefined;
+const withMutants = !process.argv.includes("--no-mutants");
 
 const git = (...args: ReadonlyArray<string>) =>
   Bun.spawnSync(["git", ...args], { cwd: root })
@@ -99,7 +100,9 @@ const commands: ReadonlyArray<readonly [string, string]> = [
   ],
   ["prove", verdict ? "bun run prove --verdict" : "bun run prove"],
   ["prove:models", "bun run prove:models"],
-  ["mutants", `bun run mutants --json ${mutantsJson}`],
+  ...(withMutants
+    ? [["mutants", `bun run mutants --json ${mutantsJson}`] as const]
+    : []),
 ];
 
 const run = async (name: string, command: string): Promise<Gate> => {
@@ -267,7 +270,7 @@ const markdown = [
         cell(law.sentence),
         law.heldBy.join(", "),
         ...tiers.map((tier) => law.ran[tier] ?? "—"),
-        law.mutantsKilled,
+        withMutants ? law.mutantsKilled : "not run",
       ].join(" | ")} |`,
   ),
   ...(problems.length > 0
@@ -276,23 +279,27 @@ const markdown = [
   "",
   "## Mutants",
   "",
-  `${killed.length} of ${mutants.length} killed. A mutant without a law breaks a rule of the spec that no law states; the test it names is the one expected to notice.`,
-  "",
-  "| Mutant | Law | Outcome | Named test |",
-  "| --- | --- | --- | --- |",
-  ...mutants.map(
-    (mutant) =>
-      `| ${cell(mutant.name)} | ${mutant.law} | ${mutant.outcome} | ${cell(mutant.killedBy)} |`,
-  ),
-  "",
-  "### Counterexamples",
-  "",
-  ...mutants.flatMap((mutant) => [
-    `**${mutant.name}** (${mutant.law}), in \`${mutant.file}\`:`,
-    "",
-    fence(mutant.counterexample),
-    "",
-  ]),
+  ...(withMutants
+    ? [
+        `${killed.length} of ${mutants.length} killed. A mutant without a law breaks a rule of the spec that no law states; the test it names is the one expected to notice.`,
+        "",
+        "| Mutant | Law | Outcome | Named test |",
+        "| --- | --- | --- | --- |",
+        ...mutants.map(
+          (mutant) =>
+            `| ${cell(mutant.name)} | ${mutant.law} | ${mutant.outcome} | ${cell(mutant.killedBy)} |`,
+        ),
+        "",
+        "### Counterexamples",
+        "",
+        ...mutants.flatMap((mutant) => [
+          `**${mutant.name}** (${mutant.law}), in \`${mutant.file}\`:`,
+          "",
+          fence(mutant.counterexample),
+          "",
+        ]),
+      ]
+    : ["Not run (`--no-mutants`).", ""]),
   "## Gate output",
   "",
   ...gates.flatMap((gate) => [

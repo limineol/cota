@@ -2,7 +2,7 @@
 status: accepted
 scope: apps/hub, proofs
 owner: limineol
-last_verified: 2026-11-12
+last_verified: 2026-12-26
 review_by: 2027-02-11
 supersedes: []
 code:
@@ -37,7 +37,7 @@ Around the tiers:
 
 - **Mutants.** `bun run mutants` breaks the shipped code in named ways, one per law, and requires a test to fail with a concrete counterexample. A check nobody has seen fail proves nothing. A mutant that survives, no longer applies because the code moved, or does not type-check fails the gate: a test that fails because the program cannot run has noticed nothing. A mutant names its test by title, and where a law is tested under its title in more than one file, any of those tests failing kills it. The gate runs every property from one seed, so a property draws the same cases each time and a verdict does not change from run to run; `bun run test` draws new cases every run.
 - **Drift.** CI recompiles each model and fails if the committed JavaScript differs, so the model that was proved is the model that is tested.
-- **One command.** `bun run verify` runs every tier and writes what it ran and what it found to `evidence/`.
+- **One command.** `bun run verify` runs every tier and writes what it ran and what it found to `evidence/`. CI runs it without the mutants (`--no-mutants`), which take over an hour and a half on its runner; they run on a developer's machine.
 - **A skill.** `.agents/skills/verify-domain` tells the next agent what each check covers, which files it mirrors, and the commit at which someone last confirmed that the model describes the code.
 
 What is not proved is said plainly: anything with floating-point arithmetic, parsing of provider formats, hashing, and everything in the shell. Those are tested, with properties where there is a law and with recorded fixtures where there is a wire format.

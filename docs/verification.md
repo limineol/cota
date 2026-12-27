@@ -2,7 +2,7 @@
 status: active
 scope: repository
 owner: limineol
-last_verified: 2026-11-22
+last_verified: 2026-12-26
 review_by: 2027-02-19
 supersedes: []
 code:
@@ -22,7 +22,7 @@ For a contributor: what the gates are, what each shows, and what none of them do
 bun run verify
 ```
 
-`verify` runs every gate below, in order, and writes what it ran and what it found to `evidence/<time>-<commit>/report.md`: each gate's exit code and time, each law with the tiers its spec claims and whether they ran and passed, and each mutant's verdict. A recent run took about 21 minutes on an Apple silicon Mac, nearly two thirds of it the mutants.
+`verify` runs every gate below, in order, and writes what it ran and what it found to `evidence/<time>-<commit>/report.md`: each gate's exit code and time, each law with the tiers its spec claims and whether they ran and passed, and each mutant's verdict. A recent run took about 21 minutes on an Apple silicon Mac, nearly two thirds of it the mutants. `--no-mutants` leaves the mutants out, and the report says so; CI runs it that way.
 
 ## Laws
 
@@ -55,7 +55,7 @@ Each provider's wire format is held by exchanges: provider traffic recorded thro
 bun run mutants
 ```
 
-A check nobody has seen fail proves nothing. `bun run mutants` breaks the shipped code in about 740 named ways (`tooling/mutants.table.ts`), each against the test that should notice, and fails when a break goes unnoticed, no longer applies because the code moved, or does not type-check. ADR-0004 asks for one for each law. It runs every property from one seed, so a verdict does not change from run to run.
+A check nobody has seen fail proves nothing. `bun run mutants` breaks the shipped code in about 950 named ways (`tooling/mutants.table.ts`), each against the test that should notice, and fails when a break goes unnoticed, no longer applies because the code moved, or does not type-check. ADR-0004 asks for one for each law. It runs every property from one seed, so a verdict does not change from run to run. CI does not run it: its runner needs over an hour and a half. Run it on your own machine before a pull request that touches what `AGENTS.md`'s Gates table names it for.
 
 ## The dashboard's stories
 
@@ -112,7 +112,7 @@ The memory eval asks questions about past work whose answers are in a request lo
 
 ## Where it has run
 
-Every gate, on one Mac (Apple silicon, macOS, OrbStack for Docker), and in the repository's CI workflow (`.github/workflows/ci.yml`, which runs `verify` with the proofs rechecked, builds the hub image for both platforms, and builds `cota` for its five systems and starts each on a runner of its own system), on GitHub's Linux runners, for every pull request and push to `main`. The deployment's test has run under OrbStack and on a runner's Docker Engine; the install eval's world runs a Docker engine inside an Ubuntu container on either.
+Every gate, on one Mac (Apple silicon, macOS, OrbStack for Docker), and in the repository's CI workflow (`.github/workflows/ci.yml`, which runs `verify` with the proofs rechecked and without the mutants, builds the hub image for both platforms, and builds `cota` for its five systems and starts each on a runner of its own system), on GitHub's Linux runners, for every pull request and push to `main`. The deployment's test has run under OrbStack and on a runner's Docker Engine; the install eval's world runs a Docker engine inside an Ubuntu container on either.
 
 ## What it does not show
 
