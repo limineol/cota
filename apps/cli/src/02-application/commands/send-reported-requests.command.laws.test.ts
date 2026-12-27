@@ -1,11 +1,22 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Arbitrary, DateTime, Effect, Layer, Result, Schema } from "effect";
+import {
+  Arbitrary,
+  DateTime,
+  Effect,
+  Layer,
+  Option,
+  Result,
+  Schema,
+} from "effect";
 import { TestClock } from "effect/testing";
+import type { LocalQuota } from "#02-application/interfaces/local-quota.ts";
+import type { RequestReports } from "#02-application/interfaces/request-reports.ts";
 import * as ReadHubKeys from "#02-application/queries/read-hub-keys.query.ts";
 import { ReadProject } from "#02-application/queries/read-project.query.ts";
+import * as AntigravityQuota from "#03-domain/antigravity-quota.ts";
 import * as HubAddress from "#03-domain/hub-address.ts";
 import * as Paths from "#03-domain/paths.ts";
-import { bytesOf, type Limits } from "#03-domain/requests.ts";
+import { bytesOf, type Limits, limits } from "#03-domain/requests.ts";
 import {
   carriesUsage,
   conversationOf,
@@ -213,6 +224,46 @@ interface Sent {
   readonly readsBefore: number;
 }
 
+/** The run's command on a machine in memory, whose files outlast its runs. */
+const commandOver = (
+  given: Limits,
+  records: ReturnType<typeof InMemoryClientRecords.make>,
+  reports: Layer.Layer<RequestReports>,
+  localQuota: Layer.Layer<LocalQuota>,
+) => {
+  const { layer: files } = InMemoryFiles.make([
+    [paths.hubKeys, { kind: "directory", mode: 0o700 }],
+    [
+      Paths.hubKeyFile(paths, "subscription"),
+      { kind: "file", text: "subscription-hub-key\n", mode: 0o600 },
+    ],
+  ]);
+  return Send.SendReportedRequests.pipe(
+    Effect.provide(
+      Send.layerOf(given).pipe(
+        Layer.provideMerge(ReadHubKeys.layer),
+        Layer.provideMerge(
+          Layer.mergeAll(
+            files,
+            records.layer,
+            reports,
+            localQuota,
+            InMemoryRunLock.make().layer,
+            Layer.succeed(
+              ReadProject,
+              ReadProject.of({
+                execute: () => Effect.succeed("acme-api"),
+                ofDirectory: (directory) =>
+                  Effect.succeed(directory.split("/").at(-1) ?? ""),
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+};
+
 /** Runs the request reporter over a case and records every report, what was stored before each, and what the folders held. */
 const reportedOver = ({ calls, bytes, grown, runs }: Case) =>
   Effect.gen(function* () {
@@ -228,36 +279,11 @@ const reportedOver = ({ calls, bytes, grown, runs }: Case) =>
       readsAt.push(records.reads.length);
       return answers.shift() ?? 200;
     });
-    const { layer: files } = InMemoryFiles.make([
-      [paths.hubKeys, { kind: "directory", mode: 0o700 }],
-      [
-        Paths.hubKeyFile(paths, "subscription"),
-        { kind: "file", text: "subscription-hub-key\n", mode: 0o600 },
-      ],
-    ]);
-    const send = yield* Send.SendReportedRequests.pipe(
-      Effect.provide(
-        Send.layerOf(limits).pipe(
-          Layer.provideMerge(ReadHubKeys.layer),
-          Layer.provideMerge(
-            Layer.mergeAll(
-              files,
-              records.layer,
-              hub.layer,
-              ScriptedLocalQuota.none,
-              InMemoryRunLock.make().layer,
-              Layer.succeed(
-                ReadProject,
-                ReadProject.of({
-                  execute: () => Effect.succeed("acme-api"),
-                  ofDirectory: (directory) =>
-                    Effect.succeed(directory.split("/").at(-1) ?? ""),
-                }),
-              ),
-            ),
-          ),
-        ),
-      ),
+    const send = yield* commandOver(
+      limits,
+      records,
+      hub.layer,
+      ScriptedLocalQuota.none,
     );
 
     const stored = new Set<string>();
@@ -334,6 +360,41 @@ const reportedOver = ({ calls, bytes, grown, runs }: Case) =>
       runs: every.length,
     };
   });
+
+/** A run that may ask for quota: the seconds before it, and how each folder's client is when it runs. */
+const QuotaRun = Schema.Struct({
+  pause: Schema.Literals([
+    -3_600, 1, 30, 119, 120, 239, 240, 479, 480, 899, 900,
+  ]),
+  clients: Schema.Tuple([
+    Schema.Literals(["closed", "answers", "fails"]),
+    Schema.Literals(["closed", "answers", "fails"]),
+  ]),
+});
+type QuotaRun = typeof QuotaRun.Type;
+
+/** Runs every case begins with, so that each wait is met a second before it ends and at its end, whatever the seed. */
+const fixedQuotaRuns: ReadonlyArray<QuotaRun> = [
+  { pause: 1, clients: ["answers", "closed"] },
+  { pause: 119, clients: ["answers", "answers"] },
+  { pause: 1, clients: ["fails", "answers"] },
+  { pause: 119, clients: ["fails", "answers"] },
+  { pause: 1, clients: ["fails", "answers"] },
+  { pause: 239, clients: ["fails", "closed"] },
+  { pause: 1, clients: ["fails", "answers"] },
+  { pause: 479, clients: ["fails", "answers"] },
+  { pause: 1, clients: ["fails", "answers"] },
+  { pause: 899, clients: ["fails", "answers"] },
+  { pause: 1, clients: ["fails", "answers"] },
+  { pause: 899, clients: ["fails", "answers"] },
+  { pause: 1, clients: ["answers", "answers"] },
+  { pause: 119, clients: ["answers", "answers"] },
+  { pause: 1, clients: ["fails", "answers"] },
+  { pause: -3_600, clients: ["answers", "answers"] },
+];
+
+/** The seconds from a pool's last ask to its next, after none, one, two, three and four or more failures in a row. */
+const quotaWaits = [120, 120, 240, 480, 900] as const;
 
 describe("request reporter laws", () => {
   it.effect.prop(
@@ -491,6 +552,94 @@ describe("request reporter laws", () => {
                 folder === at && report.through !== null && answer === 200,
             ),
           ).toBe(true);
+        }
+      }),
+    { arbitrary: { runs: 100 } },
+  );
+
+  it.effect.prop(
+    "J29: For any sequence of runs in which each pool's client is closed, answers or fails, a run asks a pool's client for its quota only once 120 seconds have passed since it last answered, or `min(15 minutes, 120 seconds × 2^(n−1))` since the last of `n` failures in a row, and the first run at or after then asks; finding the client closed is no ask, a clock set back holds no ask off, and only an answer is sent to the hub.",
+    { drawn: Arbitrary.schema(Schema.Array(QuotaRun)) },
+    ({ drawn }) =>
+      Effect.gen(function* () {
+        const records = InMemoryClientRecords.make();
+        for (const { folder } of folders)
+          records.folders.set(folder, new Map());
+        const hub = ScriptedRequestReports.make();
+        let clients: QuotaRun["clients"] = ["closed", "closed"];
+        let asked: ReadonlyArray<string> = [];
+        let at = 1_000_000;
+        const send = yield* commandOver(
+          limits,
+          records,
+          hub.layer,
+          ScriptedLocalQuota.make((due) => {
+            asked = due.map(({ pool }) => pool);
+            return due.flatMap(({ pool }) => {
+              const client = clients[pool === folders[0].pool ? 0 : 1];
+              if (client === "closed") return [];
+              return [
+                {
+                  pool,
+                  snapshot:
+                    client === "fails"
+                      ? Option.none()
+                      : Option.some({
+                          pool,
+                          plan: "AI Ultra",
+                          observedAt: DateTime.formatIso(
+                            DateTime.makeUnsafe(at * 1_000),
+                          ),
+                          windows: [
+                            {
+                              lengthMs: AntigravityQuota.fiveHoursMs,
+                              scope: "Gemini",
+                              usedPercent: 24,
+                              resetsAt: null,
+                            },
+                          ],
+                        }),
+                },
+              ];
+            });
+          }),
+        );
+        const last = new Map<
+          string,
+          { readonly at: number; readonly failures: number }
+        >();
+        for (const run of [...fixedQuotaRuns, ...drawn]) {
+          at += run.pause;
+          clients = run.clients;
+          asked = [];
+          yield* TestClock.setTime(at * 1_000);
+          const sentBefore = hub.sentQuota.length;
+          expect((yield* send.execute(paths, configuration)).problems).toEqual(
+            [],
+          );
+          const due = folders.flatMap(({ pool }, index) => {
+            const ask = last.get(pool);
+            const wait = quotaWaits[Math.min(ask?.failures ?? 0, 4)] ?? 0;
+            return ask === undefined || at < ask.at || at >= ask.at + wait
+              ? [{ pool, client: run.clients[index] }]
+              : [];
+          });
+          expect(asked).toEqual(due.map(({ pool }) => pool));
+          expect(
+            hub.sentQuota
+              .slice(sentBefore)
+              .map(({ body }) => JSON.parse(body).pool),
+          ).toEqual(
+            due.flatMap(({ pool, client }) =>
+              client === "answers" ? [pool] : [],
+            ),
+          );
+          for (const { pool, client } of due) {
+            if (client === "closed") continue;
+            const failures =
+              client === "fails" ? (last.get(pool)?.failures ?? 0) + 1 : 0;
+            last.set(pool, { at, failures });
+          }
         }
       }),
     { arbitrary: { runs: 100 } },

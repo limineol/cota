@@ -303,20 +303,6 @@ const probeCandidates = async (
     const plan = AntigravityQuota.parseUserStatusPlan(status);
     return { pool, plan, observedAt, windows };
   }
-  // Legacy fallback for Antigravity servers without RetrieveUserQuotaSummary.
-  for (const candidate of candidates) {
-    const status = await callConnectRpc(
-      candidate,
-      statusPath,
-      userStatusBody,
-      2_500,
-    );
-    if (status === null) continue;
-    const windows = AntigravityQuota.parseLegacyUserStatusWindows(status);
-    if (windows.length === 0) continue;
-    const plan = AntigravityQuota.parseUserStatusPlan(status);
-    return { pool, plan, observedAt, windows };
-  }
   return null;
 };
 
@@ -371,7 +357,7 @@ export const layerOf = (discovery: Discovery): Layer.Layer<LocalQuota> =>
               processes.map(({ pid }) => pid),
             );
             const portsByPid = await discovery.listeningPorts(allPids);
-            const snapshots = await Promise.all(
+            const reads = await Promise.all(
               matched.map(async ({ pool, processes }) => {
                 const candidates = processes.flatMap((processInfo) =>
                   candidatesOf(
@@ -379,14 +365,14 @@ export const layerOf = (discovery: Discovery): Layer.Layer<LocalQuota> =>
                     portsByPid.get(processInfo.pid) ?? [],
                   ),
                 );
-                if (candidates.length === 0) return null;
-                return probeCandidates(pool, candidates, observedAt);
+                if (candidates.length === 0) return [];
+                const snapshot = Option.fromNullOr(
+                  await probeCandidates(pool, candidates, observedAt),
+                );
+                return [{ pool, snapshot }];
               }),
             );
-            return snapshots.filter(
-              (snapshot): snapshot is AntigravityQuota.ObservedQuotaSnapshot =>
-                snapshot !== null,
-            );
+            return reads.flat();
           },
           catch: () => [],
         }).pipe(Effect.orElseSucceed(() => []));

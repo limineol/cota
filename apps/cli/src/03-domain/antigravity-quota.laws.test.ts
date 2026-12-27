@@ -55,19 +55,28 @@ describe("Antigravity local quota parsing and matching", () => {
 
     const ide = AntigravityQuota.parseAntigravityProcess(
       403,
-      '"/Applications/Antigravity.app/Contents/Resources/language_server_macos_arm" --app_data_dir antigravity --csrf_token tok-123 --extension_server_port 51234',
+      "/Applications/Antigravity IDE.app/Contents/Resources/bin/language_server_macos_arm --app_data_dir antigravity-ide --csrf_token tok-123 --extension_server_port 51234",
       home,
     );
     expect(ide).toEqual(
       Option.some({
         pid: 403,
         kind: "language-server",
-        dataFolder: "/Users/alex/.gemini/antigravity",
+        dataFolder: "/Users/alex/.gemini/antigravity-ide",
         csrfToken: Option.some("tok-123"),
         hubPort: Option.none(),
         extensionPort: Option.some(51234),
         extensionCsrfToken: Option.none(),
       }),
+    );
+
+    const windowsIde = AntigravityQuota.parseAntigravityProcess(
+      406,
+      '"C:\\Program Files\\Antigravity\\bin\\language_server_windows_x64.exe" --app_data_dir antigravity --csrf_token tok-456',
+      "C:\\Users\\alex",
+    );
+    expect(Option.map(windowsIde, (p) => p.dataFolder)).toEqual(
+      Option.some("c:/users/alex/.gemini/antigravity"),
     );
 
     // Language server without a CSRF token is ignored.
@@ -218,52 +227,5 @@ describe("Antigravity local quota parsing and matching", () => {
 
     expect(AntigravityQuota.parseUserStatusPlan({})).toBeNull();
     expect(AntigravityQuota.parseQuotaSummary(null)).toEqual([]);
-  });
-
-  it("falls back to legacy GetUserStatus model configs and keeps the lowest remaining fraction per model group", () => {
-    const windows = AntigravityQuota.parseLegacyUserStatusWindows({
-      userStatus: {
-        cascadeModelConfigData: {
-          clientModelConfigs: [
-            {
-              label: "Gemini 3 Pro",
-              modelOrAlias: { model: "gemini-3-pro" },
-              quotaInfo: {
-                remainingFraction: 0.8,
-                resetTime: "2026-12-15T00:00:00Z",
-              },
-            },
-            {
-              label: "Gemini 3 Pro High",
-              modelOrAlias: { model: "gemini-3-pro-high" },
-              quotaInfo: {
-                remainingFraction: 0.4,
-                resetTime: "2026-12-14T00:00:00Z",
-              },
-            },
-            {
-              label: "Claude Sonnet",
-              modelOrAlias: { model: "claude-sonnet" },
-              quotaInfo: { remainingFraction: 0.9 },
-            },
-          ],
-        },
-      },
-    });
-
-    expect(windows).toEqual([
-      {
-        lengthMs: AntigravityQuota.sevenDaysMs,
-        scope: "Gemini Pro",
-        usedPercent: 60,
-        resetsAt: "2026-12-14T00:00:00.000Z",
-      },
-      {
-        lengthMs: AntigravityQuota.sevenDaysMs,
-        scope: "Claude/GPT",
-        usedPercent: 10,
-        resetsAt: null,
-      },
-    ]);
   });
 });
