@@ -18,9 +18,11 @@ import {
   namesFailed,
   namesLoading,
   nothingSeen,
+  nothingSeenPoolsLoading,
   onlyThisBrowser,
   pickingAndResettingHue,
   poolsFailed,
+  poolsFailedAfterAHue,
   poolsLoading,
   quotaLogins,
   removedAt,
@@ -81,11 +83,24 @@ export const Pools: Story = {
   ...page("/settings/names", settings()),
   play: async ({ canvas }) => {
     const table = await canvas.findByRole("table", { name: "Display names" });
-    await expect(within(table).getAllByRole("row")).toHaveLength(7);
+    await waitFor(() =>
+      expect(within(table).getAllByRole("row")).toHaveLength(9),
+    );
     await expect(
       canvas.getByRole("textbox", { name: "Display name of solo" }),
     ).toHaveValue("Solo plan");
-    await expect(canvas.getByText("6 pools, 1 named by you")).toBeVisible();
+    await expect(canvas.getByText("8 pools, 1 named by you")).toBeVisible();
+  },
+};
+
+export const APoolWithNoRequests: Story = {
+  ...page("/settings/names", nothingSeen),
+  play: async ({ canvas }) => {
+    const night = await rowOf(canvas, "Display names", "night");
+    await expect(
+      night.getByRole("button", { name: /^Colour of night/ }),
+    ).toBeVisible();
+    await expect(night.getByText("0")).toBeInTheDocument();
   },
 };
 
@@ -387,10 +402,10 @@ export const Reset: Story = {
 };
 
 export const NoneSeenYet: Story = {
-  ...page("/settings/names", nothingSeen),
+  ...page("/settings/names?kind=project", nothingSeen),
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText("No pool has been seen yet."),
+      await canvas.findByText("No project has been seen yet."),
     ).toBeVisible();
   },
 };
@@ -413,6 +428,78 @@ export const NamesFailed: Story = {
     await expect(
       canvas.getByText("ClickHouse did not answer within 30 seconds."),
     ).toBeVisible();
+  },
+};
+
+export const PoolsStillLoading: Story = {
+  ...page("/settings/names", poolsLoading),
+  play: async ({ canvas }) => {
+    const solo = await rowOf(canvas, "Display names", "solo");
+    await expect(
+      solo.getByRole("textbox", { name: "Display name of solo" }),
+    ).toHaveValue("Solo plan");
+    await expect(
+      canvas.queryAllByTitle("Only configured pools have a hue"),
+    ).toHaveLength(0);
+  },
+};
+
+export const NoneSeenWhilePoolsLoad: Story = {
+  ...page("/settings/names", nothingSeenPoolsLoading),
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("table", { name: "Display names loading" }),
+    ).toBeVisible();
+    await expect(
+      canvas.findByText("No pool has been seen yet."),
+    ).rejects.toThrow();
+  },
+};
+
+export const PoolsFailed: Story = {
+  ...page("/settings/names", poolsFailed),
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      await canvas.findByText("The hub could not list its pools."),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText("The hub store could not be read."),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Try again" }));
+    const solo = await rowOf(canvas, "Display names", "solo");
+    await expect(
+      solo.getByRole("button", { name: /^Colour of solo/ }),
+    ).toBeVisible();
+  },
+};
+
+export const PoolsFailedAfterAHue: Story = {
+  ...page("/settings/names", poolsFailedAfterAHue),
+  play: async ({ canvas, userEvent }) => {
+    const solo = await rowOf(canvas, "Display names", "solo");
+    const name = solo.getByRole("textbox", { name: "Display name of solo" });
+    await userEvent.type(name, " two");
+    await userEvent.click(
+      solo.getByRole("button", { name: /^Colour of solo/ }),
+    );
+    const group = await within(document.body).findByRole("group", {
+      name: "Colour of solo",
+    });
+    await userEvent.click(within(group).getByRole("button", { name: "Ink" }));
+    await expect(await solo.findByText("Saved.")).toBeVisible();
+    await expect(name).toBeVisible();
+    await expect(name).toHaveValue("Solo plan two");
+  },
+};
+
+export const ModelsWhenPoolsFailed: Story = {
+  ...page("/settings/names?kind=model", poolsFailed),
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("textbox", {
+        name: "Display name of claude-opus-4-5",
+      }),
+    ).toHaveValue("Claude Opus 4.5");
   },
 };
 

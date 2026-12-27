@@ -361,6 +361,16 @@ export const layer: Layer.Layer<
           );
           continue;
         }
+        const name = Shims.programNameOf(system, command);
+        if (Option.isSome(name)) {
+          const path = `${paths.shims}${paths.separator}${name.value}`;
+          if (!(yield* files.sameFile(path, cota.value))) {
+            problems.push(
+              `${path} is not ${cota.value}, so a program that starts ${command} without a shell skips cota`,
+            );
+            continue;
+          }
+        }
         if (!inCheckouts.has(cota.value)) {
           const checkout = yield* checkoutOf(cota.value, paths);
           if (Option.isSome(checkout))
@@ -769,7 +779,7 @@ export const layer: Layer.Layer<
       const ranAt = Option.flatMap(state, (each) =>
         Option.flatMap(
           Option.fromUndefinedOr(
-            [...each.values()]
+            [...each.folders.values()]
               .flatMap((folder) => Option.toArray(folder.ranAt))
               .sort()
               .at(-1),
@@ -805,7 +815,7 @@ export const layer: Layer.Layer<
       const notReported = Option.match(state, {
         onNone: () => [],
         onSome: (each) =>
-          [...each].flatMap(([folder, kept]) =>
+          [...each.folders].flatMap(([folder, kept]) =>
             [...kept.conversations].flatMap(([conversation, cursor]) =>
               Option.match(cursor.notReported, {
                 onNone: () => [],

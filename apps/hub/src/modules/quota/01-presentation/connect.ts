@@ -19,7 +19,7 @@ import {
   Ref,
   Schema,
 } from "effect";
-import { isShim, shimHeadBytes } from "#shared/03-domain/shim.ts";
+import { isShim, markedFileOf, shimHeadBytes } from "#shared/03-domain/shim.ts";
 import * as PoolsApi from "./pools.api.ts";
 
 const usage =
@@ -312,7 +312,7 @@ const commandOf = Effect.fn("commandOf")(function* (
     const path = Bun.which(name, { PATH: directory });
     if (path === null) continue;
     const head = yield* Effect.promise(() =>
-      Bun.file(path)
+      Bun.file(markedFileOf(path))
         .slice(0, shimHeadBytes)
         .text()
         .catch(() => ""),

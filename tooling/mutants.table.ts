@@ -239,6 +239,7 @@ export type Law =
   | "J26"
   | "J27"
   | "J28"
+  | "J29"
   | "E1"
   | "E2"
   | "E3"
@@ -392,6 +393,8 @@ const j8 =
   "J8: With `COTA=off`, or on a machine that has not joined, the client gets exactly the environment and arguments the launch was given.";
 const j28 =
   "J28: Every launch that starts its client gives it `PATH` as the launch was given it, the shims' directory included, and `COTA_POOL` naming the launch's override where it had one, so that a client it starts by name is launched again.";
+const j29 =
+  "J29: For any sequence of runs in which each pool's client is closed, answers or fails, a run asks a pool's client for its quota only once 120 seconds have passed since it last answered, or `min(15 minutes, 120 seconds × 2^(n−1))` since the last of `n` failures in a row, and the first run at or after then asks; finding the client closed is no ask, a clock set back holds no ask off, and only an answer is sent to the hub.";
 const j10 =
   "J10: After `cota shims`, the shell's file holds `cota`'s line exactly once, as its last line, and every other line as it was, in order.";
 const o1 =
@@ -674,7 +677,7 @@ const w5 =
 const w6 =
   "W6: every window's standing in an answer is what standing gives for that window at the answer's time";
 const w7 =
-  "W7: GET /api/pools answers each pool of the configuration exactly once, in order of id, whatever the request log, the readings and the quota logins hold";
+  "W7: GET /api/pools answers each pool of the configuration exactly once, in the configuration's order, whatever the request log, the readings and the quota logins hold";
 const poolsAnswered =
   "answers each pool with the windows its quota headers and its quota reading give, their standing at the answer's time in every pace, and the plan, to a reader key and to the owner alike";
 const h9Quota =
@@ -1031,7 +1034,7 @@ const everyRowInViewDrawn =
 const tsvKeepsTheValues =
   "V34: a TSV has a line of the column names and a line per row, each a field per column; a tab or a line break inside a value never makes a field or a line, and a field's escapes read back give the value's text, a null alone written \\N";
 const everyIdOneRow =
-  "V35: every id seen and every name of the kind is one row, the ids seen first in their order with their requests, then the names of ids not seen in theirs; a row carries its id's name and where it comes from, and an id not seen has no requests when the ids seen are all there are, and an unknown count otherwise";
+  "V35: every id seen, every name of the kind and every configured id is one row, the ids seen first in their order with their requests, then the names of ids not seen in theirs, then the configured ids that are neither in theirs; a row carries its id's name and where it comes from, and an id not seen has no requests when the ids seen are all there are, and an unknown count otherwise";
 const userAgentNamed =
   "V36: a user agent is named by the first browser and the first system of the lists whose mark it holds, and by none whose mark it lacks; the connect script is named as itself";
 const paletteLists =
@@ -4486,10 +4489,10 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     killedBy: h9Quota,
   },
   {
-    name: "the pools are answered in the configuration's order, not by id",
+    name: "the pools are answered in the order their map gives, not the configuration's",
     law: "W7",
     file: readPools,
-    find: "const ordered = [...HashMap.values(pools)].sort((one, other) =>\n        compareText(one.id, other.id),\n      );",
+    find: "const ordered = poolOrder.flatMap((id) =>\n        Option.toArray(HashMap.get(pools, id)),\n      );",
     replace: "const ordered = [...HashMap.values(pools)];",
     killedBy: w7,
   },
@@ -6035,7 +6038,7 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     name: "a name whose id was seen is listed again",
     law: "V35",
     file: names,
-    find: ".filter((named) => !seenKeys.has(named.key))",
+    find: ".filter((key) => !seenKeys.has(key))",
     replace: ".filter(() => true)",
     killedBy: everyIdOneRow,
   },
@@ -6043,16 +6046,24 @@ export const layer = (policy: Policy): Layer.Layer<Fallback> =>
     name: "a name whose id was not seen is left out",
     law: "V35",
     file: names,
-    find: ".filter((named) => !seenKeys.has(named.key))",
-    replace: ".filter(() => false)",
+    find: "...names.map((named) => named.key), ",
+    replace: "",
+    killedBy: everyIdOneRow,
+  },
+  {
+    name: "a configured id neither seen nor named is left out",
+    law: "V35",
+    file: names,
+    find: ", ...configured",
+    replace: "",
     killedBy: everyIdOneRow,
   },
   {
     name: "an id not seen counts no requests though the ids seen are cut",
     law: "V35",
     file: names,
-    find: "row(named.key, whole ? 0 : null)",
-    replace: "row(named.key, 0)",
+    find: "row(key, whole ? 0 : null)",
+    replace: "row(key, 0)",
     killedBy: everyIdOneRow,
   },
   {
@@ -7579,6 +7590,29 @@ export const layer = (policy: Admission.Policy) =>
     killedBy: j9,
   },
   {
+    name: "cota started as claude.exe reads its arguments as its own",
+    file: cliShims,
+    find: '  return name === "claude.exe" ? ["claude", ...args] : args;',
+    replace: "  return args;",
+    killedBy:
+      "reads the client from the name cota was started by, and leaves any other start as given",
+  },
+  {
+    name: "a chain of launches has no end",
+    file: "apps/cli/src/03-domain/launch-chain.ts",
+    find: "  return before >= longestChain",
+    replace: "  return before < 0",
+    killedBy: "ends at its longest when each launch starts the next at once",
+  },
+  {
+    name: "cota's own .exe shim is taken for the real client",
+    file: "apps/hub/src/shared/03-domain/shim.ts",
+    find: '  path.replace(/\\.exe$/i, ".cmd");',
+    replace: "  path;",
+    killedBy:
+      "give Claude Code alone an .exe that is cota, found again as a shim and never as the client, and removed with the .cmd",
+  },
+  {
     name: "a Windows scheduled task runs cota directly instead of through conhost.exe --headless",
     file: cliSchedule,
     find: '    "      <Command>%SystemRoot%\\\\System32\\\\conhost.exe</Command>",\n    `      <Arguments>--headless ${xml(windowsQuoted(program))} ${reporter} report</Arguments>`,',
@@ -8817,6 +8851,38 @@ export const layer = (policy: Admission.Policy) =>
     replace: "targets.size >= 0 && process.pid > 0,",
     killedBy:
       "matches each process strictly to the pool owning its data folder and never crosses accounts",
+  },
+  {
+    name: "Antigravity's client is asked for its quota at every run",
+    law: "J29",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: "const askPeriodMs = 120_000;",
+    replace: "const askPeriodMs = 1;",
+    killedBy: j29,
+  },
+  {
+    name: "a quota ask that fails is made again after the period, however many failed before it",
+    law: "J29",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: "      askPeriodMs * 2 ** Math.max(0, failures - 1),",
+    replace: "      askPeriodMs * 2 ** Math.min(0, failures - 1),",
+    killedBy: j29,
+  },
+  {
+    name: "a clock set back holds the next quota ask off until it catches up",
+    law: "J29",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: "    return now >= at && now < at + wait;",
+    replace: "    return now < at + wait;",
+    killedBy: j29,
+  },
+  {
+    name: "Antigravity's program is looked for in the first word of its path only",
+    file: "apps/cli/src/03-domain/antigravity-quota.ts",
+    find: '    if (token.startsWith("-") || isAbsolutePath(token)) break;',
+    replace: "    if (token !== path) break;",
+    killedBy:
+      "parses agy acp CLI, default agy CLI, and IDE language_server command lines into their exact data folders",
   },
   {
     name: "a check's first run counts in place of its last",

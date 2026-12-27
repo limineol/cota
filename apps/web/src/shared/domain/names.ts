@@ -21,13 +21,15 @@ export interface NameRow {
 
 /**
  * The rows of a kind's display names: every id seen, in the order given,
- * then every name of an id not seen, in the order given, each id once (V35).
- * An id not seen has no requests when `whole`, the ids seen being all there
- * are, and an unknown count otherwise.
+ * then every name of an id not seen, then every configured id that is
+ * neither, each in the order given and each id once (V35). An id not seen has
+ * no requests when `whole`, the ids seen being all there are, and an unknown
+ * count otherwise.
  */
 export const nameRows = (
   seen: ReadonlyArray<Seen>,
   names: ReadonlyArray<Named>,
+  configured: ReadonlyArray<string>,
   whole: boolean,
 ): ReadonlyArray<NameRow> => {
   const byKey = new Map(names.map((named) => [named.key, named]));
@@ -41,10 +43,11 @@ export const nameRows = (
       source: named?.source ?? null,
     };
   };
+  const unseen = new Set([...names.map((named) => named.key), ...configured]);
   return [
     ...seen.map((each) => row(each.value, each.requests)),
-    ...names
-      .filter((named) => !seenKeys.has(named.key))
-      .map((named) => row(named.key, whole ? 0 : null)),
+    ...[...unseen]
+      .filter((key) => !seenKeys.has(key))
+      .map((key) => row(key, whole ? 0 : null)),
   ];
 };

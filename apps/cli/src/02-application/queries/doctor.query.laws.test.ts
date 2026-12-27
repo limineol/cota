@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Arbitrary, Effect, Layer, Result, Schema } from "effect";
+import { Arbitrary, Effect, Layer, Option, Result, Schema } from "effect";
 import * as Check from "#03-domain/check.ts";
 import * as Client from "#03-domain/client.ts";
 import * as Paths from "#03-domain/paths.ts";
@@ -86,6 +86,7 @@ const Machine = Schema.Struct({
   fileMode: Schema.Literals(["600", "644"]),
   stateFile: Schema.Literals(["absent", "valid", "broken"]),
   shims: Schema.Literals(["absent", "installed", "not cota's", "dangling"]),
+  exeShims: Schema.Literals(["cota", "another file"]),
   shell: Schema.Literals(["zsh", "bash", "fish", "sh"]),
   pathLine: Schema.Literals(["last", "not last", "absent"]),
   loginShell: Schema.Literals(["shims", "elsewhere", "nowhere"]),
@@ -147,6 +148,7 @@ const filesOf = (drawn: Machine): Entries => {
           ],
         ] as const);
   const bin = drawn.system === "win32" ? "C:\\bin" : "/usr/bin";
+  const cota = program_("");
   const shimFiles = Client.commands.flatMap((command) => {
     if (drawn.shims === "absent") return [];
     const shim = Shims.shimOf(
@@ -159,6 +161,15 @@ const filesOf = (drawn: Machine): Entries => {
         `${shims}${separator}${shim.name}`,
         program_(drawn.shims === "not cota's" ? "#!/bin/sh\n" : shim.text),
       ],
+      ...Option.match(Shims.programNameOf(drawn.system, command), {
+        onNone: () => [],
+        onSome: (name) => [
+          [
+            `${shims}${separator}${name}`,
+            drawn.exeShims === "cota" ? cota : program_("another"),
+          ] as const,
+        ],
+      }),
     ] as const;
   });
   const line = Shims.pathLineOf(shims);
@@ -271,7 +282,7 @@ const filesOf = (drawn: Machine): Entries => {
           ],
         ] as const)
       : []),
-    [program, program_("")],
+    [program, cota],
     [shims, { kind: "directory", mode: 0o755 }],
     ...shimFiles,
     ...(shellText === undefined

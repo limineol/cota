@@ -1,4 +1,4 @@
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as Harness from "@cota/hub/harness";
 import { expect, layer } from "@effect/vitest";
@@ -29,6 +29,9 @@ const claudeHeaders = (
     "x-cota-machine: studio",
     "x-cota-client: claude-code",
   ].join("\n");
+
+/** The chain a launch leaves its client when no launch led to it. */
+const firstLaunch = { COTA_LAUNCHES: expect.stringMatching(/^1 \d+$/) };
 
 /** The routes every launch here is asked against: `acme/*` bills claude, `keyed/*` console, and the rest personal; Codex bills codex. */
 const storedRoutes = Effect.gen(function* () {
@@ -102,6 +105,7 @@ layer(Harness.layer())("launching against a whole hub", (it) => {
             HOME: on.home,
             PATH: on.variables.PATH,
             SHELL: "/bin/sh",
+            ...firstLaunch,
             EDITOR: "vi",
             COTA_PROJECT: "acme/api",
             CLAUDE_CODE_OAUTH_TOKEN: machineLogin,
@@ -262,6 +266,7 @@ layer(Harness.layer())("launching against a whole hub", (it) => {
             HOME: on.home,
             PATH: on.variables.PATH,
             SHELL: "/bin/sh",
+            ...firstLaunch,
             COTA_PROJECT: "acme/api",
           });
           expect(yield* launched(on, ["codex"])).toEqual({
@@ -292,6 +297,7 @@ layer(Harness.layer())("launching against a whole hub", (it) => {
                 HOME: on.home,
                 PATH: on.variables.PATH,
                 SHELL: "/bin/sh",
+                ...firstLaunch,
                 COTA_PROJECT: "acme/api",
               },
             });
@@ -320,7 +326,7 @@ layer(Harness.layer())("launching against a whole hub", (it) => {
           });
           expect(on.seen("claude")).toEqual({
             args: ["a", "--b"],
-            env: { ...on.variables, ...given },
+            env: { ...on.variables, ...given, ...firstLaunch },
           });
           yield* ready(on);
           yield* launched(on, ["--pool", "claude", "claude", "-x"], {
@@ -328,7 +334,7 @@ layer(Harness.layer())("launching against a whole hub", (it) => {
           });
           expect(on.seen("claude")).toEqual({
             args: ["-x"],
-            env: { ...on.variables, COTA: "off" },
+            env: { ...on.variables, COTA: "off", ...firstLaunch },
           });
           on.uninstall("claude");
           expect(yield* launched(on, ["claude"])).toEqual({
@@ -373,6 +379,7 @@ layer(Harness.layer())("launching against a whole hub", (it) => {
             HOME: on.home,
             PATH: on.variables.PATH,
             SHELL: "/bin/sh",
+            ...firstLaunch,
             COTA_PROJECT: "new/one",
             ANTHROPIC_BASE_URL: `${hub}/pools/claude`,
             ANTHROPIC_CUSTOM_HEADERS: "X-Owner: one",
@@ -396,6 +403,7 @@ layer(Harness.layer())("launching against a whole hub", (it) => {
             HOME: on.home,
             PATH: on.variables.PATH,
             SHELL: "/bin/sh",
+            ...firstLaunch,
             COTA_PROJECT: "acme/api",
             CLAUDE_CODE_OAUTH_TOKEN: machineLogin,
           });
@@ -506,6 +514,23 @@ layer(Harness.layer())("launching against a whole hub", (it) => {
           expect(env.PATH).toBe(on.variables.PATH);
           expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe(machineLogin);
           expect((yield* shim(["--kill=SIGTERM"])).signal).toBe("SIGTERM");
+        }),
+      ),
+  );
+
+  it.effect(
+    "a client's command that starts the shim again is stopped, not started without end",
+    () =>
+      onAMachine((on) =>
+        Effect.gen(function* () {
+          yield* ready(on);
+          const manager = join(on.bin, "claude");
+          rmSync(manager);
+          writeFileSync(manager, '#!/bin/sh\nexec claude "$@"\n', {
+            mode: 0o755,
+          });
+          expect((yield* launched(on, ["claude"])).status).toBe(1);
+          expect(on.wasStarted("claude")).toBe(false);
         }),
       ),
   );

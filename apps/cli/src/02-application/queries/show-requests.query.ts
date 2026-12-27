@@ -63,7 +63,7 @@ export const layer: Layer.Layer<
           );
           const folders = kept.map(({ folder, pool }): FolderShown => {
             const each = Option.flatMap(state, (read) =>
-              Option.fromUndefinedOr(read.get(folder)),
+              Option.fromUndefinedOr(read.folders.get(folder)),
             );
             return {
               folder,

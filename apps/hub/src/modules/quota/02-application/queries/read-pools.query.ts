@@ -17,7 +17,6 @@ import type { HubStoreUnavailable } from "#shared/03-domain/hub-store.ts";
 import type { PoolId } from "#shared/03-domain/ids.ts";
 import type * as Pool from "#shared/03-domain/pool.entity.ts";
 import type { RequestLogUnavailable } from "#shared/03-domain/request-log.ts";
-import { compareText } from "#shared/03-domain/text.ts";
 
 /** A window of a pool's quota with where it stands at the answer's time. */
 export interface StandingWindow {
@@ -45,9 +44,9 @@ export class ReadPools extends Context.Service<
   ReadPools,
   {
     /**
-     * Every pool of the configuration, in order of id, with its windows, their
-     * standing now, its plan, its quota readings and its quota login, after
-     * reading each pool whose read is due.
+     * Every pool of the configuration, in the configuration's order, with its
+     * windows, their standing now, its plan, its quota readings and its quota
+     * login, after reading each pool whose read is due.
      */
     readonly execute: Effect.Effect<
       ReadonlyArray<PoolAnswer>,
@@ -58,6 +57,7 @@ export class ReadPools extends Context.Service<
 
 export const layer = (
   pools: HashMap.HashMap<PoolId, Pool.Pool>,
+  poolOrder: ReadonlyArray<PoolId>,
 ): Layer.Layer<
   ReadPools,
   never,
@@ -79,8 +79,8 @@ export const layer = (
       const reportedQuotas = yield* ReportedQuotas;
       const refreshes = yield* Refreshes;
       const readings = yield* Readings.Readings;
-      const ordered = [...HashMap.values(pools)].sort((one, other) =>
-        compareText(one.id, other.id),
+      const ordered = poolOrder.flatMap((id) =>
+        Option.toArray(HashMap.get(pools, id)),
       );
 
       const readingOf = (

@@ -29,6 +29,7 @@ export interface Endpoints {
 
 export interface Options {
   readonly pools: HashMap.HashMap<PoolId, Pool.Pool>;
+  readonly poolOrder: ReadonlyArray<PoolId>;
   readonly endpoints?: Endpoints | undefined;
 }
 
@@ -54,13 +55,16 @@ const keepAlive = Layer.effectDiscard(
  * given: one `Readings` and one `Refreshes` for all of them, so that giving
  * or forgetting a quota login forgets the reading state the query keeps.
  */
-export const overPorts = (pools: HashMap.HashMap<PoolId, Pool.Pool>) => {
+export const overPorts = (
+  pools: HashMap.HashMap<PoolId, Pool.Pool>,
+  poolOrder: ReadonlyArray<PoolId>,
+) => {
   const refresh = RefreshQuotaLogin.layer.pipe(
     Layer.provideMerge(Layer.mergeAll(Readings.layer, Refreshes.layer)),
   );
   const read = ReadQuota.layer.pipe(Layer.provideMerge(refresh));
   return Layer.mergeAll(
-    ReadPools.layer(pools),
+    ReadPools.layer(pools, poolOrder),
     GiveQuotaLogin.layer(pools),
     ForgetQuotaLogin.layer(pools),
     SetPoolHue.layer(pools),
@@ -76,7 +80,7 @@ export const overPorts = (pools: HashMap.HashMap<PoolId, Pool.Pool>) => {
  * readers and token endpoints over HTTP.
  */
 export const layer = (options: Options) =>
-  overPorts(options.pools).pipe(
+  overPorts(options.pools, options.poolOrder).pipe(
     Layer.provide([
       SqliteQuotaLogins.layer,
       SqlitePoolHues.layer,
