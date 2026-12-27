@@ -55,4 +55,4 @@ The board (ADR-0030) shows tasks, and a task link is only a URL: nothing is fetc
 - The hub's machine holds a token that can write to every repository the owner can. The hub directory was already guarded as its secrets are; this raises what it is worth.
 - The names of private repositories and the titles of their pull requests are in the API's answer, for the owner and for a reader key, which already reads every conversation.
 - GitHub works out whether a branch merges only when asked, and a first reading after a quiet spell does not know of many: 13 of 98 on 2026-12-26, 7 of which conflicted. As the hub reads only when someone looks, that would be every morning's reading, so it asks again for those before it keeps one, which can make a reading 6 seconds longer and more. One GitHub still does not know of then waits, and says so, until the next.
-- `DESIGN.md` gains a link's blue and a diff's green and red.
+- The dashboard's tokens gain a link's blue and a diff's green and red (`packages/ui/src/styles/tokens.css`).
