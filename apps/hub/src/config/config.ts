@@ -354,6 +354,7 @@ export const HubConfig = Schema.Struct({
   signIn: Schema.Struct({ password: Schema.Option(Secret) }),
   hubKeys: Schema.Array(HubKeyConfig),
   pools: Schema.HashMap(PoolId, Pool),
+  poolOrder: Schema.Array(PoolId),
 });
 export type HubConfig = typeof HubConfig.Type;
 
@@ -707,6 +708,7 @@ export const parse = Effect.fn("HubConfig.parse")(function* (
     signIn: { password: ownerPassword },
     hubKeys,
     pools: HashMap.fromIterable(pools),
+    poolOrder: pools.map(([id]) => id),
   };
 });
 

@@ -63,7 +63,11 @@ const api = (config: HubConfig.HubConfig, quota: Quota.Endpoints | undefined) =>
     Layer.provide([
       SignIn.layer(config.signIn),
       DisplayNames.layer({ models: RequestLog.modelNames }),
-      Quota.layer({ pools: config.pools, endpoints: quota }),
+      Quota.layer({
+        pools: config.pools,
+        poolOrder: config.poolOrder,
+        endpoints: quota,
+      }),
       Routes.layer(config.pools),
       RequestLog.reports(config.pools),
       Tasks.layer,
