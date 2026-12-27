@@ -390,7 +390,7 @@ const j6 =
 const j7 =
   "J7: No launch whose pool is keyed starts its client without the hub's address.";
 const j8 =
-  "J8: With `COTA=off`, or on a machine that has not joined, the client gets exactly the environment and arguments the launch was given.";
+  "J8: With `COTA=off`, or on a machine that has not joined, the client gets exactly the arguments the launch was given, and its environment with nothing but `COTA_LAUNCHES` added.";
 const j28 =
   "J28: Every launch that starts its client gives it `PATH` as the launch was given it, the shims' directory included, and `COTA_POOL` naming the launch's override where it had one, so that a client it starts by name is launched again.";
 const j29 =
