@@ -3,6 +3,7 @@ import {
   Box,
   CircleAlert,
   FolderGit2,
+  GitPullRequest,
   LayoutGrid,
   List,
   MessagesSquare,
@@ -106,6 +107,12 @@ const screens: ReadonlyArray<Screen> = [
     name: "Board",
     link: (props) => <Link {...props} to="/board" />,
     Icon: List,
+  },
+  {
+    id: "/pull-requests",
+    name: "Pull requests",
+    link: (props) => <Link {...props} to="/pull-requests" />,
+    Icon: GitPullRequest,
   },
   {
     id: "/errors",

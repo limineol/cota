@@ -2,7 +2,7 @@
 status: active
 scope: apps/web
 owner: limineol
-last_verified: 2026-12-21
+last_verified: 2026-12-26
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -242,7 +242,7 @@ A reported request (`docs/specs/reported-requests/spec.md`) is read by the `orig
 
 The command palette is the shell's: `⌘K` or `Ctrl+K` opens it from any screen and closes it again, `/` opens it where no field has the focus, and so does Search, at the top of the sidebar with the shortcut written beside it, and in the top bar below the `wide` breakpoint. It is a dialog: its field takes the focus, which stays inside until Escape, its `esc` button or a click outside closes it and gives the focus back to where it was. The results are a listbox the field drives (`aria-activedescendant`): ↑ and ↓ move the choice and wrap at the ends, Home and End go to the first and the last, Enter opens the choice, and the pointer moves the choice only when it moves. Every result is a link, so a ⌘-click or Ctrl-click opens it in a tab and leaves the palette open; opening one any other way closes it.
 
-- **With nothing typed:** Go to, the screens (Overview, Sessions, Board, Errors, SQL, Settings, and Settings' Display names, Sign-ins, Quota logins and Routes), and Pools, each pool of `GET /api/pools` with its mark, leading to the overview of that pool (`/?pool=`).
+- **With nothing typed:** Go to, the screens (Overview, Sessions, Board, Pull requests, Errors, SQL, Settings, and Settings' Display names, Sign-ins, Quota logins and Routes), and Pools, each pool of `GET /api/pools` with its mark, leading to the overview of that pool (`/?pool=`).
 - **With text:** the same two groups, holding what the text finds; then Filter sessions by, the projects, models, clients and machines of `GET /api/facets` over the last 7 days (the sessions list's default range), each leading to the sessions list filtered by it, at most 12 with a line that says how many more there are; then Sessions, the hub's search for the text (`GET /api/sessions` with `q`, at most 8), asked once typing has paused for 300 ms, each with its title, or its first prompt, and its snippet, whose words are marked as the sessions list marks them (Marking a snippet), and last "Search sessions for …", the sessions list with `q`. A text the hub would refuse (no word, more than 20, or more than 200 characters) is not sent, and the group says why. A name found by its id alone shows the id under it.
 - **Each group's states:** while its answer is read, when there is none, and when the read failed, the group says so in one quiet line and the others still work; a group with nothing to show is left out.
 
@@ -258,6 +258,10 @@ The board (`/board`) is the owner's tasks (`docs/specs/tasks/spec.md`, The board
 - **A task's page** (`/board/{number}`, a task's or a subtask's) gives its status's mark beside its title, its number, status and the stretch its sessions ran, and the task a subtask is under. Its parts are panels: its notes as written; its todos, ticked or not in words as well as in the box, with their blocks; its subtasks as the board's rows, with how many are closed; its sessions and its subtasks' as Waiting on you shows them, with how many filed sessions have no request in the log; and its history, `GET /api/task-changes?task=` (100 latest), newest first down a rule, each change with its mark (made, renamed, notes, moved, the status it was set to, a todo ticked or changed, a link, a session filed) and a sentence of who made it (You for the owner, a hub key by its name) and what it did, then how long ago, on which machine and in which session, a subtask's change marked with its number. Beside them from the page's middle width, and above them below it, its properties: status, todos ticked with its subtasks', subtasks closed, sessions by activity, last request, the stretch it was worked on, the task it is under and its links. A task the board offers done for has **Set done** over its properties, which sends `PATCH /api/tasks/{number}` with `done` and reads the board again; it sets nothing by itself. A number the board does not hold says there is no such task.
 - **Colour.** A task's status and a session's activity are the states the board draws in colour, in the design system's tokens `progress`, `done` and `asked` and the meters' `ok` and `danger`: in progress amber, done violet and dropped grey; asked you blue, stalled red, working green and live, your turn and idle grey; each is written in words beside it or named for assistive technology.
 - **States:** the board and a task's page each have a loading state, a failure said in the problem's words with Try again, and their empty states, in both themes.
+
+## Pull requests
+
+The pull requests screen (`/pull-requests`) and its law PR5 are the pull requests spec's (`docs/specs/pull-requests/spec.md`, The screen). What it decides for itself, the order of the rows and which is drawn under which, is `shared/domain/pull-requests.ts`.
 
 ## Laws
 

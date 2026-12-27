@@ -2,7 +2,7 @@
 status: active
 scope: apps/hub
 owner: limineol
-last_verified: 2026-12-21
+last_verified: 2026-12-26
 review_by: 2027-02-23
 supersedes: []
 code:
@@ -19,6 +19,7 @@ code:
   - apps/hub/src/modules/request-log/03-domain/stored-protocol.ts
   - apps/hub/src/modules/display-names/01-presentation
   - apps/hub/src/modules/tasks/01-presentation
+  - apps/hub/src/modules/pull-requests/01-presentation
   - apps/hub/src/modules/quota/01-presentation
   - apps/hub/src/modules/admission/01-presentation
   - apps/hub/src/modules/routes/01-presentation
@@ -28,7 +29,7 @@ code:
 
 The hub's HTTP API: what the dashboard (Milestone 3) and the owner's agents read the request log through. ADR-0011 gives its form, ADR-0012 who may call it. The definition in `apps/hub/src/api.ts` and the committed `apps/hub/openapi.json` are the contract, and this spec says what they must say.
 
-**What is built.** Every endpoint this spec lists: the conventions, the errors, the filters, the `sign-in` and `traffic` groups, the `sessions` group (`GET /api/sessions` with `q`, `GET /api/sessions/{session}` and `PUT /api/session-titles`), the `requests`, `search`, `sql` and `display-names` groups, the `reports` group (`POST /api/reported-requests` and `GET /api/reported-through`), `GET /api/openapi.json`, the `pools` group (`GET /api/pools` and a pool's quota login, whose behaviour is `docs/specs/quota-sources/spec.md`, `docs/specs/quota-readers/spec.md` and `docs/specs/quota-logins/spec.md`), the `machine` group (`GET /api/machine`), the `routes` group (`GET /api/routes`, `PUT /api/routes/{client}` and `GET /api/route`), the `tasks` group, the limits, and the laws H1 to H9.
+**What is built.** Every endpoint this spec lists: the conventions, the errors, the filters, the `sign-in` and `traffic` groups, the `sessions` group (`GET /api/sessions` with `q`, `GET /api/sessions/{session}` and `PUT /api/session-titles`), the `requests`, `search`, `sql` and `display-names` groups, the `reports` group (`POST /api/reported-requests` and `GET /api/reported-through`), `GET /api/openapi.json`, the `pools` group (`GET /api/pools` and a pool's quota login, whose behaviour is `docs/specs/quota-sources/spec.md`, `docs/specs/quota-readers/spec.md` and `docs/specs/quota-logins/spec.md`), the `machine` group (`GET /api/machine`), the `routes` group (`GET /api/routes`, `PUT /api/routes/{client}` and `GET /api/route`), the `tasks` group, the `pull-requests` group (`GET /api/pull-requests`), the limits, and the laws H1 to H9.
 
 Sessions, transcripts and titles are `docs/specs/sessions/spec.md`; search `docs/specs/search/spec.md`; SQL `docs/specs/sql/spec.md`; display names `docs/specs/display-names/spec.md`; tasks `docs/specs/tasks/spec.md`; signing in, setup and who may call what `docs/specs/sign-in/spec.md`. This spec lists every endpoint with its parameters, its answer and its errors, and the rules they share.
 
@@ -584,6 +585,10 @@ Every one can give `hub-store-unavailable` 503.
 | `urn:cota:session-filed-elsewhere` | 409 | The session is filed under another task or subtask. |
 | `urn:cota:subtask-of-subtask` | 400 | A subtask has no subtasks. |
 | `urn:cota:not-a-sibling` | 400 | A place names another of the same list to come after. |
+
+## Pull requests (the `pull-requests` group, the pull-requests module)
+
+`GET /api/pull-requests`, for the owner and a reader key, answers the owner's open pull requests by whose move it is. `docs/specs/pull-requests/spec.md` holds every value and rule. It has no parameters and no problem of its own: GitHub's failures are in its answer, and a hub with no GitHub token answers `configured: false` with an empty list. It answers from the reading the hub has, and waits for GitHub only when there is none.
 
 ## The definition
 

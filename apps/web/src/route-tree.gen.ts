@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './app/root.tsx'
 import { Route as screensOverviewOverviewDotrouteRouteImport } from './screens/overview/overview.route.tsx'
 import { Route as screensBoardBoardDotrouteRouteImport } from './screens/board/board.route.tsx'
 import { Route as screensErrorsErrorsDotrouteRouteImport } from './screens/errors/errors.route.tsx'
+import { Route as screensPullRequestsPullRequestsDotrouteRouteImport } from './screens/pull-requests/pull-requests.route.tsx'
 import { Route as screensSessionsSessionsDotrouteRouteImport } from './screens/sessions/sessions.route.tsx'
 import { Route as screensSettingsSettingsDotrouteRouteImport } from './screens/settings/settings.route.tsx'
 import { Route as screensSetupSetupDotrouteRouteImport } from './screens/setup/setup.route.tsx'
@@ -42,6 +43,12 @@ const screensErrorsErrorsDotrouteRoute =
   screensErrorsErrorsDotrouteRouteImport.update({
     id: '/errors',
     path: '/errors',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const screensPullRequestsPullRequestsDotrouteRoute =
+  screensPullRequestsPullRequestsDotrouteRouteImport.update({
+    id: '/pull-requests',
+    path: '/pull-requests',
     getParentRoute: () => rootRouteImport,
   } as any)
 const screensSessionsSessionsDotrouteRoute =
@@ -126,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/': typeof screensOverviewOverviewDotrouteRoute
   '/board': typeof screensBoardBoardDotrouteRoute
   '/errors': typeof screensErrorsErrorsDotrouteRoute
+  '/pull-requests': typeof screensPullRequestsPullRequestsDotrouteRoute
   '/sessions': typeof screensSessionsSessionsDotrouteRoute
   '/settings': typeof screensSettingsSettingsDotrouteRouteWithChildren
   '/setup': typeof screensSetupSetupDotrouteRoute
@@ -144,6 +152,7 @@ export interface FileRoutesByTo {
   '/': typeof screensOverviewOverviewDotrouteRoute
   '/board': typeof screensBoardBoardDotrouteRoute
   '/errors': typeof screensErrorsErrorsDotrouteRoute
+  '/pull-requests': typeof screensPullRequestsPullRequestsDotrouteRoute
   '/sessions': typeof screensSessionsSessionsDotrouteRoute
   '/setup': typeof screensSetupSetupDotrouteRoute
   '/sign-in': typeof screensSignInSignInDotrouteRoute
@@ -162,6 +171,7 @@ export interface FileRoutesById {
   '/': typeof screensOverviewOverviewDotrouteRoute
   '/board': typeof screensBoardBoardDotrouteRoute
   '/errors': typeof screensErrorsErrorsDotrouteRoute
+  '/pull-requests': typeof screensPullRequestsPullRequestsDotrouteRoute
   '/sessions': typeof screensSessionsSessionsDotrouteRoute
   '/settings': typeof screensSettingsSettingsDotrouteRouteWithChildren
   '/setup': typeof screensSetupSetupDotrouteRoute
@@ -182,6 +192,7 @@ export interface FileRouteTypes {
     | '/'
     | '/board'
     | '/errors'
+    | '/pull-requests'
     | '/sessions'
     | '/settings'
     | '/setup'
@@ -200,6 +211,7 @@ export interface FileRouteTypes {
     | '/'
     | '/board'
     | '/errors'
+    | '/pull-requests'
     | '/sessions'
     | '/setup'
     | '/sign-in'
@@ -217,6 +229,7 @@ export interface FileRouteTypes {
     | '/'
     | '/board'
     | '/errors'
+    | '/pull-requests'
     | '/sessions'
     | '/settings'
     | '/setup'
@@ -236,6 +249,7 @@ export interface RootRouteChildren {
   screensOverviewOverviewDotrouteRoute: typeof screensOverviewOverviewDotrouteRoute
   screensBoardBoardDotrouteRoute: typeof screensBoardBoardDotrouteRoute
   screensErrorsErrorsDotrouteRoute: typeof screensErrorsErrorsDotrouteRoute
+  screensPullRequestsPullRequestsDotrouteRoute: typeof screensPullRequestsPullRequestsDotrouteRoute
   screensSessionsSessionsDotrouteRoute: typeof screensSessionsSessionsDotrouteRoute
   screensSettingsSettingsDotrouteRoute: typeof screensSettingsSettingsDotrouteRouteWithChildren
   screensSetupSetupDotrouteRoute: typeof screensSetupSetupDotrouteRoute
@@ -267,6 +281,13 @@ declare module '@tanstack/solid-router' {
       path: '/errors'
       fullPath: '/errors'
       preLoaderRoute: typeof screensErrorsErrorsDotrouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pull-requests': {
+      id: '/pull-requests'
+      path: '/pull-requests'
+      fullPath: '/pull-requests'
+      preLoaderRoute: typeof screensPullRequestsPullRequestsDotrouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sessions': {
@@ -390,6 +411,8 @@ const rootRouteChildren: RootRouteChildren = {
   screensOverviewOverviewDotrouteRoute: screensOverviewOverviewDotrouteRoute,
   screensBoardBoardDotrouteRoute: screensBoardBoardDotrouteRoute,
   screensErrorsErrorsDotrouteRoute: screensErrorsErrorsDotrouteRoute,
+  screensPullRequestsPullRequestsDotrouteRoute:
+    screensPullRequestsPullRequestsDotrouteRoute,
   screensSessionsSessionsDotrouteRoute: screensSessionsSessionsDotrouteRoute,
   screensSettingsSettingsDotrouteRoute:
     screensSettingsSettingsDotrouteRouteWithChildren,

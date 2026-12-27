@@ -20,6 +20,10 @@
   --done: #6f52d9;
   --asked: #1a5ec8;
 
+  --link: #1a5ec8;
+  --added: #1a7346;
+  --removed: #c22f2b;
+
   --pool-1: #c75a14;
   --pool-2: #2f7bd6;
   --pool-3: #14855e;
@@ -61,6 +65,10 @@
   --progress: #e0ad35;
   --done: #8f8cf5;
   --asked: #4d9cf7;
+
+  --link: #4d9cf7;
+  --added: #4cc38a;
+  --removed: #f26d6a;
 
   --pool-1: #d95926;
   --pool-2: #3987e5;

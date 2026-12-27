@@ -7,6 +7,7 @@ import * as HubConfig from "#config/config.ts";
 import * as Admission from "#modules/admission/module.ts";
 import * as Dashboard from "#modules/dashboard/module.ts";
 import * as DisplayNames from "#modules/display-names/module.ts";
+import * as PullRequests from "#modules/pull-requests/module.ts";
 import * as Quota from "#modules/quota/module.ts";
 import type * as Protocol from "#modules/relay/02-application/interfaces/protocol.ts";
 import * as Relay from "#modules/relay/module.ts";
@@ -38,7 +39,7 @@ export const storeSteps: ReadonlyArray<HubStore.Step> = [
  * The API's routes (ADR-0011): each module's groups, given the middleware
  * every group declares.
  */
-const api = (config: HubConfig.HubConfig, quota: Quota.Endpoints | undefined) =>
+const api = (config: HubConfig.HubConfig, { quota, github }: Options) =>
   HttpApiBuilder.layer(Api, { openapiPath: "/api/openapi.json" }).pipe(
     Layer.provide([
       SignIn.api,
@@ -48,6 +49,7 @@ const api = (config: HubConfig.HubConfig, quota: Quota.Endpoints | undefined) =>
       Admission.api,
       Routes.api,
       Tasks.api,
+      PullRequests.api,
     ]),
     Layer.provide([
       SignIn.callers,
@@ -71,6 +73,7 @@ const api = (config: HubConfig.HubConfig, quota: Quota.Endpoints | undefined) =>
       Routes.layer(config.pools),
       RequestLog.reports(config.pools),
       Tasks.layer,
+      PullRequests.layer({ github: config.github, endpoint: github }),
     ]),
   );
 
@@ -78,6 +81,8 @@ export interface Options {
   readonly protocols?: Layer.Layer<Protocol.Protocols> | undefined;
   /** Where the quota module reads and refreshes quota logins; the providers' own unless a test says otherwise. */
   readonly quota?: Quota.Endpoints | undefined;
+  /** Where the pull requests module queries GitHub; its own endpoint unless a test says otherwise. */
+  readonly github?: string | undefined;
 }
 
 export const layer = (config: HubConfig.HubConfig, options: Options = {}) =>
@@ -93,7 +98,7 @@ export const layer = (config: HubConfig.HubConfig, options: Options = {}) =>
             },
             options.protocols,
           ),
-          api(config, options.quota),
+          api(config, options),
           Dashboard.layer(config.dashboard),
         ),
         {

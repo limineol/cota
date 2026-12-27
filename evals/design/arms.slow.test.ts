@@ -35,7 +35,7 @@ describe("the arms", () => {
           copy.dir,
         );
         expect(colours.exitCode).toBe(0);
-        expect(colours.output).toContain("5 passed");
+        expect(colours.output).toContain("6 passed");
       } finally {
         copy.remove();
       }

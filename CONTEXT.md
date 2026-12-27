@@ -772,6 +772,32 @@ _Avoid_: tasks alone (the hub keeps the tasks), workflow, plugin
 An agent's run that reads the owner's past sessions through `cota memory` and makes the tasks they served, done, with their sessions filed and their pull requests and issues linked. It skips sessions already filed, and the owner audits it in the task changes.
 _Avoid_: import (that is the prototype's log), migration, sync
 
+## Pull requests
+
+**Pull request**:
+One of the owner's open pull requests on GitHub, as the latest **pull request reading** has it. It is GitHub's, and the hub changes nothing on it. A **task link** to one is only its URL.
+_Avoid_: PR (in copy), merge request, change (that is a **task change**)
+
+**Pull request reading**:
+Every open pull request of the owner's, as GitHub answered at one time, whole or not at all.
+_Avoid_: sync, poll, snapshot, quota reading (that is a pool's)
+
+**GitHub token**:
+The secret the hub reads GitHub with, given by the owner in the configuration. The hub only queries with it, though the token itself may be able to write.
+_Avoid_: login (a client's or a quota's), hub key
+
+**Move**:
+Whose turn it is on a pull request: the owner's (**your move**), an agent's (**needs fixing**) or someone else's (**waiting on others**). Its **reason** says why. The hub works both out, by the pull requests spec's rules.
+_Avoid_: status, state, activity (a session's), your turn (a session's activity)
+
+**Waiting check**:
+A check that waits for a person and not a machine, such as one that passes on approval, named in the configuration so that it never counts as running.
+_Avoid_: gate (Cota's own checks), required check
+
+**Stacked**:
+Said of a pull request whose base is the branch of another open one in the same repository. It merges after that one.
+_Avoid_: dependent, child, subtask
+
 ## The dashboard
 
 **Dashboard**:

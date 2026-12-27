@@ -321,6 +321,12 @@ const File = Schema.Struct({
     Schema.Struct({ directory: Schema.optionalKey(Schema.NonEmptyString) }),
   ),
   sign_in: Schema.optionalKey(Schema.Struct({ password: SecretSource })),
+  github: Schema.optionalKey(
+    Schema.Struct({
+      token: SecretSource,
+      waiting_checks: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
+    }),
+  ),
   hub_keys: Schema.Array(HubKeyEntry),
   pools: Schema.Record(Schema.String, PoolEntry),
 });
@@ -352,6 +358,12 @@ export const HubConfig = Schema.Struct({
   archive: Schema.Option(Schema.Struct({ directory: Schema.String })),
   dashboard: Schema.Struct({ directory: Schema.String }),
   signIn: Schema.Struct({ password: Schema.Option(Secret) }),
+  github: Schema.Option(
+    Schema.Struct({
+      token: Secret,
+      waitingChecks: Schema.Array(Schema.String),
+    }),
+  ),
   hubKeys: Schema.Array(HubKeyConfig),
   pools: Schema.HashMap(PoolId, Pool),
   poolOrder: Schema.Array(PoolId),
@@ -666,6 +678,10 @@ export const parse = Effect.fn("HubConfig.parse")(function* (
     decoded.sign_in === undefined
       ? Option.none()
       : yield* secret(decoded.sign_in.password, ["sign_in", "password"]);
+  const gitHubToken =
+    decoded.github === undefined
+      ? Option.none()
+      : yield* secret(decoded.github.token, ["github", "token"]);
   const hubKeys: Array<HubKeyConfig> = [];
   for (const [index, entry] of decoded.hub_keys.entries()) {
     const value = yield* secret(entry.secret, ["hub_keys", index, "secret"]);
@@ -706,6 +722,10 @@ export const parse = Effect.fn("HubConfig.parse")(function* (
           : resolve(dirname(file), decoded.dashboard.directory),
     },
     signIn: { password: ownerPassword },
+    github: Option.map(gitHubToken, (token) => ({
+      token,
+      waitingChecks: decoded.github?.waiting_checks ?? [],
+    })),
     hubKeys,
     pools: HashMap.fromIterable(pools),
     poolOrder: pools.map(([id]) => id),

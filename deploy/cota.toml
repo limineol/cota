@@ -44,6 +44,16 @@ name = "agents"
 scope = "reader"
 secret = { file = "/etc/cota/secrets/agents" }
 
+# The GitHub token the hub reads your open pull requests with, for the
+# dashboard's Pull requests screen. Optional: without it the hub never calls
+# GitHub. docs/operating.md, Pull requests, says which token to make.
+# waiting_checks names the checks that wait for a person, which never count as
+# running.
+#
+# [github]
+# token = { file = "/etc/cota/secrets/github" }
+# waiting_checks = ["approval-gate"]
+
 # The pools follow, one table each, copied from examples/cota.example.toml's
 # of the same kind, with each key and kept login a file of secrets/:
 #   key = { file = "/etc/cota/secrets/<pool>" }
