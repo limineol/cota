@@ -41,6 +41,48 @@ export interface ObservedQuotaSnapshot {
   readonly windows: ReadonlyArray<ReportedQuotaWindow>;
 }
 
+/** What asking a pool's running client for its quota gave: a snapshot, or none when no answer held a window. */
+export interface QuotaRead {
+  readonly pool: string;
+  readonly snapshot: Option.Option<ObservedQuotaSnapshot>;
+}
+
+/** The last time a pool's running client was asked for its quota, in milliseconds since the epoch, and how many times in a row it has failed. */
+export interface QuotaAttempt {
+  readonly at: number;
+  readonly failures: number;
+}
+
+const askPeriodMs = 120_000;
+const longestWaitMs = 15 * 60_000;
+
+/** Whether a pool's client may be asked again: its period has passed, or its wait after failures (`docs/specs/request-reporter/spec.md`, J29). */
+export const isQuotaDue = (
+  last: Option.Option<QuotaAttempt>,
+  now: number,
+): boolean =>
+  !Option.exists(last, ({ at, failures }) => {
+    const wait = Math.min(
+      longestWaitMs,
+      askPeriodMs * 2 ** Math.max(0, failures - 1),
+    );
+    return now >= at && now < at + wait;
+  });
+
+export const attemptAfter = (
+  last: Option.Option<QuotaAttempt>,
+  { snapshot }: QuotaRead,
+  at: number,
+): QuotaAttempt => ({
+  at,
+  failures: Option.isSome(snapshot)
+    ? 0
+    : Option.match(last, {
+        onNone: () => 1,
+        onSome: ({ failures }) => failures + 1,
+      }),
+});
+
 /** A pool matched to the running Antigravity processes using its configured data folders. */
 export interface PoolProcesses {
   readonly pool: string;
@@ -119,6 +161,23 @@ const isAgyCliName = (base: string): boolean =>
   base === "antigravity-cli.exe" ||
   base === "antigravity_cli" ||
   base === "antigravity_cli.exe";
+
+/**
+ * The name of the program a command line runs. `ps` prints arguments without
+ * quotes, so a program whose path holds a space is spread over the first
+ * tokens, up to a flag or another path.
+ */
+const programNameOf = (tokens: ReadonlyArray<string>): string => {
+  let path = tokens[0] ?? "";
+  if (!isAbsolutePath(path)) return basenameOf(path);
+  for (const token of tokens.slice(1)) {
+    const name = basenameOf(path);
+    if (isLanguageServerName(name) || isAgyCliName(name)) return name;
+    if (token.startsWith("-") || isAbsolutePath(token)) break;
+    path = `${path} ${token}`;
+  }
+  return basenameOf(path);
+};
 
 const flagValue = (
   tokens: ReadonlyArray<string>,
@@ -202,9 +261,7 @@ export const parseAntigravityProcess = (
 ): Option.Option<AntigravityProcess> => {
   if (!Number.isInteger(pid) || pid <= 0) return Option.none();
   const tokens = tokenizeCommandLine(commandLine);
-  const exe = tokens[0];
-  if (exe === undefined) return Option.none();
-  const base = basenameOf(exe);
+  const base = programNameOf(tokens);
   const lower = commandLine.toLowerCase();
 
   let kind: AntigravityProcessKind | null = null;
@@ -472,76 +529,6 @@ export const parseUserStatusPlan = (raw: unknown): string | null => {
     if (Option.isSome(text)) return formatAntigravityPlan(text.value);
   }
   return null;
-};
-
-const legacyScopeOfModel = (label: string, modelId: string): string => {
-  const lower = `${label} ${modelId}`.toLowerCase();
-  if (lower.includes("claude") || lower.includes("gpt")) return "Claude/GPT";
-  if (lower.includes("gemini") && lower.includes("flash"))
-    return "Gemini Flash";
-  if (lower.includes("gemini") && lower.includes("pro")) return "Gemini Pro";
-  if (lower.includes("gemini")) return "Gemini";
-  return label.trim() || modelId.trim();
-};
-
-/**
- * Fallback parser for older Antigravity servers that do not expose
- * `RetrieveUserQuotaSummary`, reading `cascadeModelConfigData.clientModelConfigs`
- * from `GetUserStatus` as weekly windows grouped by model family (lowest
- * remaining fraction per group wins).
- */
-export const parseLegacyUserStatusWindows = (
-  raw: unknown,
-): ReadonlyArray<ReportedQuotaWindow> => {
-  if (!isRecord(raw)) return [];
-  const status = isRecord(raw.userStatus) ? raw.userStatus : null;
-  const cascade =
-    status !== null && isRecord(status.cascadeModelConfigData)
-      ? status.cascadeModelConfigData
-      : null;
-  const configs =
-    cascade !== null && Array.isArray(cascade.clientModelConfigs)
-      ? cascade.clientModelConfigs
-      : [];
-
-  const grouped = new Map<
-    string,
-    { readonly remaining: number; readonly resetsAt: string | null }
-  >();
-  for (const config of configs) {
-    if (!isRecord(config)) continue;
-    const modelOrAlias = isRecord(config.modelOrAlias)
-      ? config.modelOrAlias
-      : null;
-    const modelId = trimmedString(modelOrAlias?.model);
-    if (Option.isNone(modelId)) continue;
-    const quotaInfo = isRecord(config.quotaInfo) ? config.quotaInfo : null;
-    if (quotaInfo === null) continue;
-    const remaining = remainingFractionOf(quotaInfo);
-    if (Option.isNone(remaining)) continue;
-    const label = Option.getOrElse(
-      trimmedString(config.label),
-      () => modelId.value,
-    );
-    const scope = legacyScopeOfModel(label, modelId.value);
-    const resetsAt = resetIsoOf(quotaInfo.resetTime);
-    const existing = grouped.get(scope);
-    if (
-      existing === undefined ||
-      remaining.value < existing.remaining ||
-      (remaining.value === existing.remaining &&
-        resetsAt !== null &&
-        (existing.resetsAt === null || resetsAt < existing.resetsAt))
-    ) {
-      grouped.set(scope, { remaining: remaining.value, resetsAt });
-    }
-  }
-  return [...grouped.entries()].map(([scope, { remaining, resetsAt }]) => ({
-    lengthMs: sevenDaysMs,
-    scope,
-    usedPercent: usedPercentFromRemaining(remaining),
-    resetsAt,
-  }));
 };
 
 /** Formats an observed quota snapshot into the JSON body of `POST /api/reported-quota`. */

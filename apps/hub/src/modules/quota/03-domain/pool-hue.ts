@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-/** The palette hues a pool may take (`DESIGN.md`, Pool hues). */
+/** The palette hues a pool may take (`docs/specs/dashboard/spec.md`, Pool hues). */
 export const hues = [
   "1",
   "2",

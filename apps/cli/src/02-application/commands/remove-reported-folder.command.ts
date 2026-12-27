@@ -74,11 +74,15 @@ export const layer: Layer.Layer<
             .read(stateFile)
             .pipe(Effect.orElseSucceed(() => Option.none<string>())),
         );
-        if (Option.isSome(state) && state.value.has(gone.folder)) {
-          const without = new Map(state.value);
+        if (Option.isSome(state) && state.value.folders.has(gone.folder)) {
+          const without = new Map(state.value.folders);
           without.delete(gone.folder);
           const written = yield* Effect.result(
-            files.write(stateFile, Requests.textOf(without), 0o600),
+            files.write(
+              stateFile,
+              Requests.textOf({ ...state.value, folders: without }),
+              0o600,
+            ),
           );
           if (Result.isFailure(written)) {
             said.push(

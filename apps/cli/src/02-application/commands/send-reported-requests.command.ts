@@ -20,7 +20,7 @@ import {
 import { RunLock } from "#02-application/interfaces/run-lock.ts";
 import { ReadHubKeys } from "#02-application/queries/read-hub-keys.query.ts";
 import { ReadProject } from "#02-application/queries/read-project.query.ts";
-import { quotaReportBodyOf } from "#03-domain/antigravity-quota.ts";
+import * as AntigravityQuota from "#03-domain/antigravity-quota.ts";
 import {
   type ModelCall,
   type Reading,
@@ -328,9 +328,18 @@ export const layerOf = (
               return yield* ended;
             }
             const state = new Map<string, Requests.FolderState>();
+            const quota = new Map(
+              [...before.value.quota].filter(([pool]) =>
+                folders.some((kept) => kept.pool === pool),
+              ),
+            );
             const save = Effect.fn(function* () {
               const saved = yield* Effect.result(
-                files.write(stateFile, Requests.textOf(state), 0o600),
+                files.write(
+                  stateFile,
+                  Requests.textOf({ folders: state, quota }),
+                  0o600,
+                ),
               );
               if (Result.isFailure(saved)) {
                 problems.push(
@@ -342,7 +351,7 @@ export const layerOf = (
             for (const { folder } of folders) {
               state.set(
                 folder,
-                before.value.get(folder) ?? Requests.unreadFolder,
+                before.value.folders.get(folder) ?? Requests.unreadFolder,
               );
             }
             if (folders.length === 0) {
@@ -369,7 +378,7 @@ export const layerOf = (
 
             const scratch = requestsScratch(paths);
             const known = new Map<string, string>();
-            let hubStopped = false;
+            let stopped = false;
             for (const kept of folders) {
               const { folder, pool } = kept;
               const started = yield* DateTime.now;
@@ -524,18 +533,36 @@ export const layerOf = (
                   : folderState.through,
                 conversations: cursors,
               });
-              if (stopRun) hubStopped = true;
-              if (!(yield* save()) || stopRun) break;
+              if (!(yield* save()) || stopRun) {
+                stopped = true;
+                break;
+              }
             }
-            if (!hubStopped) {
-              const snapshots = yield* localQuota.readAntigravity(folders);
-              for (const snapshot of snapshots) {
+            if (!stopped) {
+              const lastOf = (pool: string) =>
+                Option.fromUndefinedOr(quota.get(pool));
+              const now = DateTime.toEpochMillis(yield* DateTime.now);
+              const reads = yield* localQuota.readAntigravity(
+                folders.filter(({ pool }) =>
+                  AntigravityQuota.isQuotaDue(lastOf(pool), now),
+                ),
+              );
+              const at = DateTime.toEpochMillis(yield* DateTime.now);
+              for (const read of reads) {
+                quota.set(
+                  read.pool,
+                  AntigravityQuota.attemptAfter(lastOf(read.pool), read, at),
+                );
+              }
+              if (reads.length > 0) yield* save();
+              for (const { snapshot } of reads) {
+                if (Option.isNone(snapshot)) continue;
                 yield* reports
                   .sendQuota(
                     hub,
                     key.value,
                     machine,
-                    quotaReportBodyOf(snapshot),
+                    AntigravityQuota.quotaReportBodyOf(snapshot.value),
                     scratch,
                   )
                   .pipe(

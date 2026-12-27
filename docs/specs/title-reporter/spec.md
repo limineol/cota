@@ -2,7 +2,7 @@
 status: active
 scope: apps/cli
 owner: limineol
-last_verified: 2026-12-18
+last_verified: 2026-12-21
 review_by: 2027-03-18
 supersedes: []
 code:
@@ -25,7 +25,7 @@ code:
 
 What reads the titles a machine's clients write for their sessions and sends the hub those that changed: `cota titles report`, run every 30 seconds by the machine's own scheduler (`CONTEXT.md`, Title reporter). ADR-0022 gives the reasons and where its files live; the rest of `cota` is `docs/specs/cli/spec.md`, and the endpoint it calls, `PUT /api/session-titles`, is `docs/specs/api/spec.md`.
 
-**Status.** Active: milestone 4c built it. The schedulers are behind a port, `Scheduler`, whose adapters run `launchctl`, `systemctl --user` and `schtasks`; the tests drive them with a stand-in that records each command and runs none, so no real scheduler has run them, and nothing of it ran on Windows. Sending through `/usr/bin/curl` is tested against a whole hub, but not from a launchd job (ADR-0022, Facts to confirm). T3 Code's tables are read as the prototype read them, and no real T3 Code database was opened.
+**Status.** Active: milestone 4c built it. The schedulers are behind a port, `Scheduler`, whose adapters run `launchctl`, `systemctl --user` and `schtasks`; the tests drive them with a stand-in that records each command and runs none, so no test runs a real scheduler. On Windows the task ran on one of the owner's machines (2026-12-18), without a window. Sending through `/usr/bin/curl` is tested against a whole hub, but not from a launchd job (ADR-0022, Facts to confirm). T3 Code's tables are read as the prototype read them, and no real T3 Code database was opened.
 
 ## `cota titles report`
 
