@@ -84,4 +84,15 @@ describe("shims laws", () => {
       Option.some("C:\\Users\\me\\cota\\cota.exe"),
     );
   });
+
+  it("reads the client from the name cota was started by, and leaves any other start as given", () => {
+    const args = ["--model", "opus"];
+    expect(Shims.argumentsOf("C:\\cota\\bin\\Claude.EXE", args)).toEqual([
+      "claude",
+      ...args,
+    ]);
+    for (const program of ["C:\\cota\\cota.exe", "/usr/local/bin/cota"]) {
+      expect(Shims.argumentsOf(program, args)).toEqual(args);
+    }
+  });
 });

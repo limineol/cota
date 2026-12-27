@@ -65,6 +65,12 @@ export const layer: Layer.Layer<
       return true;
     });
 
+    const linkIfOther = Effect.fn(function* (path: string, file: string) {
+      if (yield* files.sameFile(path, file)) return false;
+      yield* files.link(path, file);
+      return true;
+    });
+
     const putFirstOnUserPath = Effect.fn(function* (shims: string) {
       const path = yield* userPath.read;
       const first = UserPathEntries.withShimsFirst(path, shims);
@@ -88,6 +94,15 @@ export const layer: Layer.Layer<
                 () => programMode,
               ),
             );
+            const name = Shims.programNameOf(system, command);
+            if (Option.isSome(name)) {
+              written.push(
+                yield* linkIfOther(
+                  `${paths.shims}${paths.separator}${name.value}`,
+                  program,
+                ),
+              );
+            }
           }
           if (written.includes(true)) {
             said.push(

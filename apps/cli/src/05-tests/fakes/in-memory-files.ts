@@ -88,6 +88,17 @@ export const make = (
           return entry?.kind === "file" && (entry.mode & 0o111) !== 0;
         }),
       isLink: () => Effect.succeed(false),
+      sameFile: (path, other) =>
+        Effect.sync(() => {
+          const entry = entries.get(path);
+          return entry !== undefined && entry === entries.get(other);
+        }),
+      link: (path, file) => {
+        const entry = entries.get(file);
+        if (entry?.kind !== "file") return failed(path, "ENOENT");
+        entries.set(path, entry);
+        return Effect.void;
+      },
       head: (path, bytes) => {
         const entry = entries.get(path);
         return Effect.succeed(
